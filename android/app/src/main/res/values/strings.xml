@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Shashki Pro</string>
+    <string name="title_activity_main">Shashki Pro</string>
+    <string name="package_name">uz.shashki.pro</string>
+    <string name="custom_url_scheme">uz.shashki.pro</string>
+</resources>

@@ -1,0 +1,17 @@
+# Maxfiy fayllar — hech qachon commit qilinmasin
+.env
+.env.*
+!.env.example
+.android-keys/
+
+# Qurilmalar va asboblar
+.tools/
+node_modules/
+
+# Build natijalari
+dist/
+release/
+android/app/src/main/assets/public/
+android/app/build/
+android/.gradle/
+*.log

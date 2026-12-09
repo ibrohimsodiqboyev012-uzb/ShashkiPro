@@ -1,0 +1,47 @@
+{
+  "name": "shashki-pro",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "dev:lan": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "fetch:pdn": "node scripts/fetch-pdn.mjs",
+    "build:db": "bun scripts/build-db.ts",
+    "check:db": "bun scripts/check-db.ts",
+    "exe": "vite build && electron-builder --win portable",
+    "apk": "bash scripts/build-apk.sh",
+    "icons": "node scripts/gen-icons.mjs"
+  },
+  "build": {
+    "appId": "uz.shashki.pro",
+    "productName": "Shashki Pro",
+    "directories": {
+      "output": "release"
+    },
+    "files": ["dist/**/*", "electron/main.cjs"],
+    "win": {
+      "target": ["portable"]
+    }
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "45",
+    "electron-builder": "26",
+    "sharp": "^0.35.6",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11"
+  }
+}

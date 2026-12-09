@@ -1,0 +1,366 @@
+[
+  {
+    "id": "gorodskaya",
+    "name": "Городская партия",
+    "uz": "Shahar partiyasi",
+    "moves": "c3-d4 d6-c5 b2-c3 f6-g5 c3-b4",
+    "idea": "Oq markazni egallab, o‘ng qanotda hujumga o‘tadi; qora markazni qurshab olishga intiladi."
+  },
+  {
+    "id": "gorodskaya-gf6",
+    "name": "Городская партия с 3…gf6",
+    "uz": "Shahar partiyasi (3…gf6)",
+    "moves": "c3-d4 d6-c5 b2-c3 f6-g5 c3-b4 g7-f6 b4-d6 e7-c5",
+    "idea": "Qora darhol markazni mustahkamlaydi va oqning koloniya toshini yo‘q qiladi."
+  },
+  {
+    "id": "gorodskaya-ba5",
+    "name": "Городская партия с 3…ba5",
+    "uz": "Shahar partiyasi (3…ba5)",
+    "moves": "c3-d4 d6-c5 b2-c3 f6-g5 c3-b4 b6-a5",
+    "idea": "Qora qanotdan o‘tib, oq markazini yon tomondan bosim ostiga oladi."
+  },
+  {
+    "id": "obratnaya-gorodskaya",
+    "name": "Обратная городская партия",
+    "uz": "Teskari shahar partiyasi",
+    "moves": "c3-b4 f6-e5 e3-f4 g7-f6 b4-a5 f6-g5 b2-c3 g5-e3 d2-f4",
+    "idea": "Qora «shahar partiyasi» g‘oyasini qo‘llaydi: oq markazini qurshab oladi."
+  },
+  {
+    "id": "kol",
+    "name": "Кол",
+    "uz": "Kol",
+    "moves": "c3-d4 b6-a5 d4-c5 d6-b4 a3-c5",
+    "idea": "Oq c5 ga kirib, qoraning chap qanotini yorib o‘tadi; asosiy kurash — kol toshini himoya qilish."
+  },
+  {
+    "id": "kol-trzy",
+    "name": "Кол с тремя нападениями",
+    "uz": "Uch hujumli kol",
+    "moves": "c3-d4 b6-a5 d4-c5 d6-b4 a3-c5",
+    "idea": "c5 dagi kol toshiga uchta hujum uyushtiriladi — klassik nazariy yo‘nalish."
+  },
+  {
+    "id": "dvoinoy-kol",
+    "name": "Двойной кол",
+    "uz": "Qo‘sh kol",
+    "moves": "c3-d4 b6-a5 d4-c5 d6-b4 a3-c5 f6-g5 b2-c3 g7-f6 g3-h4 g5-f4 e3-g5 h6-f4",
+    "idea": "Qora ikkita kol toshini bir vaqtda olishga harakat qiladi."
+  },
+  {
+    "id": "otkazannyy-kol",
+    "name": "Отказанный кол",
+    "uz": "Rad etilgan kol",
+    "moves": "c3-d4 b6-a5 b2-c3",
+    "idea": "Oq kolni tashkil etmaydi — markaziy o‘yinni afzal ko‘radi."
+  },
+  {
+    "id": "kosyak",
+    "name": "Косяк",
+    "uz": "Kosyak (qiyshiq)",
+    "moves": "c3-b4 f6-g5 g3-f4 g7-f6 b2-c3",
+    "idea": "c3-b4-g3-f4 uchburchagi oqning eng mashhur tuzilishi — mustahkam markaz."
+  },
+  {
+    "id": "klassicheskiy-kosyak",
+    "name": "Классический косяк",
+    "uz": "Klassik kosyak",
+    "moves": "c3-b4 f6-g5 g3-f4 g7-f6 b2-c3 b6-c5 b4-a5 g5-h4",
+    "idea": "Markaziy kuchli ustunlik uchun kurash; debyutlarning eng ko‘p o‘rganilgan tarmog‘i."
+  },
+  {
+    "id": "kosyak-sargina",
+    "name": "Косяк Саргина",
+    "uz": "Sargin kosyagi",
+    "moves": "c3-b4 b6-c5 b2-c3 f6-g5 c3-d4 g7-f6 d4-b6 a7-c5",
+    "idea": "Qora birinchi bo‘lib markazni egallaydi, oq esa faol qarshi o‘yin qidiradi."
+  },
+  {
+    "id": "obratnyy-kosyak",
+    "name": "Обратный косяк",
+    "uz": "Teskari kosyak",
+    "moves": "c3-b4 f6-g5 g3-f4 g7-f6 b2-c3 f6-e5",
+    "idea": "Qora markazga kirib, oq tuzilmasini buzadi."
+  },
+  {
+    "id": "otkazannyy-kosyak",
+    "name": "Отказанный косяк",
+    "uz": "Rad etilgan kosyak",
+    "moves": "c3-b4 f6-g5 g3-f4 g7-f6 b2-c3 d6-e5",
+    "idea": "Qora darhol markaziy zarbni tayyorlaydi."
+  },
+  {
+    "id": "tychok",
+    "name": "Тычок",
+    "uz": "Tychok",
+    "moves": "c3-b4 f6-g5 b4-c5 d6-b4 a3-c5",
+    "idea": "Oq c5 ga «tiqilib», qoraning rivojlanishini to‘xtatadi."
+  },
+  {
+    "id": "obratnyy-tychok",
+    "name": "Обратный тычок",
+    "uz": "Teskari tychok",
+    "moves": "c3-b4 f6-g5 b2-c3 g5-f4",
+    "idea": "Qora f4 ga tiqilib, oqning g3 toshini nishonga oladi."
+  },
+  {
+    "id": "otyrysh",
+    "name": "Отыгрыш",
+    "uz": "Otyrysh (qaytarish)",
+    "moves": "c3-d4 d6-c5 b2-c3 c7-d6 c3-b4 b6-a5 d4-b6 a5-c7",
+    "idea": "Oq markazdagi toshni qaytarib olib, teng o‘yin sari intiladi."
+  },
+  {
+    "id": "staraya-partiya",
+    "name": "Старая партия",
+    "uz": "Qadimgi partiya",
+    "moves": "c3-d4 d6-c5 b2-c3 e7-d6",
+    "idea": "Eng qadimiy boshlanishlardan biri: qora e7-d6 bilan mustahkam markaz quradi."
+  },
+  {
+    "id": "perekrestok",
+    "name": "Перекрёсток",
+    "uz": "Chorrahа",
+    "moves": "c3-d4 d6-e5 b2-c3 e7-d6 e3-f4",
+    "idea": "Markaziy kesishma uchun kurash — o‘tkir taktik imkoniyatlar."
+  },
+  {
+    "id": "vigelo4ka",
+    "name": "Вилочка",
+    "uz": "Vilochka",
+    "moves": "c3-d4 d6-e5 g3-f4",
+    "idea": "Oq markazni ikki tomondan qisib oladi."
+  },
+  {
+    "id": "gibelnoye-nachalo",
+    "name": "Гибельное начало",
+    "uz": "Halokatli boshlanish",
+    "moves": "c3-d4 f6-e5 d4-f6 g7-e5 a3-b4",
+    "idea": "Oq a3-b4 bilan qoraning markaziy toshini nishonga oladi — o‘tkir gambit."
+  },
+  {
+    "id": "igra-petrova",
+    "name": "Игра Петрова",
+    "uz": "Petrov o‘yini",
+    "moves": "g3-h4 b6-a5",
+    "idea": "Oq qanotda faol o‘yin boshlaydi, qora markazni ushlab qoladi."
+  },
+  {
+    "id": "igra-bodanskogo",
+    "name": "Игра Бодянского",
+    "uz": "Bodyanskiy o‘yini",
+    "moves": "a3-b4 b6-a5 b2-a3",
+    "idea": "Oq a3-b4-a3 manevri bilan qorani chalg‘itadi."
+  },
+  {
+    "id": "igra-blindera",
+    "name": "Игра Блиндера",
+    "uz": "Blinder o‘yini",
+    "moves": "c3-b4 f6-g5 d2-c3",
+    "idea": "Oq ikkinchi qatorni rivojlantirib, markazni mustahkamlaydi."
+  },
+  {
+    "id": "igra-kogana",
+    "name": "Игра Когана",
+    "uz": "Kogan o‘yini",
+    "moves": "c3-d4 f6-g5 b2-c3 g5-h4 c3-b4 d6-e5 d4-f6 g7-e5",
+    "idea": "Qora h4 ga o‘tib, oq markazini yon tomondan o‘rab oladi."
+  },
+  {
+    "id": "igra-medkova",
+    "name": "Игра Медкова",
+    "uz": "Medkov o‘yini",
+    "moves": "c3-d4 f6-g5 b2-c3 g7-f6 a1-b2 d6-c5 g3-h4",
+    "idea": "Oq a1-b2 bilan kuchli markazni tayyorlaydi."
+  },
+  {
+    "id": "igra-romanycheva",
+    "name": "Игра Романычева",
+    "uz": "Romanichev o‘yini",
+    "moves": "c3-d4 f6-e5 d4-f6 g7-e5",
+    "idea": "Markazdagi almashinuvdan keyin oq tez rivojlanadi."
+  },
+  {
+    "id": "igra-kaukena",
+    "name": "Игра Каулена",
+    "uz": "Kaulen o‘yini",
+    "moves": "g3-f4 f6-e5 h2-g3",
+    "idea": "Oq ikki qanotni bir tekis rivojlantiradi."
+  },
+  {
+    "id": "igra-filippova",
+    "name": "Игра Филиппова",
+    "uz": "Filippov o‘yini",
+    "moves": "e3-d4 h6-g5 g3-h4",
+    "idea": "Noyob birinchi yurish bilan oq markazni egallaydi."
+  },
+  {
+    "id": "igra-shmulyana",
+    "name": "Игра Шмульяна",
+    "uz": "Shmulyan o‘yini",
+    "moves": "e3-f4 f6-g5 c3-b4",
+    "idea": "Oq markaziy ustunlikka erishish uchun qanotni ochadi."
+  },
+  {
+    "id": "kievskaya-zashchita",
+    "name": "Киевская защита",
+    "uz": "Kiyev himoyasi",
+    "moves": "c3-d4 f6-g5 b2-c3 g5-h4 c3-b4 h6-g5",
+    "idea": "Qora h4-g5 bilan markaziy bosimni kuchaytiradi."
+  },
+  {
+    "id": "kievskiy-kol",
+    "name": "Киевский кол",
+    "uz": "Kiyev koli",
+    "moves": "c3-d4 f6-g5 b2-c3 g5-h4 c3-b4 h6-g5 b4-c5 d6-b4 a3-c5",
+    "idea": "Kol bilan birga kiyevcha tuzilma — o‘tkir nazariy variant."
+  },
+  {
+    "id": "leningradskaya-zashchita",
+    "name": "Ленинградская защита",
+    "uz": "Leningrad himoyasi",
+    "moves": "c3-d4 f6-g5 b2-c3 g7-f6 c3-b4 b6-a5 d4-c5",
+    "idea": "Qora markazni qanotlardan siqib, oqning rejasini buzadi."
+  },
+  {
+    "id": "novoye-nachalo",
+    "name": "Новое начало",
+    "uz": "Yangi boshlanish",
+    "moves": "c3-d4 b6-c5 d4-b6 a7-c5",
+    "idea": "Tez almashinuv bilan ochiq, dinamik o‘yin."
+  },
+  {
+    "id": "zhertva-kukueva",
+    "name": "Жертва Кукуева",
+    "uz": "Kukuyev qurbonligi",
+    "moves": "c3-d4 f6-g5 d4-c5 d6-b4 a3-c5 b6-d4 e3-c5 g5-f4 g3-e5 c7-b6",
+    "idea": "Mashhur gambit: oq tosh berib, kuchli markaz va hujum qo‘lga kiritadi."
+  },
+  {
+    "id": "zhertva-mazurka",
+    "name": "Жертва Мазурка",
+    "uz": "Mazurka qurbonligi",
+    "moves": "c3-d4 d6-c5 g3-f4 c7-d6 d4-e5 f6-d4",
+    "idea": "Qora tosh olib, oqning markazini yorib o‘tadi."
+  },
+  {
+    "id": "zhertva-shoshina",
+    "name": "Жертва Шошина — Харьянова",
+    "uz": "Shoshin — Xaryanov qurbonligi",
+    "moves": "g3-h4 f6-e5 e3-d4 e7-f6 d2-e3 h6-g5 e1-d2 b6-a5 f2-g3",
+    "idea": "Gambit uslubidagi o‘tkir boshlanish."
+  },
+  {
+    "id": "zashchita-sokova",
+    "name": "Защита Сокова",
+    "uz": "Sokov himoyasi",
+    "moves": "c3-d4 f6-g5 b2-c3 e7-f6",
+    "idea": "Qora e7-f6 bilan markazni mustahkamlab, keyin faol o‘yinga o‘tadi."
+  },
+  {
+    "id": "zashchita-chaykovskogo",
+    "name": "Защита Чайковского",
+    "uz": "Chaykovskiy himoyasi",
+    "moves": "c3-b4 d6-e5 b4-a5 f6-g5",
+    "idea": "Qora markaziy zarbga tayyorgarlik ko‘radi."
+  },
+  {
+    "id": "chelyabinskiy-kosyak",
+    "name": "Челябинский косяк",
+    "uz": "Chelyabinsk kosyagi",
+    "moves": "c3-b4 f6-g5 b2-c3 g5-h4 e3-f4",
+    "idea": "Oq e3-f4 bilan markazda ustunlikka erishishga intiladi."
+  },
+  {
+    "id": "tsentralnaya-partiya",
+    "name": "Центральная партия",
+    "uz": "Markaziy partiya",
+    "moves": "c3-d4 f6-g5 g3-f4 g7-f6 b2-c3 h8-g7",
+    "idea": "Ikkala tomon ham markazni mustahkamlab, pozitsion kurash olib boradi."
+  },
+  {
+    "id": "tsentralnyy-tychok",
+    "name": "Центральный тычок",
+    "uz": "Markaziy tychok",
+    "moves": "g3-f4 f6-g5 c3-d4 g7-f6 h2-g3 g5-h4 d4-c5 d6-b4 a3-c5 b6-d4 e3-c5",
+    "idea": "Markazdagi keskin almashinuvlar bilan o‘tkir taktik o‘yin."
+  },
+  {
+    "id": "igra-matasoova",
+    "name": "Игра Матасова — Петрова",
+    "uz": "Matasov — Petrov o‘yini",
+    "moves": "e3-f4 f6-g5 f4-e5 d6-f4 g3-e5",
+    "idea": "Oq e5 da kuchli markaziy toshni o‘rnatadi."
+  },
+  {
+    "id": "igra-bobrova",
+    "name": "Игра Боброва",
+    "uz": "Bobrov o‘yini",
+    "moves": "e3-f4 f6-g5 d2-e3",
+    "idea": "Oq markazni asta-sekin mustahkamlaydi."
+  },
+  {
+    "id": "igra-vertmana",
+    "name": "Игра Вертмана",
+    "uz": "Vertman o‘yini",
+    "moves": "c3-b4 f6-e5 e3-f4 e7-f6 b4-a5 f6-g5 b2-c3 g5-e3 d2-f4",
+    "idea": "Almashinuvlardan keyin ochiq pozitsiyali o‘yin."
+  },
+  {
+    "id": "igra-dyachkova",
+    "name": "Игра Дьячкова",
+    "uz": "Dyachkov o‘yini",
+    "moves": "c3-d4 f6-g5 b2-c3 g7-f6 c3-b4 b6-c5 d4-b6",
+    "idea": "Qora faol qarshi o‘yin bilan markazni qaytarib olishga intiladi."
+  },
+  {
+    "id": "slepaya-partiya",
+    "name": "Слепая партия",
+    "uz": "Ko‘r partiya",
+    "moves": "c3-b4 f6-e5 e3-f4 e7-f6 b4-a5 f6-g5 f2-e3 g5-h4 g1-f2",
+    "idea": "Oq qanotga o‘tib, qoraning markaziy toshini chetlab o‘tadi."
+  },
+  {
+    "id": "kharkovskoye-nachalo",
+    "name": "Харьковское начало",
+    "uz": "Xarkov boshlanishi",
+    "moves": "c3-b4 b6-c5 g3-h4 f6-e5 h4-g5 h6-f4",
+    "idea": "Oq g5 ga o‘tib, qoraning markazini yorib o‘tishga urinadi."
+  },
+  {
+    "id": "obratnaya-igra-bodyanskogo",
+    "name": "Обратная игра Бодянского",
+    "uz": "Teskari Bodyanskiy o‘yini",
+    "moves": "c3-d4 h6-g5 g3-h4",
+    "idea": "Qora o‘ng qanotdan rivojlanadi, oq markazni ushlab turadi."
+  },
+  {
+    "id": "obratnaya-staraya",
+    "name": "Обратная старая партия",
+    "uz": "Teskari qadimgi partiya",
+    "moves": "c3-b4 f6-e5 e3-f4 g7-f6 d2-e3",
+    "idea": "Qora markaziy tuzilmani ko‘chiradi, oq ehtiyotkor o‘ynaydi."
+  },
+  {
+    "id": "obratnyy-otyrysh",
+    "name": "Обратный отыгрыш",
+    "uz": "Teskari otyrysh",
+    "moves": "g3-f4 f6-e5 f2-g3 g7-f6 g3-h4 e5-g3 h4-f2",
+    "idea": "Oq qanotda manevr qilib, markazni keyinroq egallaydi."
+  },
+  {
+    "id": "otkazannaya-gorodskaya",
+    "name": "Отказанная городская партия",
+    "uz": "Rad etilgan shahar partiyasi",
+    "moves": "c3-d4 d6-c5 d2-c3 f6-g5 g3-h4 g5-f4 e3-g5 h6-f4 f2-g3 c5-e3 g3-e5",
+    "idea": "Oq «shahar» tuzilmasidan voz kechib, markaziy almashinuvlarga kirishadi."
+  },
+  {
+    "id": "perekrestok-obratnyy",
+    "name": "Обратный перекрёсток",
+    "uz": "Teskari chorraha",
+    "moves": "c3-d4 d6-e5 b2-c3 e7-d6 g3-h4",
+    "idea": "Markaziy kesishma uchun kurashning teskari talqini."
+  }
+]

@@ -1,0 +1,68 @@
+/**
+ * Telegram Bot API yordamchilari (server tomonda).
+ *
+ * Token faqat `process.env.TELEGRAM_BOT_TOKEN` da turadi — brauzerga yoki
+ * ilova bundle'iga hech qachon tushmaydi.
+ */
+import crypto from 'node:crypto';
+
+/** Bot API chaqiruvi. Token berilmasa env'dan olinadi. */
+export async function tgCall(method, payload = {}, token = process.env.TELEGRAM_BOT_TOKEN) {
+  if (!token) return { ok: false, error: 'no-token', data: null };
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => null);
+    return { ok: Boolean(data?.ok), error: data?.description ?? (res.ok ? null : `http-${res.status}`), data };
+  } catch (err) {
+    return { ok: false, error: String(err), data: null };
+  }
+}
+
+/**
+ * Mini App `initData` imzosini tekshiradi.
+ *
+ * Formulalar (Telegram hujjati): secret = HMAC_SHA256("WebAppData", bot_token),
+ * hash = HMAC_SHA256(secret, data_check_string). data_check_string — `hash`
+ * dan boshqa maydonlar alifbo tartibida `key=value` ko‘rinishida, `\n` bilan.
+ *
+ * Natija: `{ user, authDate }` yoki imzo noto‘g‘ri/eskirgan bo‘lsa `null`.
+ */
+export function verifyInitData(initData, botToken = process.env.TELEGRAM_BOT_TOKEN, maxAgeSec = 86400) {
+  if (!initData || !botToken) return null;
+  const params = new URLSearchParams(initData);
+  const hash = params.get('hash');
+  if (!hash) return null;
+  params.delete('hash');
+
+  const checkString = [...params.entries()]
+    .map(([key, value]) => `${key}=${value}`)
+    .sort()
+    .join('\n');
+
+  const secret = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
+  const expected = crypto.createHmac('sha256', secret).update(checkString).digest();
+
+  let given;
+  try {
+    given = Buffer.from(hash, 'hex');
+  } catch {
+    return null;
+  }
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
+
+  const authDate = Number(params.get('auth_date') || 0);
+  if (!authDate || Date.now() / 1000 - authDate > maxAgeSec) return null;
+
+  let user = null;
+  try {
+    user = JSON.parse(params.get('user') || 'null');
+  } catch {
+    user = null;
+  }
+  if (!user?.id) return null;
+  return { user, authDate };
+}

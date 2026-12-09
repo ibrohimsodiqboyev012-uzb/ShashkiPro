@@ -1,0 +1,156 @@
+[Event "Rated Russian game"]
+[Site "https://lidraughts.org/f6IRc2yp"]
+[Date "2023.03.14"]
+[Round "-"]
+[White "Actek"]
+[Black "Axola12"]
+[Result "2-0"]
+[UTCDate "2023.03.14"]
+[UTCTime "09:18:52"]
+[WhiteElo "1930"]
+[BlackElo "1456"]
+[WhiteRatingDiff "+1"]
+[BlackRatingDiff "-15"]
+[GameType "25"]
+[TimeControl "300+3"]
+[Termination "Time forfeit"]
+[FEN "W:Wa3,c3,e3,g3,b2,d2,f2,h2,a1,c1,e1,g1:Bb8,d8,f8,h8,a7,c7,e7,g7,b6,d6,f6,h6"]
+
+1. c3-b4 b6-c5 2. b2-c3 c7-b6 3. b4-a5 b8-c7 4. c3-b4 c5-d4 5. e3xc5 b6xd4 6. g3-f4 d4-c3 7. f2-g3 2-0
+
+
+[Event "Rated Russian game"]
+[Site "https://lidraughts.org/B95SzkBd"]
+[Date "2023.03.03"]
+[Round "-"]
+[White "Axola12"]
+[Black "vitsaft"]
+[Result "2-0"]
+[UTCDate "2023.03.03"]
+[UTCTime "09:19:08"]
+[WhiteElo "1346"]
+[BlackElo "1307"]
+[WhiteRatingDiff "+110"]
+[BlackRatingDiff "-5"]
+[GameType "25"]
+[TimeControl "300+0"]
+[Termination "Normal"]
+[FEN "W:Wa3,c3,e3,g3,b2,d2,f2,h2,a1,c1,e1,g1:Bb8,d8,f8,h8,a7,c7,e7,g7,b6,d6,f6,h6"]
+
+1. e3-d4 f6-e5 2. d4xf6 g7xe5 3. c3-d4 e5xc3 4. d2xb4 b6-a5 5. g3-h4 a5xc3 6. b2xd4 d6-e5 7. d4xf6 e7xg5 8. h4xf6 f8-e7 9. h2-g3 e7xg5 10. g3-h4 g5-f4 11. g1-h2 h8-g7 12. f2-g3 d8-e7 13. g3xe5 e7-d6 14. e1-f2 d6xf4 15. a3-b4 g7-f6 16. b4-c5 c7-b6 17. c5-d6 b6-a5 18. a1-b2 a7-b6 19. b2-c3 b8-a7 20. c1-b2 b6-c5 21. d6xb4 f6-e5 22. b4-c5 h6-g5 23. h4xd4 f4-e3 24. f2-g3 e3-d2 25. c3xe1 a7-b6 26. c5xa7 a5-b4 27. b2-a3 b4-c3 28. d4xb2 2-0
+
+
+[Event "Rated Russian game"]
+[Site "https://lidraughts.org/BoBDp9Of"]
+[Date "2023.01.09"]
+[Round "-"]
+[White "mennokam"]
+[Black "Axola12"]
+[Result "2-0"]
+[UTCDate "2023.01.09"]
+[UTCTime "19:54:57"]
+[WhiteElo "1606"]
+[BlackElo "1346"]
+[GameType "25"]
+[TimeControl "-"]
+[Termination "Time forfeit"]
+[FEN "W:Wa3,c3,e3,g3,b2,d2,f2,h2,a1,c1,e1,g1:Bb8,d8,f8,h8,a7,c7,e7,g7,b6,d6,f6,h6"]
+
+1. c3-d4 2-0
+
+
+[Event "Rated Russian game"]
+[Site "https://lidraughts.org/QV3udXAA"]
+[Date "2022.09.26"]
+[Round "-"]
+[White "Axola12"]
+[Black "AramSargsyan"]
+[Result "0-2"]
+[UTCDate "2022.09.26"]
+[UTCTime "10:26:10"]
+[WhiteElo "1500"]
+[BlackElo "1547"]
+[WhiteRatingDiff "-154"]
+[BlackRatingDiff "+7"]
+[GameType "25"]
+[TimeControl "90+1"]
+[Termination "Normal"]
+[FEN "W:Wa3,c3,e3,g3,b2,d2,f2,h2,a1,c1,e1,g1:Bb8,d8,f8,h8,a7,c7,e7,g7,b6,d6,f6,h6"]
+
+1. c3-d4 b6-c5 2. d4xb6 a7xc5 3. b2-c3 f6-e5 4. c3-d4 e5xc3 5. d2xb4 e7-f6 6. e3-d4 c5xe3 7. f2xd4 f6-e5 8. d4xf6 g7xe5 9. b4-c5 d6xb4 10. a3xc5 c7-d6 11. c5xe7 f8xd6 12. g3-f4 e5xg3 13. h2xf4 d8-c7 14. e1-d2 d6-e5 15. f4xd6 c7xe5 16. d2-e3 e5-f4 17. e3xg5 h6xf4 18. g1-f2 h8-g7 19. c1-d2 g7-f6 20. a1-b2 f6-g5 21. b2-a3 g5-h4 22. a3-b4 f4-g3 23. b4-c5 g3xd6 0-2
+
+
+[Event "Rated Russian game"]
+[Site "https://lidraughts.org/0ykKAlKy"]
+[Date "2022.09.26"]
+[Round "-"]
+[White "Axola12"]
+[Black "awh84"]
+[Result "0-2"]
+[UTCDate "2022.09.26"]
+[UTCTime "08:47:35"]
+[WhiteElo "1500"]
+[BlackElo "1408"]
+[GameType "25"]
+[TimeControl "-"]
+[Termination "Time forfeit"]
+[FEN "W:Wa3,c3,e3,g3,b2,d2,f2,h2,a1,c1,e1,g1:Bb8,d8,f8,h8,a7,c7,e7,g7,b6,d6,f6,h6"]
+
+ 0-2
+
+
+[Event "Casual Russian game"]
+[Site "https://lidraughts.org/XXg2AaDE"]
+[Date "2022.09.22"]
+[Round "-"]
+[White "Axola12"]
+[Black "Anonymous"]
+[Result "0-2"]
+[UTCDate "2022.09.22"]
+[UTCTime "15:05:31"]
+[WhiteElo "1500"]
+[BlackElo "?"]
+[GameType "25"]
+[TimeControl "240+2"]
+[Termination "Normal"]
+[FEN "W:Wa3,c3,e3,g3,b2,d2,f2,h2,a1,c1,e1,g1:Bb8,d8,f8,h8,a7,c7,e7,g7,b6,d6,f6,h6"]
+
+1. c3-b4 f6-e5 2. b2-c3 g7-f6 3. e3-d4 b6-a5 4. c1-b2 c7-b6 5. d2-e3 b6-c5 6. d4xb6 a5xc7 7. b4-a5 f6-g5 8. e3-f4 g5xe3 9. f2xf6 e7xg5 10. g3-h4 f8-g7 11. h4xf6 g7xe5 12. h2-g3 e5-f4 13. g3xe5 d6xf4 14. e1-f2 h8-g7 15. g1-h2 g7-f6 16. f2-g3 f6-g5 17. g3xe5 c7-b6 18. a5xc7 b8xf4 19. c3-d4 f4-g3 20. h2xf4 g5xc5 21. b2-c3 h6-g5 22. c3-b4 c5-d4 23. b4-a5 d8-c7 24. a3-b4 g5-h4 25. a1-b2 h4-g3 26. b2-a3 g3-h2 27. b4-c5 d4xb6 28. a3-b4 h2-g1 29. b4-c5 b6xd4 30. a5-b6 c7xa5 0-2
+
+
+[Event "Rated Russian game"]
+[Site "https://lidraughts.org/whcFLVt3"]
+[Date "2022.07.28"]
+[Round "-"]
+[White "RM13132717"]
+[Black "Axola12"]
+[Result "2-0"]
+[UTCDate "2022.07.28"]
+[UTCTime "09:27:39"]
+[WhiteElo "1210"]
+[BlackElo "1500"]
+[GameType "25"]
+[TimeControl "-"]
+[Termination "Time forfeit"]
+[FEN "W:Wa3,c3,e3,g3,b2,d2,f2,h2,a1,c1,e1,g1:Bb8,d8,f8,h8,a7,c7,e7,g7,b6,d6,f6,h6"]
+
+1. g3-h4 2-0
+
+
+[Event "Rated Russian game"]
+[Site "https://lidraughts.org/sBaulsME"]
+[Date "2022.07.27"]
+[Round "-"]
+[White "Axola12"]
+[Black "Cat_Simon"]
+[Result "0-2"]
+[UTCDate "2022.07.27"]
+[UTCTime "10:42:28"]
+[WhiteElo "1500"]
+[BlackElo "1399"]
+[GameType "25"]
+[TimeControl "-"]
+[Termination "Time forfeit"]
+[FEN "W:Wa3,c3,e3,g3,b2,d2,f2,h2,a1,c1,e1,g1:Bb8,d8,f8,h8,a7,c7,e7,g7,b6,d6,f6,h6"]
+
+ 0-2
