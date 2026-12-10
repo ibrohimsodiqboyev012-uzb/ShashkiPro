@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Telegram botini ulaydi: webhook + "O'ynash" menyu tugmasi + buyruqlar.
+ * Telegram botini to'liq sozlaydi (BotFather'da qo'lda ish qilmaslik uchun):
+ * webhook + menyu tugmasi + buyruqlar + qisqa/uzun tavsif.
  * `scripts/tg-setup.sh` ning Node nusxasi (bash/WSL ishlamagan muhit uchun).
  *
  * Qiymatlar `.env` dan o'qiladi (yoki muhit o'zgaruvchisidan):
@@ -84,7 +85,19 @@ function report(label, result) {
 
 const WEBHOOK = `${WEBAPP}/api/tg/webhook`;
 
-console.log(`\n1/4  setWebhook → ${WEBHOOK}`);
+const SHORT_DESCRIPTION =
+  'Rus shashkasi akademiyasi: 9 750+ partiya, 7 000 ta masala, debyutlar kutubxonasi va AI Ustoz';
+
+const DESCRIPTION = [
+  '♟️ Rus shashkasi akademiyasi — Shashki Pro.',
+  '',
+  '9 750+ partiya, 7 000 ta masala, debyutlar kutubxonasi va AI Ustoz.',
+  'Mashq qiling, o‘rganing va har bir partiyani tahlil qiling — hammasi bitta ilovada.',
+  '',
+  'Boshlash uchun «♟ O‘ynash» tugmasini bosing.',
+].join('\n');
+
+console.log(`\n1/6  setWebhook → ${WEBHOOK}`);
 const hook = await call('setWebhook', {
   url: WEBHOOK,
   secret_token: SECRET,
@@ -92,28 +105,39 @@ const hook = await call('setWebhook', {
 });
 if (!report('setWebhook', hook)) process.exit(1);
 
-console.log('\n2/4  getWebhookInfo');
+console.log('\n2/6  getWebhookInfo');
 report('getWebhookInfo', await call('getWebhookInfo'));
 
-console.log("\n3/4  setChatMenuButton (O'ynash)");
+console.log('\n3/6  setChatMenuButton (♟ O‘ynash)');
 report(
   'setChatMenuButton',
   await call('setChatMenuButton', {
-    menu_button: { type: 'web_app', text: "O'ynash", web_app: { url: WEBAPP } },
+    menu_button: { type: 'web_app', text: '♟ O‘ynash', web_app: { url: WEBAPP } },
   }),
 );
 
-console.log('\n4/4  setMyCommands');
+console.log('\n4/6  setMyCommands');
 report(
   'setMyCommands',
   await call('setMyCommands', {
     commands: [
-      { command: 'start', description: "O'yinni ochish" },
+      { command: 'start', description: 'O‘yinni boshlash' },
       { command: 'help', description: 'Yordam' },
     ],
   }),
 );
 
+console.log('\n5/6  setMyShortDescription');
+report('setMyShortDescription', await call('setMyShortDescription', { short_description: SHORT_DESCRIPTION }));
+
+console.log('\n6/6  setMyDescription');
+report('setMyDescription', await call('setMyDescription', { description: DESCRIPTION }));
+
+console.log('\n--- tekshirish ---');
+report('getMyCommands', await call('getMyCommands'));
+report('getMyShortDescription', await call('getMyShortDescription'));
+report('getMyDescription', await call('getMyDescription'));
+
 console.log(
-  "\ntayyor. Vercel env: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBAPP_URL, TELEGRAM_WEBHOOK_SECRET, GEMINI_API_KEY, GROQ_API_KEY",
+  '\ntayyor. Vercel env: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBAPP_URL, TELEGRAM_WEBHOOK_SECRET, GEMINI_API_KEY, GROQ_API_KEY',
 );

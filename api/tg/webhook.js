@@ -27,7 +27,7 @@ const HELP_TEXT = [
 ].join('\n');
 
 function playKeyboard(url) {
-  return { inline_keyboard: [[{ text: '♟️ O‘ynash', web_app: { url } }]] };
+  return { inline_keyboard: [[{ text: '♟ O‘yinni boshlash', web_app: { url } }]] };
 }
 
 async function reply(chatId, text, url) {
