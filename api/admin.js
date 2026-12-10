@@ -12,7 +12,7 @@
  * 9092651308) ichida bo'lishi kerak. Boshqa hech kim panelni ocholmaydi.
  */
 import { isAdmin } from './_codes.js';
-import { createCode, deleteCode, listCodes, normalizeCode, setCodeActive } from './_codes.js';
+import { createCode, dbLastError, deleteCode, listCodes, normalizeCode, setCodeActive } from './_codes.js';
 import { clientIp, rateLimit, readJson, storeReady } from './_store.js';
 import { verifyInitData } from './_tg.js';
 
@@ -50,7 +50,10 @@ async function handleAction(req, res, body, user) {
   const action = String(body.action ?? 'list').trim();
 
   if (action === 'list') {
-    return res.status(200).json({ ok: true, codes: await listCodes(), storeReady: storeReady() });
+    const codes = await listCodes();
+    const ready = storeReady();
+    const dbErr = ready ? dbLastError() : (dbLastError() || 'TURSO_DATABASE_URL yoki TURSO_AUTH_TOKEN yo‘q');
+    return res.status(200).json({ ok: true, codes, storeReady: ready && !dbErr, dbError: dbErr });
   }
 
   if (action === 'create') {

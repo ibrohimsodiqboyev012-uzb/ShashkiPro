@@ -10,7 +10,7 @@
  *
  * Chegirma kodlari admin panelda yaratiladi; to'lov endi admin orqali.
  */
-import { codeState, normalizeCode, redeemProCode, stateMessage } from './_codes.js';
+import { codeState, dbLastError, normalizeCode, redeemProCode, stateMessage } from './_codes.js';
 import { verifyInitData } from './_tg.js';
 import { clientIp, ensureSchema, rateLimit, readJson, sql, storeReady } from './_store.js';
 
@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return res.status(405).json({ ok: false, error: 'method' });
   }
-
+  try {
   const body = readJson(req, 4000);
   if (!body) return res.status(400).json({ ok: false, error: 'bad-json' });
 
@@ -74,6 +74,13 @@ export default async function handler(req, res) {
 
   await logUse(entry.code, who);
   return res.status(200).json({ ok: true, code: entry.code, days: entry.days, left, source: 'env' });
+  } catch (err) {
+    const msg = (err && err.message) ? err.message : String(err);
+    console.error('promo error:', msg);
+    // Baza ulanmagan bo'lsa aniq sababni ko'rsatish.
+    const dbErr = dbLastError();
+    return res.status(500).json({ ok: false, error: 'server', message: dbErr ? `Baza: ${dbErr}` : msg });
+  }
 }
 
 /** Ishlatilgan kodni jurnalga yozadi (baza bo'lsa). */

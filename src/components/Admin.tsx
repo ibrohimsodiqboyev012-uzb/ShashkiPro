@@ -32,6 +32,7 @@ async function adminCall(payload: Record<string, unknown>): Promise<{
   code?: CodeRow;
   message?: string;
   storeReady?: boolean;
+  dbError?: string | null;
 }> {
   try {
     const res = await fetch('/api/admin', {
@@ -67,6 +68,7 @@ export function Admin({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [storeReady, setStoreReady] = useState<boolean | null>(null);
+  const [dbError, setDbError] = useState<string | null>(null);
 
   const [kind, setKind] = useState<'pro' | 'discount'>('pro');
   const [days, setDays] = useState('30');
@@ -82,7 +84,8 @@ export function Admin({ onClose }: { onClose: () => void }) {
       cachePromoCodes(res.codes as never);
     }
     if (typeof res.storeReady === 'boolean') setStoreReady(res.storeReady);
-    else if (!res.ok) setNote({ ok: false, text: res.message ?? 'Ro‘yxat yuklanmadi.' });
+    setDbError(res.dbError ?? null);
+    if (!res.ok) setNote({ ok: false, text: res.message ?? 'Ro‘yxat yuklanmadi.' });
   }, []);
 
   useEffect(() => {
@@ -126,11 +129,9 @@ export function Admin({ onClose }: { onClose: () => void }) {
 
   return (
     <Panel title="ADMIN PANEL" onClose={onClose} wide>
-      {storeReady === false ? (
-        <div className="acct-msg bad" style={{ background: '#fff3cd', color: '#856404', border: '1px solid #ffeeba' }}>
-          Diqqat: TURSO bazasi ulanmagan, kodlar faqat vaqtinchalik xotirada.
-        </div>
-      ) : null}
+      <div className="acct-msg" style={{ background: storeReady ? '#d4edda' : '#fff3cd', color: storeReady ? '#155724' : '#856404', border: storeReady ? '1px solid #c3e6cb' : '1px solid #ffeeba' }}>
+        {storeReady ? 'Baza holati: Ulangan ✅' : `Ulanmagan ❌ (${dbError ?? 'sabab noma\'lum'})`}
+      </div>
       <div className="acct-sec">
         <h4>Yangi promokod</h4>
         <div className="admin-tabs">

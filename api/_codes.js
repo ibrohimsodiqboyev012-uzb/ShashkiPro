@@ -19,6 +19,11 @@ const COLS =
 
 const mem = new Map();
 let schemaDone = false;
+let lastDbError = null;
+
+export function dbLastError() {
+  return lastDbError;
+}
 
 /** Doimiy standart kodlar (baza bo'lsa ham, bo'lmasa ham ishlaydi). */
 const DEFAULT_CODES = [
@@ -53,7 +58,10 @@ export function isAdmin(id) {
 }
 
 async function db() {
-  if (!storeReady()) return false;
+  if (!storeReady()) {
+    lastDbError = 'TURSO_DATABASE_URL yoki TURSO_AUTH_TOKEN yo‘q';
+    return false;
+  }
   if (schemaDone) return true;
   await ensureSchema();
   const res = await sql(
@@ -70,16 +78,19 @@ async function db() {
        created_at TEXT NOT NULL
      )`,
   );
-  schemaDone = res.ok;
-  if (schemaDone) {
-    for (const c of DEFAULT_CODES) {
-      await sql(
-        `INSERT OR IGNORE INTO promo_codes (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [c.code, c.kind, c.days, c.percent, c.maxUses, c.used, c.expiresAt, 1, c.createdBy, c.createdAt],
-      );
-    }
+  if (!res.ok) {
+    lastDbError = res.error || 'baza xatosi';
+    return false;
   }
-  return schemaDone;
+  schemaDone = true;
+  lastDbError = null;
+  for (const c of DEFAULT_CODES) {
+    await sql(
+      `INSERT OR IGNORE INTO promo_codes (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [c.code, c.kind, c.days, c.percent, c.maxUses, c.used, c.expiresAt, 1, c.createdBy, c.createdAt],
+    );
+  }
+  return true;
 }
 
 const fromRow = ([code, kind, days, percent, maxUses, used, expiresAt, active, createdBy, createdAt]) => ({
