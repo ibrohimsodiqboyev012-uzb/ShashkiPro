@@ -52,6 +52,8 @@ async function handleAction(req, res, body, user) {
   if (action === 'list') {
     const codes = await listCodes();
     const ready = storeReady();
+    const tursoKeys = Object.keys(process.env).filter((k) => k.toUpperCase().includes('TURSO'));
+    console.log('admin env tursoKeys:', tursoKeys, 'ready:', ready);
     let dbErr = ready ? dbLastError() : (dbLastError() || 'TURSO_DATABASE_URL yoki TURSO_AUTH_TOKEN yo‘q');
     // Qo'shimcha tekshiruv: real so'rov yuborish.
     if (ready && !dbErr) {
@@ -59,7 +61,7 @@ async function handleAction(req, res, body, user) {
       if (!probe.ok) dbErr = probe.error || 'baza so‘rovi xato';
     }
     const envInfo = { url: Boolean((process.env.TURSO_DATABASE_URL || '').trim()), token: Boolean((process.env.TURSO_AUTH_TOKEN || '').trim()) };
-    return res.status(200).json({ ok: true, codes, storeReady: ready && !dbErr, dbError: dbErr, envInfo });
+    return res.status(200).json({ ok: true, codes, storeReady: ready && !dbErr, dbError: dbErr, envInfo, tursoKeys, v: '2' });
   }
 
   if (action === 'create') {

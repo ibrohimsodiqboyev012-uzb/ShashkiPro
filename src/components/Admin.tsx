@@ -34,6 +34,8 @@ async function adminCall(payload: Record<string, unknown>): Promise<{
   storeReady?: boolean;
   dbError?: string | null;
   envInfo?: { url: boolean; token: boolean };
+  tursoKeys?: string[];
+  v?: string;
 }> {
   try {
     const res = await fetch('/api/admin', {
@@ -71,6 +73,7 @@ export function Admin({ onClose }: { onClose: () => void }) {
   const [storeReady, setStoreReady] = useState<boolean | null>(null);
   const [dbError, setDbError] = useState<string | null>(null);
   const [envInfo, setEnvInfo] = useState<{ url: boolean; token: boolean } | null>(null);
+  const [tursoKeys, setTursoKeys] = useState<string[]>([]);
 
   const [kind, setKind] = useState<'pro' | 'discount'>('pro');
   const [days, setDays] = useState('30');
@@ -88,6 +91,7 @@ export function Admin({ onClose }: { onClose: () => void }) {
     if (typeof res.storeReady === 'boolean') setStoreReady(res.storeReady);
     setDbError(res.dbError ?? null);
     setEnvInfo(res.envInfo ?? null);
+    setTursoKeys(res.tursoKeys ?? []);
     if (!res.ok) setNote({ ok: false, text: res.message ?? 'Ro‘yxat yuklanmadi.' });
   }, []);
 
@@ -133,7 +137,7 @@ export function Admin({ onClose }: { onClose: () => void }) {
   return (
     <Panel title="ADMIN PANEL" onClose={onClose} wide>
       <div className="acct-msg" style={{ background: storeReady ? '#d4edda' : '#fff3cd', color: storeReady ? '#155724' : '#856404', border: storeReady ? '1px solid #c3e6cb' : '1px solid #ffeeba' }}>
-        {storeReady ? 'Baza holati: Ulangan ✅' : `Ulanmagan ❌ (${dbError || 'TURSO_DATABASE_URL yoki TURSO_AUTH_TOKEN yo‘q'})${envInfo ? ` — env: url=${envInfo.url}, token=${envInfo.token}` : ''}`}
+        {storeReady ? 'Baza holati: Ulangan ✅' : `Ulanmagan ❌ (${dbError || 'TURSO_DATABASE_URL yoki TURSO_AUTH_TOKEN yo‘q'}) — env: url=${envInfo?.url}, token=${envInfo?.token}; keys: ${tursoKeys.join(',') || 'none'}`}
       </div>
       <div className="acct-sec">
         <h4>Yangi promokod</h4>
