@@ -13,7 +13,7 @@
  */
 import { isAdmin } from './_codes.js';
 import { createCode, dbLastError, deleteCode, listCodes, normalizeCode, setCodeActive } from './_codes.js';
-import { clientIp, rateLimit, readJson, storeReady } from './_store.js';
+import { clientIp, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { verifyInitData } from './_tg.js';
 
 export default async function handler(req, res) {
@@ -52,8 +52,14 @@ async function handleAction(req, res, body, user) {
   if (action === 'list') {
     const codes = await listCodes();
     const ready = storeReady();
-    const dbErr = ready ? dbLastError() : (dbLastError() || 'TURSO_DATABASE_URL yoki TURSO_AUTH_TOKEN yo‘q');
-    return res.status(200).json({ ok: true, codes, storeReady: ready && !dbErr, dbError: dbErr });
+    let dbErr = ready ? dbLastError() : (dbLastError() || 'TURSO_DATABASE_URL yoki TURSO_AUTH_TOKEN yo‘q');
+    // Qo'shimcha tekshiruv: real so'rov yuborish.
+    if (ready && !dbErr) {
+      const probe = await sql('SELECT 1');
+      if (!probe.ok) dbErr = probe.error || 'baza so‘rovi xato';
+    }
+    const envInfo = { url: Boolean((process.env.TURSO_DATABASE_URL || '').trim()), token: Boolean((process.env.TURSO_AUTH_TOKEN || '').trim()) };
+    return res.status(200).json({ ok: true, codes, storeReady: ready && !dbErr, dbError: dbErr, envInfo });
   }
 
   if (action === 'create') {
