@@ -1834,25 +1834,34 @@ body {
 .board-col {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-height: 0;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .board-stage {
   display: flex;
   gap: 10px;
-  align-items: stretch;
+  align-items: center;
   min-height: 0;
   justify-content: center;
+  flex: 1 1 0;
+}
+
+.playerline,
+.actionbar,
+.mobile-tabs,
+.combo {
+  flex: 0 0 auto;
 }
 
 .board-stage .board-wrap {
-  width: min(100%, calc(100dvh - 360px), 560px);
-  max-width: 100%;
-  margin: 0;
-  flex: 0 1 auto;
+  max-width: min(100%, 560px);
+  max-height: min(100%, 560px);
+  width: auto;
   height: auto;
+  margin: 0;
+  flex: 0 0 auto;
   aspect-ratio: 1 / 1;
 }
 
@@ -2449,6 +2458,8 @@ body {
   .board-stage {
     flex-direction: column;
     gap: 8px;
+    flex: 1 1 0;
+    min-height: 0;
   }
   .board-stage .evalbar {
     flex: 0 0 8px;
@@ -2468,9 +2479,13 @@ body {
     display: none;
   }
   .board-stage .board-wrap {
-    width: 100%;
-    height: auto;
+    flex: 1 1 0;
+    min-height: 0;
     max-width: 100%;
+    width: auto;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    margin: 0;
   }
   .board-stage .board-grid {
     width: 100%;
