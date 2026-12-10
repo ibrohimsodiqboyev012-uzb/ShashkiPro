@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from './components/Play';
 import { FreeBoard } from './components/FreeBoard';
 import { CoachChat } from './components/CoachChat';
@@ -13,12 +13,12 @@ type Live = { fen: string; moves: string[]; side: 'white' | 'black' };
 
 type Tab = 'play' | 'free' | 'puzzles' | 'library' | 'data';
 
-const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'play', label: 'O‘yin' },
-  { id: 'free', label: 'Erkin doska' },
-  { id: 'puzzles', label: 'Masalalar' },
-  { id: 'library', label: 'Kutubxona' },
-  { id: 'data', label: 'Baza va PDN' },
+const TABS: Array<{ id: Tab; label: string; icon: string }> = [
+  { id: 'play', label: 'O‘yin', icon: 'M4 5h16v11H4zM9 20h6M12 16v4' },
+  { id: 'free', label: 'Erkin doska', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
+  { id: 'puzzles', label: 'Masalalar', icon: 'M12 3l2.6 6.2 6.4.5-4.9 4.2 1.5 6.3L12 16.9 6.4 20.2l1.5-6.3L3 9.7l6.4-.5z' },
+  { id: 'library', label: 'Kutubxona', icon: 'M4 4h4v16H4zM10 4h4v16h-4zM17 5l3.5 1-3 15-3.5-1z' },
+  { id: 'data', label: 'Baza', icon: 'M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6' },
 ];
 
 interface Data {
@@ -61,9 +61,21 @@ export default function App() {
       .catch((e) => setError(String(e)));
   }, []);
 
+  const stats = useMemo(
+    () =>
+      data
+        ? [
+            { value: data.meta.games.toLocaleString(), label: 'partiya' },
+            { value: data.meta.positions.toLocaleString(), label: 'pozitsiya' },
+            { value: data.meta.puzzles.toLocaleString(), label: 'masala' },
+          ]
+        : [],
+    [data],
+  );
+
   return (
-    <div className="app">
-      <header className="hdr">
+    <div className={`app tab-${tab}`}>
+      <header className="topbar">
         <div className="brand">
           <div className="logo" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -72,68 +84,69 @@ export default function App() {
               <path d="M6 21.6h12v1.6H6z" />
             </svg>
           </div>
-          <div>
+          <div className="brand-text">
             <h1>Shashki Pro</h1>
-            <p>Rus shashkasi — professional o‘quv platformasi · 8×8, 64 katak</p>
+            <p>Rus shashkasi akademiyasi</p>
           </div>
         </div>
-        <div className="hdr-stats">
-          <div className="stat-chip">
-            <b>{data ? data.meta.games.toLocaleString() : '—'}</b>
-            real partiya
-          </div>
-          <div className="stat-chip">
-            <b>{data ? data.meta.positions.toLocaleString() : '—'}</b>
-            pozitsiya
-          </div>
-          <div className="stat-chip">
-            <b>{data ? data.meta.puzzles.toLocaleString() : '—'}</b>
-            masala
-          </div>
+
+        <nav className="seg nav-seg" aria-label="Bo‘limlar">
+          {TABS.map((t) => (
+            <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={t.icon} />
+              </svg>
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="topbar-stats">
+          {stats.map((s) => (
+            <div className="mini-stat" key={s.label}>
+              <b>{s.value}</b>
+              <span>{s.label}</span>
+            </div>
+          ))}
         </div>
       </header>
 
-      <nav className="nav">
-        {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
-            {t.label}
-            {t.id === 'puzzles' && data ? <span className="badge">{data.meta.puzzles.toLocaleString()}</span> : null}
-          </button>
-        ))}
-      </nav>
+      <main className={tab === 'play' || tab === 'puzzles' ? 'stage stage-fixed' : 'stage'}>
+        {error ? (
+          <div className="card state-card">
+            <h3>Ma’lumot yuklanmadi</h3>
+            <p className="small muted">
+              {error}. Avval <code>bun scripts/build-db.ts</code> buyrug‘ini ishga tushiring.
+            </p>
+          </div>
+        ) : null}
 
-      {error ? (
-        <div className="card">
-          <h3>Ma’lumot yuklanmadi</h3>
-          <p className="small muted">
-            {error}. Avval <code>bun scripts/build-db.ts</code> buyrug‘ini ishga tushiring.
-          </p>
-        </div>
-      ) : null}
+        {!data && !error ? (
+          <div className="card state-card">
+            <div className="loader" aria-hidden="true" />
+            <p className="muted">Baza yuklanmoqda…</p>
+          </div>
+        ) : null}
 
-      {!data && !error ? (
-        <div className="card">
-          <p className="muted">Baza yuklanmoqda…</p>
-        </div>
-      ) : null}
-
-      {data ? (
-        <>
-          {tab === 'play' ? <Play engine={engine} onLive={onLive} externalArrow={arrow} /> : null}
-          {tab === 'free' ? <FreeBoard engine={engine} onLive={onLive} /> : null}
-          {tab === 'puzzles' ? <Puzzles counts={data.meta.puzzlesByLevel} /> : null}
-          {tab === 'library' ? (
-            <Library openings={data.openings} tactics={data.tactics} endgames={data.endgames} />
-          ) : null}
-          {tab === 'data' ? <Import meta={data.meta} games={data.games} /> : null}
-        </>
-      ) : null}
-
-      {!chatOpen ? (
-        <button className="coach-fab" onClick={() => setChatOpen(true)} title="Ustoz AI bilan suhbat">
-          Ustoz AI
-        </button>
-      ) : null}
+        {data ? (
+          <>
+            {tab === 'play' ? (
+              <Play
+                engine={engine}
+                onLive={onLive}
+                externalArrow={arrow}
+                onCoach={() => setChatOpen(true)}
+              />
+            ) : null}
+            {tab === 'free' ? <FreeBoard engine={engine} onLive={onLive} /> : null}
+            {tab === 'puzzles' ? <Puzzles counts={data.meta.puzzlesByLevel} /> : null}
+            {tab === 'library' ? (
+              <Library openings={data.openings} tactics={data.tactics} endgames={data.endgames} />
+            ) : null}
+            {tab === 'data' ? <Import meta={data.meta} games={data.games} /> : null}
+          </>
+        ) : null}
+      </main>
 
       {chatOpen && data ? (
         <CoachChat
@@ -145,14 +158,6 @@ export default function App() {
           onClose={() => setChatOpen(false)}
         />
       ) : null}
-
-      <footer className="footer">
-        <div>
-          Manba: lidraughts.org ochiq partiya eksportlari (Russian draughts, GameType 25) · barcha yurishlar
-          dvigatel bilan qayta o‘ynab tekshirilgan.
-        </div>
-        <div>Minimax + Alpha-Beta · rus shashkasi qoidalari 100% qo‘llanadi.</div>
-      </footer>
     </div>
   );
 }

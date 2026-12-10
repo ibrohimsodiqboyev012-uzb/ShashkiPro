@@ -105,10 +105,10 @@ export function Puzzles({ counts }: { counts: number[] }) {
             header={
               <div className="spread">
                 <div className="puzzle-meta">
-                  <span className="chip active">{LEVELS[puzzle.level - 1]?.name ?? 'Masala'}</span>
-                  <span className="chip">{puzzle.theme}</span>
-                  <span className="chip">+{(puzzle.score / 100).toFixed(1)}</span>
-                  <span className="chip">{puzzle.caps} tosh uriladi</span>
+                  <span className="badge-soft badge-gold">{LEVELS[puzzle.level - 1]?.name ?? 'Masala'}</span>
+                  <span className="badge-soft">{puzzle.theme}</span>
+                  <span className="badge-soft badge-teal">+{(puzzle.score / 100).toFixed(1)}</span>
+                  <span className="badge-soft">{puzzle.caps} tosh uriladi</span>
                 </div>
                 <span className="tiny muted">#{idx + 1} / {pool.length}</span>
               </div>
@@ -131,11 +131,19 @@ export function Puzzles({ counts }: { counts: number[] }) {
         <div className="card">
           <h3>Qiyinlik darajasi</h3>
           <div className="difficulty">
-            {LEVELS.map((l) => (
-              <button key={l.id} className={level === l.id ? 'active' : ''} onClick={() => setLevel(l.id)}>
-                {l.name} <b>{(counts[l.id - 1] ?? 0).toLocaleString()}</b>
-              </button>
-            ))}
+            {LEVELS.map((l) => {
+              const done = (solved[String(l.id)] ?? []).length;
+              const total = counts[l.id - 1] || 1;
+              const pct = Math.min(100, Math.round((done / total) * 100));
+              return (
+                <button key={l.id} className={level === l.id ? 'active' : ''} onClick={() => setLevel(l.id)}>
+                  <span>
+                    {l.name} <b>{(counts[l.id - 1] ?? 0).toLocaleString()}</b>
+                  </span>
+                  <i style={{ width: `${pct}%` }} />
+                </button>
+              );
+            })}
           </div>
           <div className="small muted" style={{ marginTop: 10 }}>
             {LEVELS[level - 1].hint}
@@ -143,9 +151,11 @@ export function Puzzles({ counts }: { counts: number[] }) {
         </div>
 
         <div className="card">
-          <div className="spread small">
-            <span className="muted">O‘zlashtirilgan</span>
-            <b>{solvedIds.length.toLocaleString()}</b>
+          <div className="progress-badge">
+            <span>O‘zlashtirilgan</span>
+            <span className="badge-soft badge-teal">
+              {solvedIds.length.toLocaleString()} / {(counts[level - 1] ?? 0).toLocaleString()} · {progress}%
+            </span>
           </div>
           <div className="progress-line" style={{ marginTop: 8 }}>
             <i style={{ width: `${progress}%` }} />

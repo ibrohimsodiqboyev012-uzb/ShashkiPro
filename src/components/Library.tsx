@@ -126,11 +126,23 @@ function Debuts({ openings }: { openings: OpeningsData }) {
               <h3 style={{ marginBottom: 4 }}>{opening.uz}</h3>
               <div className="small muted">{opening.name}</div>
             </div>
-            <span className="chip">{opening.cover} partiyada uchradi</span>
+            <div className="row">
+              <span className="badge-soft badge-gold">{opening.cover} partiya</span>
+              <span className="badge-soft">{opening.moves.split(' ').length} yurish</span>
+            </div>
           </div>
           <p className="small" style={{ lineHeight: 1.6, marginBottom: 0 }}>
             {opening.idea}
           </p>
+          <div className="progress-badge" style={{ marginTop: 12 }}>
+            <span>Yurish bo‘ylab</span>
+            <span className="badge-soft">
+              {index} / {view.moves.length}
+            </span>
+          </div>
+          <div className="progress-line" style={{ marginTop: 6 }}>
+            <i style={{ width: `${view.moves.length ? (index / view.moves.length) * 100 : 0}%` }} />
+          </div>
         </div>
 
         <div className="grid-2">
@@ -298,8 +310,8 @@ function Tactics({ tactics }: { tactics: Puzzle[] }) {
         line={puzzle.line.length ? puzzle.line : [puzzle.best]}
         header={
           <div className="puzzle-meta">
-            <span className="chip active">{puzzle.theme}</span>
-            <span className="chip">{puzzle.caps} tosh uriladi</span>
+            <span className="badge-soft badge-gold">{puzzle.theme}</span>
+            <span className="badge-soft">{puzzle.caps} tosh uriladi</span>
             <span className="tiny muted">
               {puzzle.src.w} — {puzzle.src.b}, {puzzle.src.date}
             </span>
@@ -343,9 +355,19 @@ function Endgames({ endgames }: { endgames: EndgameStudy[] }) {
             <p className="small" style={{ lineHeight: 1.6 }}>
               {study.note}
             </p>
-            <p className="small muted">
-              Dvigatel baholashi: {(study.score / 100).toFixed(1)} · {study.src}
-            </p>
+            <div className="row" style={{ margin: '2px 0 10px' }}>
+              <span className="badge-soft badge-teal">baho {(study.score / 100).toFixed(1)}</span>
+              <span className="badge-soft">{study.pieces} tosh</span>
+            </div>
+            <div className="progress-badge">
+              <span>Yechim yo‘li</span>
+              <span className="badge-soft">
+                {index} / {view.moves.length}
+              </span>
+            </div>
+            <div className="progress-line" style={{ margin: '6px 0 10px' }}>
+              <i style={{ width: `${view.moves.length ? (index / view.moves.length) * 100 : 0}%` }} />
+            </div>
             <p className="tiny muted" style={{ wordBreak: 'break-word' }}>
               Dvigatel tavsiya qilgan yo‘l: {study.line}
             </p>

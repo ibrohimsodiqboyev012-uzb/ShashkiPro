@@ -43,14 +43,38 @@ const NOTE_CLASS: Record<string, string> = {
   '??': 'a-blunder',
 };
 
+const NOTE_WORD: Record<string, string> = {
+  '!!': 'Eng kuchli yurish',
+  '★': 'Ajoyib yurish',
+  '✓': 'Yaxshi yurish',
+  '?!': 'Nomaqbul yurish',
+  '?': 'Xato',
+  '??': 'Qo‘pol xato',
+};
+
+type AsideTab = 'settings' | 'analysis' | 'rules';
+
+const ICONS = {
+  new: 'M12 5v14M5 12h14',
+  undo: 'M9 14L4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3',
+  hint: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .8 1.7V16h5.6v-.5c0-.7.3-1.3.8-1.7A6 6 0 0 0 12 3z',
+  flip: 'M4 9a8 8 0 0 1 13.7-3.7M20 5v4h-4M20 15a8 8 0 0 1-13.7 3.7M4 19v-4h4',
+  coach: 'M12 3l1.9 4.6L18.5 9.5 13.9 11.4 12 16l-1.9-4.6L5.5 9.5l4.6-1.9zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z',
+  gear: 'M12 15.5A3.5 3.5 0 1 0 12 8.5a3.5 3.5 0 0 0 0 7zM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.4-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.4l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4z',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  book: 'M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 0-2 2z',
+};
+
 export function Play({
   engine,
   onLive,
   externalArrow = null,
+  onCoach,
 }: {
   engine: Engine;
   onLive?: (state: { fen: string; moves: string[]; side: 'white' | 'black' }) => void;
   externalArrow?: { from: number; to: number } | null;
+  onCoach?: () => void;
 }) {
   const [level, setLevel] = useState(3);
   const [twoPlayer, setTwoPlayer] = useState(false);
@@ -67,6 +91,9 @@ export function Play({
   const [hintArrow, setHintArrow] = useState<{ from: number; to: number } | null>(null);
   const [games, setGames] = useState<SavedGame[]>(() => loadGames());
   const [reviewId, setReviewId] = useState<string | null>(null);
+  const [flipped, setFlipped] = useState(false);
+  const [aside, setAside] = useState<AsideTab>('settings');
+  const [sheet, setSheet] = useState(false);
   const quiet = useRef(0);
   const savedRef = useRef(false);
 
@@ -75,8 +102,7 @@ export function Play({
   const myColor = side === 'white' ? WHITE : BLACK;
   const arrow = hintArrow ?? tip?.arrow ?? externalArrow ?? null;
   const levelForSave = twoPlayer ? 0 : level;
-  const flipped = side === 'black';
-  const beginFen = twoPlayer && flipped ? BLACK_START_FEN : START_FEN;
+  const beginFen = twoPlayer && side === 'black' ? BLACK_START_FEN : START_FEN;
 
   useEffect(() => {
     onLive?.({ fen, moves: history.map((h) => h.uci), side });
@@ -281,84 +307,60 @@ export function Play({
     else pairs[n].b = h;
   });
 
+  const openAside = (next: AsideTab) => {
+    setAside(next);
+    setSheet(true);
+  };
+
   if (review) {
-    return (
-      <GameReview
-        game={review}
-        engine={engine}
-        onClose={() => setReviewId(null)}
-      />
-    );
+    return <GameReview game={review} engine={engine} onClose={() => setReviewId(null)} />;
   }
 
-  return (
-    <div className="play-layout">
-      <div className="evalbar" title={`Baholash shkalasi (${side === 'white' ? 'oq' : 'qora'} tomondan)`}>
-        <div className="white-part" style={barStyle} />
-        <span className="eval-num">{scoreText}</span>
-      </div>
+  const lastNote = history.length ? history[history.length - 1] : null;
+  const turnMine = twoPlayer || pos.turn === myColor;
 
-      <div className="board-col">
-        <div className="spread">
-          <div className="player-card" style={{ flex: 1 }}>
-            <div className={`avatar ${twoPlayer ? '' : 'bot'}`}>
-              {twoPlayer ? (flipped ? '●' : '○') : 'AI'}
+  return (
+    <div className="play3">
+      {/* ---------------------------------------------------------- board */}
+      <section className="board-col">
+        <div className="playerline">
+          <div className={`avatar ${twoPlayer ? '' : 'bot'}`}>{twoPlayer ? (flipped ? '●' : '○') : 'AI'}</div>
+          <div className="pl-main">
+            <div className="pl-name">
+              {twoPlayer ? (flipped ? 'Oq o‘yinchi' : 'Qora o‘yinchi') : levelInfo.name}
+              {twoPlayer ? null : <span className="tag">{levelInfo.elo}</span>}
             </div>
-            <div>
-              <div style={{ fontWeight: 700 }}>
-                {twoPlayer ? (flipped ? 'Oq o‘yinchi' : 'Qora o‘yinchi') : levelInfo.name}
-                {twoPlayer ? null : <span className="tag">{levelInfo.elo}</span>}
-              </div>
-              <div className="tiny muted">
-                {twoPlayer
-                  ? pos.turn === (flipped ? WHITE : BLACK)
-                    ? 'Yurish navbati sizda'
-                    : 'Kutmoqda'
-                  : thinking
-                    ? 'Chuqur o‘ylayapti — kombinatsiya qidirmoqda…'
-                    : evalDepth
-                      ? `Oxirgi hisob: chuqurlik ${evalDepth}`
-                      : 'Minimax + Alpha-Beta'}
-              </div>
+            <div className="tiny muted">
+              {twoPlayer ? (turnMine ? 'Yurish navbati sizda' : 'Kutmoqda') : thinking ? 'Chuqur o‘ylayapti…' : evalDepth ? `Chuqurlik ${evalDepth}` : 'Minimax + Alpha-Beta'}
             </div>
           </div>
-          <div className="chip">
-            {twoPlayer
-              ? pos.turn === WHITE
-                ? 'Oq yuradi'
-                : 'Qora yuradi'
-              : thinking
-                ? 'O‘ylayapti…'
-                : engine.ready
-                  ? 'Tayyor'
-                  : 'Hisoblash'}
-          </div>
+          <div className={`eval-chip ${shownEval >= 0 ? 'pos' : 'neg'}`}>{scoreText}</div>
         </div>
 
-        <Board
-          fen={fen}
-          onMove={onPlayerMove}
-          lastMove={lastMove}
-          arrow={arrow}
-          flipped={flipped}
-          interactive={!thinking && !result && (twoPlayer || pos.turn === myColor)}
-        />
-
-        {comboLength >= 3 && !result ? (
-          <div className="combo">
-            Kombinatsiya imkoniyati bor — ketma-ket {comboLength} tosh urish mumkin. Uni toping!
+        <div className="board-stage">
+          <div className="evalbar" title={`Baholash shkalasi (${side === 'white' ? 'oq' : 'qora'} tomondan)`}>
+            <div className="white-part" style={barStyle} />
+            <span className="eval-num">{scoreText}</span>
           </div>
-        ) : null}
+          <Board
+            fen={fen}
+            onMove={onPlayerMove}
+            lastMove={lastMove}
+            arrow={arrow}
+            flipped={flipped}
+            interactive={!thinking && !result && (twoPlayer || pos.turn === myColor)}
+          />
+        </div>
 
-        <div className="player-card">
+        <div className="playerline">
           <div className="avatar">{twoPlayer ? (flipped ? '○' : '●') : 'S'}</div>
-          <div>
-            <div style={{ fontWeight: 700 }}>
+          <div className="pl-main">
+            <div className="pl-name">
               {twoPlayer ? (flipped ? 'Qora o‘yinchi' : 'Oq o‘yinchi') : 'Siz'}
             </div>
             <div className="tiny muted">
               {twoPlayer
-                ? pos.turn === (flipped ? BLACK : WHITE)
+                ? turnMine
                   ? 'Yurish navbati sizda'
                   : 'Kutmoqda'
                 : side === 'white'
@@ -366,118 +368,63 @@ export function Play({
                   : 'Qora toshlar'}
             </div>
           </div>
-          {capturesForced && !result ? <span className="chip" style={{ marginLeft: 'auto' }}>Majburiy urish!</span> : null}
-        </div>
-      </div>
-
-      <div className="side">
-        <div className="card">
-          <h3>Rejim</h3>
-          <div className="side-pick">
-            <button
-              className={!twoPlayer ? 'active' : ''}
-              onClick={() => {
-                if (!twoPlayer) return;
-                setTwoPlayer(false);
-                startGame('white', false);
-              }}
-            >
-              AI bilan
-            </button>
-            <button
-              className={twoPlayer ? 'active' : ''}
-              onClick={() => {
-                if (twoPlayer) return;
-                setTwoPlayer(true);
-                startGame('white', true);
-              }}
-            >
-              2 kishilik
-            </button>
-          </div>
-          {twoPlayer ? (
-            <p className="tiny muted" style={{ marginBottom: 0 }}>
-              Navbat bilan yuring: oq, keyin qora. Baho va tahlil ikkala yurishdan keyin yangilanadi.
-            </p>
-          ) : null}
+          {capturesForced && !result ? <span className="badge-warn">Majburiy urish</span> : null}
+          {thinking ? <span className="badge-live">o‘ylayapti</span> : null}
         </div>
 
-        <div className="card">
-          <h3>Daraja</h3>
-          <div className="levels">
-            {LEVELS.map((l) => (
-              <button key={l.id} className={l.id === level ? 'active' : ''} onClick={() => setLevel(l.id)}>
-                <b>{l.id}</b>
-                {l.elo.replace('~', '')}
-              </button>
-            ))}
-          </div>
-          <div className="side-pick">
-            <span className="tiny muted">{twoPlayer ? 'Pastda o‘ynayman:' : 'Men o‘ynayman:'}</span>
-            <button
-              className={side === 'white' ? 'active' : ''}
-              onClick={() => {
-                if (side === 'white') return;
-                startGame('white');
-              }}
-            >
-              ● Oq
-            </button>
-            <button
-              className={side === 'black' ? 'active' : ''}
-              onClick={() => {
-                if (side === 'black') return;
-                startGame('black');
-              }}
-            >
-              ○ Qora
-            </button>
-          </div>
-          {twoPlayer && side === 'black' ? (
-            <p className="tiny muted" style={{ marginTop: 8, marginBottom: 0 }}>
-              Doska qora tomondan burildi va o‘yinni qora boshlaydi.
-            </p>
-          ) : null}
-          <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn btn-primary" onClick={reset}>
-              Yangi o‘yin
-            </button>
-            <button className="btn" onClick={undo} disabled={!history.length || thinking}>
-              Orqaga
-            </button>
-            <button className="btn" onClick={hint} disabled={thinking || !!result}>
-              Maslahat
-            </button>
-            <button className="btn" onClick={analyseCurrent} disabled={history.length < 2 || thinking}>
-              Tahlil
-            </button>
-          </div>
-          <label className="row small muted" style={{ marginTop: 12, cursor: 'pointer' }}>
-            <input type="checkbox" checked={coach} onChange={(e) => setCoach(e.target.checked)} />
-            Ustoz rejimi (xatoni ko‘rsatadi)
-          </label>
+        <div className="actionbar">
+          <button className="act act-primary" onClick={reset} title="Yangi o‘yin">
+            <svg viewBox="0 0 24 24"><path d={ICONS.new} /></svg>
+            <span>Yangi</span>
+          </button>
+          <button className="act" onClick={undo} disabled={!history.length || thinking} title="Orqaga">
+            <svg viewBox="0 0 24 24"><path d={ICONS.undo} /></svg>
+            <span>Orqaga</span>
+          </button>
+          <button className="act" onClick={() => void hint()} disabled={thinking || !!result} title="Maslahat">
+            <svg viewBox="0 0 24 24"><path d={ICONS.hint} /></svg>
+            <span>Maslahat</span>
+          </button>
+          <button className="act" onClick={() => setFlipped((v) => !v)} title="Doskani aylantirish">
+            <svg viewBox="0 0 24 24"><path d={ICONS.flip} /></svg>
+            <span>Aylantirish</span>
+          </button>
+          <button className="act act-coach" onClick={onCoach} title="Ustoz AI bilan suhbat">
+            <svg viewBox="0 0 24 24"><path d={ICONS.coach} /></svg>
+            <span>AI Ustoz</span>
+          </button>
         </div>
 
-        {tip ? <div className="tip">{tip.text}</div> : null}
-        {result ? <div className="result">{result}</div> : null}
-
-        <div className="card">
-          <div className="spread" style={{ marginBottom: 10 }}>
-            <h3 style={{ margin: 0 }}>Yurishlar</h3>
-            <span className="tiny muted">
-              baho {scoreText}
-              {evalDepth ? ` · chuqurlik ${evalDepth}` : ''}
-            </span>
+        {comboLength >= 3 && !result ? (
+          <div className="combo">
+            Kombinatsiya imkoniyati bor — ketma-ket {comboLength} tosh urish mumkin.
           </div>
-          <p className="tiny muted" style={{ marginTop: -4 }}>
-            Yurish ustiga bosing — o‘yin o‘sha pozitsiyaga qaytadi.
-          </p>
+        ) : null}
+
+        <div className="mobile-tabs">
+          <button onClick={() => openAside('settings')}>
+            <svg viewBox="0 0 24 24"><path d={ICONS.gear} /></svg> Sozlamalar
+          </button>
+          <button onClick={() => openAside('analysis')}>
+            <svg viewBox="0 0 24 24"><path d={ICONS.chart} /></svg> Tahlil
+          </button>
+          <button onClick={() => openAside('rules')}>
+            <svg viewBox="0 0 24 24"><path d={ICONS.book} /></svg> Qoidalar
+          </button>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------- notation */}
+      <section className="play-mid">
+        <div className="card panel-card">
+          <div className="panel-head">
+            <h3>Yurishlar</h3>
+            <span className="tiny muted">{history.length} ply</span>
+          </div>
           {pairs.length === 0 ? (
-            <p className="small muted" style={{ margin: 0 }}>
-              O‘yinni boshlash uchun oq toshni bosing.
-            </p>
+            <p className="small muted pad">Oq toshni bosing — o‘yin boshlanadi.</p>
           ) : (
-            <div className="moves">
+            <div className="moves scroll-area">
               {pairs.map((p) => (
                 <MoveRow
                   key={p.n}
@@ -490,56 +437,207 @@ export function Play({
           )}
         </div>
 
-        <div className="card">
-          <div className="spread" style={{ marginBottom: 10 }}>
-            <h3 style={{ margin: 0 }}>Saqlangan partiyalar</h3>
-            <span className="tiny muted">
-              {games.length}/{LIMIT}
-            </span>
+        <div className="card panel-card note-panel">
+          <div className="panel-head">
+            <h3>Ustoz izohi</h3>
+            <span className={`dot ${coach ? 'on' : ''}`} />
           </div>
-          {games.length === 0 ? (
-            <p className="small muted" style={{ margin: 0 }}>
-              Har tugagan partiya avtomatik saqlanadi — oxirgi {LIMIT} tasi qoladi, eng eskisi o‘chadi.
-            </p>
-          ) : (
-            <div className="games">
-              {games.map((g) => (
-                <div key={g.id} className="game-item">
-                  <div className="gi-main">
-                    <b>
-                      {g.level === 0 ? '2 kishilik' : `Daraja ${g.level}`} · {g.moves.length} yurish
-                    </b>
-                    <span className="tiny muted">
-                      {new Date(g.date).toLocaleString()} {g.result ? `· ${g.result}` : ''}
-                    </span>
-                  </div>
-                  <button className="btn btn-mini" onClick={() => setReviewId(g.id)}>
-                    Tahlil
-                  </button>
-                  <button
-                    className="btn btn-mini"
-                    title="O‘chirish"
-                    onClick={() => setGames(removeGame(g.id))}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="scroll-area note-body">
+            {result ? <div className="result">{result}</div> : null}
+            {tip ? <div className="tip">{tip.text}</div> : null}
+            {!tip && !result && lastNote?.note ? (
+              <div className="tip soft">
+                <b className={NOTE_CLASS[lastNote.note] ?? ''}>{NOTE_WORD[lastNote.note] ?? lastNote.note}</b> —{' '}
+                {lastNote.uci}
+              </div>
+            ) : null}
+            {!tip && !result && !lastNote ? (
+              <p className="small muted pad">
+                Har yurishdan keyin Ustoz xatoni, eng kuchli davomni va kombinatsiyani shu yerda tushuntiradi.
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------------- aside */}
+      {sheet ? <div className="sheet-backdrop" onClick={() => setSheet(false)} /> : null}
+      <aside className={`play-aside ${sheet ? 'open' : ''}`}>
+        <div className="seg seg-3 aside-seg">
+          <button className={aside === 'settings' ? 'active' : ''} onClick={() => setAside('settings')}>
+            Sozlamalar
+          </button>
+          <button className={aside === 'analysis' ? 'active' : ''} onClick={() => setAside('analysis')}>
+            Tahlil
+          </button>
+          <button className={aside === 'rules' ? 'active' : ''} onClick={() => setAside('rules')}>
+            Qoidalar
+          </button>
         </div>
 
-        <div className="card">
-          <h3>Qoidalar eslatmasi</h3>
-          <ul className="small muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
-            <li>Urish majburiy, lekin qaysi zarbni tanlash erkin.</li>
-            <li>Oddiy tosh faqat oldinga yuradi, orqaga ham uradi.</li>
-            <li>Damka uzoqqa yuradi va uzoqdan uradi.</li>
-            <li>Damka bo‘lish jarayonida zarb davom etadi.</li>
-            <li>Pobitye (o‘lgan) toshlar yurish oxirigacha doskada turadi.</li>
-          </ul>
+        <div className="scroll-area aside-body">
+          {aside === 'settings' ? (
+            <>
+              <div className="field">
+                <label className="field-label">Rejim</label>
+                <div className="side-pick">
+                  <button
+                    className={!twoPlayer ? 'active' : ''}
+                    onClick={() => {
+                      if (!twoPlayer) return;
+                      setTwoPlayer(false);
+                      startGame('white', false);
+                    }}
+                  >
+                    AI bilan
+                  </button>
+                  <button
+                    className={twoPlayer ? 'active' : ''}
+                    onClick={() => {
+                      if (twoPlayer) return;
+                      setTwoPlayer(true);
+                      startGame('white', true);
+                    }}
+                  >
+                    2 kishilik
+                  </button>
+                </div>
+              </div>
+
+              {!twoPlayer ? (
+                <div className="field">
+                  <label className="field-label">Daraja</label>
+                  <div className="levels">
+                    {LEVELS.map((l) => (
+                      <button key={l.id} className={l.id === level ? 'active' : ''} onClick={() => setLevel(l.id)}>
+                        <b>{l.id}</b>
+                        {l.elo.replace('~', '')}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="tiny muted" style={{ marginTop: 6 }}>
+                    {levelInfo.name} · {levelInfo.elo} Elo
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="field">
+                <label className="field-label">Rang</label>
+                <div className="side-pick">
+                  <button
+                    className={side === 'white' ? 'active' : ''}
+                    onClick={() => {
+                      if (side === 'white') return;
+                      startGame('white');
+                    }}
+                  >
+                    ● Oq
+                  </button>
+                  <button
+                    className={side === 'black' ? 'active' : ''}
+                    onClick={() => {
+                      if (side === 'black') return;
+                      startGame('black');
+                    }}
+                  >
+                    ○ Qora
+                  </button>
+                </div>
+              </div>
+
+              <label className="switch">
+                <input type="checkbox" checked={coach} onChange={(e) => setCoach(e.target.checked)} />
+                <span>Ustoz rejimi — xatoni ko‘rsatadi</span>
+              </label>
+            </>
+          ) : null}
+
+          {aside === 'analysis' ? (
+            <>
+              <div className="kv">
+                <div>
+                  <b>{scoreText}</b>
+                  <span>baho</span>
+                </div>
+                <div>
+                  <b>{evalDepth || '—'}</b>
+                  <span>chuqurlik</span>
+                </div>
+                <div>
+                  <b>{history.length}</b>
+                  <span>yurish</span>
+                </div>
+              </div>
+              <div className="row" style={{ marginTop: 12 }}>
+                <button className="btn btn-primary" onClick={analyseCurrent} disabled={history.length < 2 || thinking}>
+                  Partiyani tahlil qilish
+                </button>
+              </div>
+
+              <div className="panel-head" style={{ marginTop: 18 }}>
+                <h3>Yurishlar</h3>
+                <span className="tiny muted">{history.length} ply</span>
+              </div>
+              {pairs.length === 0 ? (
+                <p className="small muted pad">Hali yurish yo‘q.</p>
+              ) : (
+                <div className="moves scroll-area" style={{ maxHeight: 210 }}>
+                  {pairs.map((p) => (
+                    <MoveRow
+                      key={`sheet-${p.n}`}
+                      pair={p}
+                      lastIndex={history.length - 1}
+                      onJump={(idx) => gotoPly(idx + 1)}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="panel-head" style={{ marginTop: 18 }}>
+                <h3>Saqlangan partiyalar</h3>
+                <span className="tiny muted">
+                  {games.length}/{LIMIT}
+                </span>
+              </div>
+              {games.length === 0 ? (
+                <p className="small muted pad">Tugagan partiya avtomatik saqlanadi.</p>
+              ) : (
+                <div className="games scroll-area" style={{ maxHeight: 260 }}>
+                  {games.map((g) => (
+                    <div key={g.id} className="game-item">
+                      <div className="gi-main">
+                        <b>
+                          {g.level === 0 ? '2 kishilik' : `Daraja ${g.level}`} · {g.moves.length} yurish
+                        </b>
+                        <span className="tiny muted">{new Date(g.date).toLocaleDateString()}</span>
+                      </div>
+                      <button className="btn btn-mini" onClick={() => setReviewId(g.id)}>
+                        Tahlil
+                      </button>
+                      <button className="btn btn-mini" title="O‘chirish" onClick={() => setGames(removeGame(g.id))}>
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : null}
+
+          {aside === 'rules' ? (
+            <ul className="rules">
+              <li>Urish majburiy, lekin qaysi zarbni tanlash erkin.</li>
+              <li>Oddiy tosh faqat oldinga yuradi, orqaga ham uradi.</li>
+              <li>Damka uzoqqa yuradi va uzoqdan uradi.</li>
+              <li>Damka bo‘lish jarayonida zarb davom etadi.</li>
+              <li>Pobitye (o‘lgan) toshlar yurish oxirigacha doskada turadi.</li>
+            </ul>
+          ) : null}
         </div>
-      </div>
+
+        <button className="sheet-close btn btn-mini" onClick={() => setSheet(false)}>
+          Yopish
+        </button>
+      </aside>
     </div>
   );
 }
