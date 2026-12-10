@@ -1,6 +1,10 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { coachChat, coachStatus } from './api/_coachCore.js';
+import feedbackHandler from './api/feedback.js';
+import promoHandler from './api/promo.js';
+import adminHandler from './api/admin.js';
+import pvpHandler from './api/pvp.js';
 
 /**
  * Ustoz AI dev proksisi: brauzer `/api/coach` ga murojaat qiladi, kalit esa
@@ -64,14 +68,70 @@ function coachApi(env: Record<string, string>): Plugin {
   };
 }
 
+/**
+ * Dev serverda `/api/feedback` va `/api/promo` ni Vercel funksiyalari bilan
+ * bir xil ishlatadi — qo'shimcha server kerak emas.
+ */
+function apiRoutes(): Plugin {
+  const routes: Record<string, (req: never, res: never) => unknown> = {
+    '/api/feedback': feedbackHandler as never,
+    '/api/promo': promoHandler as never,
+    '/api/admin': adminHandler as never,
+    '/api/pvp': pvpHandler as never,
+  };
+
+  return {
+    name: 'api-routes',
+    configureServer(server) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      server.middlewares.use(async (req: any, res: any, next: any) => {
+        const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname.replace(/\/+$/, '');
+        const handler = routes[pathname];
+        if (!handler) return next();
+
+        let body = '';
+        for await (const chunk of req) body += chunk.toString();
+
+        const shimReq = { method: req.method, url: req.url, headers: req.headers, body, socket: req.socket };
+        const shimRes = {
+          statusCode: 200,
+          setHeader: (key: string, value: string) => res.setHeader(key, value),
+          status(code: number) {
+            this.statusCode = code;
+            return this;
+          },
+          json(data: unknown) {
+            res.statusCode = this.statusCode;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify(data));
+          },
+        };
+
+        try {
+          await handler(shimReq as never, shimRes as never);
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: false, error: String(err) }));
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, '.', '');
   const coachApiUrl = (process.env.COACH_API || env.COACH_API || '').trim() || null;
   if (command === 'build' && coachApiUrl) {
     console.log(`[coach] ilova serverga ulanadi: ${coachApiUrl}`);
   }
+  // Vercel funksiyalari `process.env` dan o'qiydi: dev'da `.env` ni shu yerga ko'chiramiz.
+  for (const [key, value] of Object.entries(env)) {
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+
   return {
-    plugins: [react(), coachApi(env)],
+    plugins: [react(), coachApi(env), apiRoutes()],
     server: { host: '127.0.0.1', port: 5173 },
     define: {
       __COACH_API__: JSON.stringify(coachApiUrl),

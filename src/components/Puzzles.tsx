@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PuzzleRunner } from './PuzzleRunner';
+import { REWARD, earnCoins } from '../lib/account';
 
 interface Puzzle {
   id: string;
@@ -78,6 +79,7 @@ export function Puzzles({ counts }: { counts: number[] }) {
         } catch {
           /* storage may be unavailable */
         }
+        earnCoins(REWARD.puzzle);
         return next;
       });
     },

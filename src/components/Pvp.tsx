@@ -1,0 +1,324 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Board } from './Board';
+import { useAccount } from '../lib/account';
+import {
+  CONTROLS,
+  KIND_UZ,
+  clockText,
+  createRoom,
+  joinRoom,
+  leaveRoom,
+  resignRoom,
+  roomState,
+  sendMove,
+  type PvpRoom,
+  type TimeControl,
+} from '../lib/pvp';
+import { applyMove, parseFen, toFen, type Move } from '../engine/rules';
+
+const POLL_MS = 1500;
+
+/** Vaqt tugagach qaysi tomon yutganini yozadi. */
+function resultText(room: PvpRoom): string {
+  if (room.status !== 'finished') return '';
+  if (!room.result) return 'O‘yin tugadi.';
+  const winner = room.result === 'white' ? room.white ?? 'Oq' : room.black ?? 'Qora';
+  if (room.you && room.result === room.you) return `Siz yutdingiz (${winner}).`;
+  return `${winner} yutdi.`;
+}
+
+export function Pvp() {
+  const wallet = useAccount();
+  const [room, setRoom] = useState<PvpRoom | null>(null);
+  const [syncedAt, setSyncedAt] = useState(Date.now());
+  const [now, setNow] = useState(Date.now());
+  const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [minutes, setMinutes] = useState('5');
+  const [inc, setInc] = useState('3');
+  const [joinCode, setJoinCode] = useState('');
+  const [copied, setCopied] = useState(false);
+  const sending = useRef(false);
+  const pulling = useRef(false);
+
+  const apply = useCallback((next: PvpRoom) => {
+    setRoom(next);
+    setSyncedAt(Date.now());
+  }, []);
+
+  // Soatni ko'rsatish uchun mayda qadam.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Xona holatini so'rab turamiz. So'rovlar ustma-ust tushmasin (pulling ref).
+  // Tab yashirin bo'lsa ham ko'rinadigan paytda darhol yangilaymiz.
+  useEffect(() => {
+    if (!room) return;
+    if (room.status === 'finished') return;
+    const id = room.id;
+    let cancelled = false;
+
+    const pull = async () => {
+      if (pulling.current) return;
+      pulling.current = true;
+      try {
+        const res = await roomState(id);
+        if (cancelled) return;
+        if (res.ok && res.room) apply(res.room);
+        else if (!res.ok && res.message) setNote(res.message);
+      } finally {
+        pulling.current = false;
+      }
+    };
+
+    // Darhol bir marta yangilaymiz.
+    void pull();
+
+    const timer = window.setInterval(() => {
+      // Tab yashirin bo'lsa ham so'rov yuboramiz, lekin sekinroq emas —
+      // aks holda raqib yurishi ko'rinmay "qotgan" bo'lib tuyuladi.
+      void pull();
+    }, POLL_MS);
+
+    const onVisible = () => {
+      if (!document.hidden) void pull();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [room?.id, room?.status, apply]);
+
+  const pos = useMemo(() => (room ? parseFen(room.fen) : null), [room?.fen]);
+
+  const start = async (control: TimeControl) => {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    const res = await createRoom(control.minutes, control.inc, wallet.name);
+    setBusy(false);
+    if (res.ok && res.room) apply(res.room);
+    else setNote(res.message ?? 'Xona yaratilmadi.');
+  };
+
+  const startCustom = () => {
+    const m = Math.max(1, Math.min(60, Number(minutes) || 5));
+    const i = Math.max(0, Math.min(60, Number(inc) || 0));
+    void start({ label: `${m}+${i}`, minutes: m, inc: i, kind: m >= 15 ? 'classic' : m >= 8 ? 'rapid' : m >= 3 ? 'blitz' : 'bullet' });
+  };
+
+  const join = async () => {
+    const code = joinCode.trim().toUpperCase();
+    if (code.length < 4) {
+      setNote('Xona kodini yozing.');
+      return;
+    }
+    setBusy(true);
+    setNote(null);
+    const res = await joinRoom(code, wallet.name);
+    setBusy(false);
+    if (res.ok && res.room) apply(res.room);
+    else setNote(res.message ?? 'Xonaga qo‘shilib bo‘lmadi.');
+  };
+
+  const quit = async () => {
+    if (!room) return;
+    await leaveRoom(room.id);
+    setRoom(null);
+    setNote(null);
+  };
+
+  const onMove = async (move: Move) => {
+    if (!room || !pos || sending.current) return;
+    if (room.status !== 'playing' || room.you !== room.turn) return;
+    sending.current = true;
+    try {
+      const nextFen = toFen(applyMove(pos, move));
+      apply({ ...room, fen: nextFen, turn: room.turn === 'white' ? 'black' : 'white' });
+      const res = await sendMove(room.id, nextFen, `${move.from}-${move.to}`);
+      if (res.ok && res.room) apply(res.room);
+      else if (res.message) {
+        setNote(res.message);
+        const fresh = await roomState(room.id);
+        if (fresh.ok && fresh.room) apply(fresh.room);
+      }
+    } finally {
+      sending.current = false;
+    }
+  };
+
+  const copyCode = async () => {
+    if (!room) return;
+    try {
+      await navigator.clipboard.writeText(room.id);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  if (!room) {
+    return (
+      <div className="pvp-lobby">
+        <div className="card pvp-hero">
+          <h3>PVP — odam bilan o‘yin</h3>
+          <p className="small muted" style={{ margin: '6px 0 0' }}>
+            Vaqtni tanlang, xona kodi chiqadi. Kodni do‘stingizga yuboring — u shu kod bilan kiradi.
+          </p>
+        </div>
+
+        <div className="card">
+          <h3>Vaqt nazorati</h3>
+          <div className="pvp-grid">
+            {CONTROLS.map((c) => (
+              <button key={c.label} className="pvp-tc" onClick={() => void start(c)} disabled={busy}>
+                <b>{c.label}</b>
+                <span className="tiny muted">{KIND_UZ[c.kind]}</span>
+              </button>
+            ))}
+          </div>
+          {busy ? <span className="acct-msg muted">Xona yaratilmoqda…</span> : null}
+        </div>
+
+        <div className="card">
+          <h3>O‘z vaqtingiz</h3>
+          <div className="row">
+            <label className="admin-field">
+              <span className="tiny muted">Daqiqa</span>
+              <input
+                className="acct-input"
+                inputMode="numeric"
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ''))}
+              />
+            </label>
+            <label className="admin-field">
+              <span className="tiny muted">Qo‘shimcha, sek</span>
+              <input
+                className="acct-input"
+                inputMode="numeric"
+                value={inc}
+                onChange={(e) => setInc(e.target.value.replace(/\D/g, ''))}
+              />
+            </label>
+          </div>
+          <button className="btn btn-primary" onClick={startCustom} disabled={busy} style={{ width: '100%' }}>
+            Xona yaratish: {minutes || 5}+{inc || 0}
+          </button>
+        </div>
+
+        <div className="card">
+          <h3>Kod bilan kirish</h3>
+          <div className="row">
+            <input
+              className="acct-input"
+              placeholder="XONA KODI"
+              value={joinCode}
+              maxLength={8}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void join();
+              }}
+            />
+            <button className="btn" onClick={() => void join()} disabled={busy}>
+              Kirish
+            </button>
+          </div>
+          {note ? <span className="acct-msg bad">{note}</span> : null}
+        </div>
+      </div>
+    );
+  }
+
+  const drift = Math.max(0, now - syncedAt);
+  const running = room.status === 'playing';
+  const whiteLeft = room.whiteLeft - (running && room.turn === 'white' ? drift : 0);
+  const blackLeft = room.blackLeft - (running && room.turn === 'black' ? drift : 0);
+  const myTurn = running && room.you === room.turn;
+
+  const topLeft = room.you === 'black' ? whiteLeft : blackLeft;
+  const topName = room.you === 'black' ? room.white : room.black;
+  const bottomLeft = room.you === 'black' ? blackLeft : whiteLeft;
+  const bottomName = room.you === 'black' ? room.black : room.white;
+  const topActive = running && ((room.you === 'black' && room.turn === 'white') || (room.you !== 'black' && room.turn === 'black'));
+  const bottomActive = running && !topActive;
+
+  return (
+    <div className="pvp-game">
+      <div className="pvp-bar">
+        <div className="pvp-code">
+          <span className="tiny muted">Xona</span>
+          <b>{room.id}</b>
+          <button className="btn btn-mini" onClick={() => void copyCode()}>
+            {copied ? 'Nusxalandi' : 'Nusxalash'}
+          </button>
+        </div>
+        <span className="chip">
+          {room.minutes}+{room.inc} · {room.you === 'white' ? 'oq' : 'qora'}
+        </span>
+        <button className="btn btn-mini" onClick={() => void quit()}>
+          Chiqish
+        </button>
+      </div>
+
+      <div className="board-col">
+        <div className={`pvp-player ${topActive ? 'active' : ''}`}>
+          <span>{topName ?? 'Kutilmoqda…'}</span>
+          <b className="pvp-clock">{clockText(topLeft)}</b>
+        </div>
+
+        <Board fen={room.fen} onMove={myTurn ? (m) => void onMove(m) : undefined} interactive={myTurn} flipped={room.you === 'black'} />
+
+        <div className={`pvp-player ${bottomActive ? 'active' : ''}`}>
+          <span>{bottomName ?? 'Siz'}</span>
+          <b className="pvp-clock">{clockText(bottomLeft)}</b>
+        </div>
+      </div>
+
+      <div className="side">
+        <div className="card">
+          <h3>{room.status === 'waiting' ? 'Raqib kutilmoqda' : room.status === 'finished' ? 'Natija' : 'Holat'}</h3>
+          {room.status === 'waiting' ? (
+            <>
+              <p className="small muted" style={{ marginTop: 0 }}>
+                Kodni do‘stingizga yuboring. U «Kod bilan kirish» bo‘limida kiritadi va o‘yin boshlanadi.
+              </p>
+              <div className="pvp-big-code">{room.id}</div>
+            </>
+          ) : null}
+          {room.status === 'playing' ? (
+            <p className="small" style={{ marginTop: 0 }}>
+              {myTurn ? 'Sizning navbatingiz.' : 'Raqib o‘ylayapti…'}
+            </p>
+          ) : null}
+          {room.status === 'finished' ? (
+            <>
+              <p className="small" style={{ marginTop: 0 }}>{resultText(room)}</p>
+              <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => void quit()}>
+                Yangi o‘yin
+              </button>
+            </>
+          ) : null}
+          {note ? <span className="acct-msg bad">{note}</span> : null}
+        </div>
+
+        {room.status === 'playing' ? (
+          <div className="card">
+            <button
+              className="btn btn-mini"
+              onClick={() => void resignRoom(room.id).then((r) => r.room && apply(r.room))}
+            >
+              Taslim bo‘lish
+            </button>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}

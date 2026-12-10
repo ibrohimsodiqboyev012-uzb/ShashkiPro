@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { coachReply, type OpeningsLike } from '../lib/coach';
+import { PRICE, charge, coins, isPro } from '../lib/account';
 import { chatComplete, chatStatus, type ChatResult } from '../lib/chatApi';
 import { fmtScore } from '../lib/format';
 import { splitGames, replayGame, gameStartPosition } from '../engine/pdn';
@@ -88,6 +89,13 @@ export function CoachChat({ engine, live, openings, side, onArrow, onClose }: Pr
 
   const askLlm = async (text: string, atts: Attachment[]): Promise<ChatResult | null> => {
     if (!llm) return { ok: false, code: 'no-key' };
+    if (!isPro() && !charge(PRICE.coach)) {
+      coachSay(
+        `Ustoz AI savoli ${PRICE.coach} tanga turadi. Hisobingizda ${coins()} tanga bor. ` +
+          'Masala yechib yoki partiya o‘ynab tanga yig‘ing. Pro obuna savollarni cheksiz qiladi.',
+      );
+      return null;
+    }
     const images = atts.flatMap((a) => (a.kind === 'image' && a.url ? [a.url] : a.frames ?? []));
     const content: Array<Record<string, unknown>> = [{ type: 'text', text: text || 'Tahlil qiling.' }];
     for (const img of images) content.push({ type: 'image_url', image_url: { url: img } });

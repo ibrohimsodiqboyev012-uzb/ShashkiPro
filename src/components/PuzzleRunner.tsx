@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Board } from './Board';
 import { type Move, applyMove, moveNotation, parseFen, parseMove, toFen } from '../engine/rules';
+import { PRICE, charge } from '../lib/account';
 
 interface Props {
   fen: string;
@@ -19,6 +20,7 @@ export function PuzzleRunner({ fen, line, onSolved, header, footer, solvedLabel,
   const [state, setState] = useState<'idle' | 'wrong' | 'solved'>('idle');
   const [tries, setTries] = useState(0);
   const [hint, setHint] = useState<string | null>(null);
+  const [hintNote, setHintNote] = useState<string | null>(null);
   const solvedRef = useRef(false);
 
   useEffect(() => {
@@ -27,6 +29,7 @@ export function PuzzleRunner({ fen, line, onSolved, header, footer, solvedLabel,
     setState('idle');
     setTries(0);
     setHint(null);
+    setHintNote(null);
     solvedRef.current = false;
   }, [fen]);
 
@@ -63,6 +66,18 @@ export function PuzzleRunner({ fen, line, onSolved, header, footer, solvedLabel,
     else setState('idle');
   };
 
+  const showHint = () => {
+    if (!charge(PRICE.solution)) {
+      setHintNote(
+        `Yechim ${PRICE.solution} tanga turadi, hisobingizda yetarli tanga yo‘q. ` +
+          'Masalani o‘zingiz yeching yoki Pro obuna oling.',
+      );
+      return;
+    }
+    setHintNote(null);
+    setHint(line[step] ?? null);
+  };
+
   const turn = parseFen(cur).turn;
 
   return (
@@ -73,7 +88,7 @@ export function PuzzleRunner({ fen, line, onSolved, header, footer, solvedLabel,
         <span className="chip">{turn === 1 ? 'Oq yurishi' : 'Qora yurishi'}</span>
         {line.length > 1 ? <span className="chip">Yechim: {Math.ceil(line.length / 2)} yurish</span> : null}
         {allowHint ? (
-          <button className="btn" onClick={() => setHint(line[step] ?? null)} disabled={state === 'solved'}>
+          <button className="btn" onClick={showHint} disabled={state === 'solved'} title={`${PRICE.solution} tanga`}>
             Yechimni ko‘rsatish
           </button>
         ) : null}
@@ -83,6 +98,7 @@ export function PuzzleRunner({ fen, line, onSolved, header, footer, solvedLabel,
           To‘g‘ri davom: <b>{hint}</b>
         </div>
       ) : null}
+      {hintNote ? <div className="feedback bad">{hintNote}</div> : null}
       {state === 'solved' ? (
         <div className="feedback good">✓ {solvedLabel ?? 'To‘g‘ri! Masala yechildi.'}</div>
       ) : null}

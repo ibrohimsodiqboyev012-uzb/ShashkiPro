@@ -5,6 +5,7 @@ import { LEVELS } from '../engine/ai';
 import { fmtScore } from '../lib/format';
 import { explainMistake, judgeNote, LIMITS, lossBetween, moveIdea } from '../lib/judge';
 import { loadGames, pushGame, removeGame, LIMIT, type SavedGame } from '../lib/saved';
+import { REWARD, earnCoins } from '../lib/account';
 import {
   type Move,
   BLACK,
@@ -146,7 +147,6 @@ export function Play({
     setFen(toFen(next));
     setLastMove(move);
     setHistory((h) => [...h, { uci: moveNotation(move), note, fen: toFen(next), mv: move }]);
-    setTip(null);
     setHintArrow(null);
   };
 
@@ -192,15 +192,24 @@ export function Play({
     }
   }, [fen]);
 
-  // save the finished game once
+  // save the finished game once and pay out the coins for it
   useEffect(() => {
-    if (result) saveGame(result, history, levelForSave);
+    if (!result) return;
+    saveGame(result, history, levelForSave);
+    if (!twoPlayer) {
+      const draw = result.startsWith('Durang');
+      const whiteWon = result.startsWith('Oq yutdi');
+      const won = !draw && (whiteWon ? side === 'white' : side === 'black');
+      earnCoins(draw ? REWARD.draw : won ? REWARD.win : REWARD.loss);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
 
   const onPlayerMove = (move: Move) => {
     if (thinking || result || review) return;
     if (!twoPlayer && parseFen(fen).turn !== myColor) return;
+    // Yangi yurish: eski ustoz izohi yopiladi, yangisi tahlildan keyin chiqadi.
+    setTip(null);
     const baseFen = fen;
     const base = parseFen(baseFen);
     const played = moveNotation(move);
@@ -316,7 +325,8 @@ export function Play({
     return <GameReview game={review} engine={engine} onClose={() => setReviewId(null)} />;
   }
 
-  const lastNote = history.length ? history[history.length - 1] : null;
+  // Eng oxirgi izohli yurish: bot javob bergach ham belgi ko'rinib turadi.
+  const lastNote = history.length ? ([...history].reverse().find((h) => h.note) ?? null) : null;
   const turnMine = twoPlayer || pos.turn === myColor;
 
   return (

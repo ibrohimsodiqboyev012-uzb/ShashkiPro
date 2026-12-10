@@ -1,0 +1,128 @@
+/**
+ * Kichik baza qatlami — Turso (libSQL) HTTP API orqali, SDK kerak emas.
+ *
+ * Env: TURSO_DATABASE_URL, TURSO_AUTH_TOKEN. Ikkalasi bo'sh bo'lsa baza
+ * o'chirilgan hisoblanadi va chaqiruvchi kod zaxira yo'lda ishlaydi
+ * (masalan, izoh baribir Telegram'ga boradi).
+ */
+
+const urlBase = () =>
+  (process.env.TURSO_DATABASE_URL || '')
+    .trim()
+    .replace(/^libsql:\/\//, 'https://')
+    .replace(/\/+$/, '');
+
+const authToken = () => (process.env.TURSO_AUTH_TOKEN || '').trim();
+
+export function storeReady() {
+  return Boolean(urlBase() && authToken());
+}
+
+function encode(value) {
+  if (value === null || value === undefined) return { type: 'null' };
+  if (typeof value === 'number') {
+    return Number.isInteger(value)
+      ? { type: 'integer', value: String(value) }
+      : { type: 'float', value: String(value) };
+  }
+  return { type: 'text', value: String(value) };
+}
+
+function decode(cell) {
+  if (!cell || cell.type === 'null') return null;
+  if (cell.type === 'integer' || cell.type === 'float') return Number(cell.value);
+  return cell.value;
+}
+
+/** Bitta SQL so'rov. Bazaga ulanmagan bo'lsa `{ ok: false }` qaytadi. */
+export async function sql(query, args = []) {
+  if (!storeReady()) return { ok: false, rows: [], error: 'no-store' };
+  try {
+    const res = await fetch(`${urlBase()}/v2/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${authToken()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        requests: [
+          { type: 'execute', stmt: { sql: query, args: args.map(encode) } },
+          { type: 'close' },
+        ],
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    const first = data?.results?.[0];
+    if (!res.ok || first?.type === 'error') {
+      return { ok: false, rows: [], error: first?.error?.message ?? `http-${res.status}` };
+    }
+    const rows = (first?.response?.result?.rows ?? []).map((row) => row.map(decode));
+    return { ok: true, rows, error: null };
+  } catch (err) {
+    return { ok: false, rows: [], error: String(err) };
+  }
+}
+
+let schemaDone = false;
+
+/** Jadval(lar)ni bir marta yaratadi. Xato bo'lsa keyingi so'rovda qayta urinadi. */
+export async function ensureSchema() {
+  if (schemaDone || !storeReady()) return schemaDone;
+  const result = await sql(
+    `CREATE TABLE IF NOT EXISTS feedback (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       created_at TEXT NOT NULL,
+       text TEXT NOT NULL,
+       contact TEXT,
+       app TEXT,
+       tg_user TEXT,
+       ip TEXT
+     )`,
+  );
+  const second = await sql(
+    `CREATE TABLE IF NOT EXISTS promo_use (
+       code TEXT NOT NULL,
+       used_at TEXT NOT NULL,
+       who TEXT
+     )`,
+  );
+  schemaDone = result.ok && second.ok;
+  return schemaDone;
+}
+
+/**
+ * Oddiy limit: bir jarayon ichida (Vercel instance) hisoblanadi.
+ * Aniq kafolat emas, lekin tasodifiy spamni to'xtatadi.
+ */
+const buckets = new Map();
+
+export function rateLimit(key, max, windowMs) {
+  const now = Date.now();
+  const hits = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
+  hits.push(now);
+  buckets.set(key, hits);
+  if (buckets.size > 500) {
+    for (const [k, list] of buckets) {
+      if (!list.some((t) => now - t < windowMs)) buckets.delete(k);
+    }
+  }
+  return hits.length <= max;
+}
+
+/** So'rov tanasini JSON sifatida o'qiydi (string yoki obyekt). */
+export function readJson(req, limit = 20000) {
+  const raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+  if (raw.length > limit) return null;
+  try {
+    const parsed = typeof req.body === 'string' ? JSON.parse(raw) : req.body;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return null;
+  }
+}
+
+export function clientIp(req) {
+  const forwarded = req.headers['x-forwarded-for'];
+  const first = Array.isArray(forwarded) ? forwarded[0] : (forwarded ?? '');
+  return String(first).split(',')[0].trim() || req.socket?.remoteAddress || 'unknown';
+}

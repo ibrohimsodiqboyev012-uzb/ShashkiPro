@@ -9,11 +9,14 @@
  *
  * Token hech qachon ekranga chiqarilmaydi.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** `--admin-chat`: botga yozgan odamning chat id'sini topib `.env` ga yozadi. */
+const ADMIN_CHAT_ONLY = process.argv.includes('--admin-chat');
 
 function readEnv() {
   const out = {};
@@ -52,12 +55,14 @@ const fail = (msg) => {
 };
 
 if (!TOKEN) fail("TELEGRAM_BOT_TOKEN yo'q (@BotFather → /newbot).");
-if (!WEBAPP) fail("TELEGRAM_WEBAPP_URL yo'q (masalan https://shashki-pro.vercel.app).");
-if (!WEBAPP.startsWith('https://')) fail("TELEGRAM_WEBAPP_URL https:// bilan boshlanishi shart.");
-if (!SECRET) fail("TELEGRAM_WEBHOOK_SECRET yo'q.");
+if (!ADMIN_CHAT_ONLY) {
+  if (!WEBAPP) fail("TELEGRAM_WEBAPP_URL yo'q (masalan https://shashki-pro.vercel.app).");
+  if (!WEBAPP.startsWith('https://')) fail("TELEGRAM_WEBAPP_URL https:// bilan boshlanishi shart.");
+  if (!SECRET) fail("TELEGRAM_WEBHOOK_SECRET yo'q.");
+}
 
 const auth = TOKEN.split(':')[0];
-console.log(`bot id: ${auth}  token: ***${TOKEN.slice(-4)}  webapp: ${WEBAPP}`);
+console.log(`bot id: ${auth}  token: ***${TOKEN.slice(-4)}${ADMIN_CHAT_ONLY ? '' : `  webapp: ${WEBAPP}`}`);
 
 async function call(method, payload) {
   const res = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, {
@@ -98,6 +103,10 @@ const DESCRIPTION = [
 ].join('\n');
 
 console.log(`\n1/6  setWebhook → ${WEBHOOK}`);
+if (ADMIN_CHAT_ONLY) {
+  await adminChat();
+  process.exit(0);
+}
 const hook = await call('setWebhook', {
   url: WEBHOOK,
   secret_token: SECRET,
@@ -141,3 +150,58 @@ report('getMyDescription', await call('getMyDescription'));
 console.log(
   '\ntayyor. Vercel env: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBAPP_URL, TELEGRAM_WEBHOOK_SECRET, GEMINI_API_KEY, GROQ_API_KEY',
 );
+
+/**
+ * Chat id'ni topadi: webhook vaqtincha o'chiriladi, `getUpdates` o'qiladi,
+ * keyin webhook qaytariladi. Botga oldin `/start` yozilgan bo'lishi kerak.
+ */
+async function adminChat() {
+  console.log('webhook vaqtincha o‘chiriladi…');
+  await call('deleteWebhook', { drop_pending_updates: false });
+
+  const res = await call('getUpdates', { limit: 100, allowed_updates: ['message'] });
+  const updates = Array.isArray(res.data?.result) ? res.data.result : [];
+  const chats = updates
+    .map((u) => u?.message?.chat)
+    .filter((chat) => chat && (chat.type === 'private' || chat.type === 'group' || chat.type === 'supergroup'));
+  const last = chats[chats.length - 1];
+
+  if (!last) {
+    console.error(
+      'XATO: botga yozilgan xabar topilmadi. Telegramda botga /start yozing, keyin bu buyruqni qayta ishlating.',
+    );
+  } else {
+    const name = [last.first_name, last.last_name].filter(Boolean).join(' ') || last.title || '';
+    console.log(`chat id: ${last.id}  (${last.type}${name ? `, ${name}` : ''})`);
+    writeEnv('TELEGRAM_ADMIN_CHAT_ID', String(last.id));
+    console.log('.env ga TELEGRAM_ADMIN_CHAT_ID yozildi. Vercel’da ham shu nom bilan qo‘shing.');
+  }
+
+  if (WEBAPP && SECRET) {
+    const hook = await call('setWebhook', {
+      url: `${WEBAPP}/api/tg/webhook`,
+      secret_token: SECRET,
+      allowed_updates: ['message'],
+    });
+    report('setWebhook (qaytarildi)', hook);
+  } else {
+    console.log('WEBAPP/SECRET yo‘q — webhook qaytarilmadi. `node scripts/tg-setup.mjs` ni ishlating.');
+  }
+}
+
+/** `.env` fayldagi qiymatni almashtiradi yoki oxiriga qo'shadi. */
+function writeEnv(key, value) {
+  const file = resolve(ROOT, '.env');
+  let text = '';
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    text = '';
+  }
+  const line = `${key}=${value}`;
+  const pattern = new RegExp(`^${key}=.*$`, 'm');
+  const next = pattern.test(text)
+    ? text.replace(pattern, line)
+    : `${text}${text && !text.endsWith('\n') ? '\n' : ''}${line}\n`;
+  writeFileSync(file, next, 'utf8');
+}

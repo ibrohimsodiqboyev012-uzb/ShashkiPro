@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Panel } from './Panel';
+
+interface CodeRow {
+  code: string;
+  kind: 'pro' | 'discount';
+  days: number | null;
+  percent: number | null;
+  maxUses: number;
+  used: number;
+  expiresAt: string | null;
+  active: boolean;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+type Note = { ok: boolean; text: string } | null;
+
+function initData(): string {
+  try {
+    return (window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp
+      ?.initData ?? '';
+  } catch {
+    return '';
+  }
+}
+
+async function adminCall(payload: Record<string, unknown>): Promise<{
+  ok: boolean;
+  codes?: CodeRow[];
+  code?: CodeRow;
+  message?: string;
+}> {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, initData: initData() }),
+    });
+    const data = (await res.json().catch(() => null)) as
+      | { ok?: boolean; codes?: CodeRow[]; code?: CodeRow; message?: string }
+      | null;
+    if (!res.ok || !data?.ok) {
+      return { ok: false, message: data?.message ?? 'Panel javob bermadi. Admin hisobida oching.' };
+    }
+    return { ok: true, codes: data.codes, code: data.code };
+  } catch {
+    return { ok: false, message: 'Serverga ulanib bo‘lmadi.' };
+  }
+}
+
+const codeState = (row: CodeRow): string => {
+  if (!row.active) return 'o‘chirilgan';
+  if (row.expiresAt && Date.parse(row.expiresAt) <= Date.now()) return 'muddati tugagan';
+  if (row.maxUses > 0 && row.used >= row.maxUses) return 'ishlatilib bo‘lingan';
+  return 'ishlaydi';
+};
+
+const fmtDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('uz-UZ', { year: 'numeric', month: '2-digit', day: '2-digit' }) : '—';
+
+/** Admin panel: promokod yaratish, o'chirish va ro'yxat. */
+export function Admin({ onClose }: { onClose: () => void }) {
+  const [rows, setRows] = useState<CodeRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note>(null);
+
+  const [kind, setKind] = useState<'pro' | 'discount'>('pro');
+  const [days, setDays] = useState('30');
+  const [percent, setPercent] = useState('20');
+  const [maxUses, setMaxUses] = useState('100');
+  const [expiresInDays, setExpiresInDays] = useState('30');
+  const [customCode, setCustomCode] = useState('');
+
+  const reload = useCallback(async () => {
+    const res = await adminCall({ action: 'list' });
+    if (res.ok && res.codes) setRows(res.codes);
+    else if (!res.ok) setNote({ ok: false, text: res.message ?? 'Ro‘yxat yuklanmadi.' });
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const create = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    const res = await adminCall({
+      action: 'create',
+      kind,
+      days: Number(days),
+      percent: Number(percent),
+      maxUses: Number(maxUses),
+      expiresInDays: Number(expiresInDays),
+      code: customCode.trim(),
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setNote({ ok: false, text: res.message ?? 'Kod yaratilmadi.' });
+      return;
+    }
+    setCustomCode('');
+    setNote({ ok: true, text: `Kod yaratildi: ${res.code?.code ?? ''}` });
+    await reload();
+  };
+
+  const toggle = async (row: CodeRow) => {
+    const res = await adminCall({ action: 'toggle', code: row.code, active: !row.active });
+    if (!res.ok) setNote({ ok: false, text: res.message ?? 'O‘zgartirilmadi.' });
+    await reload();
+  };
+
+  const remove = async (row: CodeRow) => {
+    const res = await adminCall({ action: 'delete', code: row.code });
+    if (!res.ok) setNote({ ok: false, text: res.message ?? 'O‘chirilmadi.' });
+    await reload();
+  };
+
+  return (
+    <Panel title="ADMIN PANEL" onClose={onClose} wide>
+      <div className="acct-sec">
+        <h4>Yangi promokod</h4>
+        <div className="admin-tabs">
+          <button className={`btn btn-mini ${kind === 'pro' ? 'btn-primary' : ''}`} onClick={() => setKind('pro')}>
+            PREMIUM kun
+          </button>
+          <button
+            className={`btn btn-mini ${kind === 'discount' ? 'btn-primary' : ''}`}
+            onClick={() => setKind('discount')}
+          >
+            Chegirma %
+          </button>
+        </div>
+        <div className="admin-grid">
+          {kind === 'pro' ? (
+            <label className="admin-field">
+              <span className="tiny muted">Necha kun</span>
+              <input
+                className="acct-input"
+                inputMode="numeric"
+                value={days}
+                onChange={(e) => setDays(e.target.value.replace(/\D/g, ''))}
+              />
+            </label>
+          ) : (
+            <label className="admin-field">
+              <span className="tiny muted">Chegirma (%)</span>
+              <input
+                className="acct-input"
+                inputMode="numeric"
+                value={percent}
+                onChange={(e) => setPercent(e.target.value.replace(/\D/g, ''))}
+              />
+            </label>
+          )}
+          <label className="admin-field">
+            <span className="tiny muted">Necha marta ishlaydi (0 = cheksiz)</span>
+            <input
+              className="acct-input"
+              inputMode="numeric"
+              value={maxUses}
+              onChange={(e) => setMaxUses(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Muddat, kun (0 = muddatsiz)</span>
+            <input
+              className="acct-input"
+              inputMode="numeric"
+              value={expiresInDays}
+              onChange={(e) => setExpiresInDays(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Kod (bo‘sh = o‘zi yaratadi)</span>
+            <input
+              className="acct-input"
+              placeholder="MASALAN: SALOM2026"
+              value={customCode}
+              maxLength={24}
+              onChange={(e) => setCustomCode(e.target.value.toUpperCase())}
+            />
+          </label>
+        </div>
+        <div className="row">
+          <button className="btn btn-primary" onClick={() => void create()} disabled={busy}>
+            {busy ? 'Yaratilmoqda…' : 'Kod yaratish'}
+          </button>
+        </div>
+        {note ? <span className={`acct-msg ${note.ok ? 'ok' : 'bad'}`}>{note.text}</span> : null}
+      </div>
+
+      <div className="acct-sec">
+        <h4>Kodlar ({rows.length})</h4>
+        {rows.length === 0 ? <span className="tiny muted">Hozircha kod yo‘q.</span> : null}
+        <div className="admin-list">
+          {rows.map((row) => (
+            <div className="admin-row" key={row.code}>
+              <div className="admin-row-main">
+                <b>{row.code}</b>
+                <span className="tiny muted">
+                  {row.kind === 'pro' ? `PREMIUM ${row.days} kun` : `Chegirma ${row.percent}%`} ·{' '}
+                  {row.maxUses > 0 ? `${row.used}/${row.maxUses}` : `${row.used}/cheksiz`} ·{' '}
+                  {row.expiresAt ? `gacha ${fmtDate(row.expiresAt)}` : 'muddatsiz'} · {codeState(row)}
+                </span>
+              </div>
+              <div className="admin-row-actions">
+                <button className="btn btn-mini" onClick={() => void toggle(row)}>
+                  {row.active ? 'O‘chirish' : 'Yoqish'}
+                </button>
+                <button className="btn btn-mini danger" onClick={() => void remove(row)}>
+                  ×
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <span className="tiny muted">
+        Panel faqat admin Telegram id'siga ochiladi. Kodlar bazada saqlanadi (TURSO_*).
+      </span>
+    </Panel>
+  );
+}

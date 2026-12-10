@@ -5,16 +5,25 @@ import { CoachChat } from './components/CoachChat';
 import { Puzzles } from './components/Puzzles';
 import { Library } from './components/Library';
 import { Import } from './components/Import';
+import { Account } from './components/Account';
+import { Premium } from './components/Premium';
+import { Promo } from './components/Promo';
+import { Feedback } from './components/Feedback';
+import { Admin } from './components/Admin';
+import { Pvp } from './components/Pvp';
+import { ensureProfile, isAdmin, useAccount } from './lib/account';
 import { useEngine } from './lib/useEngine';
 import type { ArchiveGame, EndgameStudy, Meta, OpeningsData, Puzzle } from './lib/types';
 import { START_FEN } from './engine/rules';
 
 type Live = { fen: string; moves: string[]; side: 'white' | 'black' };
 
-type Tab = 'play' | 'free' | 'puzzles' | 'library' | 'data';
+type Tab = 'play' | 'pvp' | 'free' | 'puzzles' | 'library' | 'data';
+type PanelId = 'profile' | 'premium' | 'promo' | 'feedback' | 'admin';
 
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'play', label: 'O‘yin', icon: 'M4 5h16v11H4zM9 20h6M12 16v4' },
+  { id: 'pvp', label: 'PVP', icon: 'M7 4l3 3-4 4-3-3zM17 4l3 3-4 4-3-3zM8 16h8v4H8zM12 11v5' },
   { id: 'free', label: 'Erkin doska', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
   { id: 'puzzles', label: 'Masalalar', icon: 'M12 3l2.6 6.2 6.4.5-4.9 4.2 1.5 6.3L12 16.9 6.4 20.2l1.5-6.3L3 9.7l6.4-.5z' },
   { id: 'library', label: 'Kutubxona', icon: 'M4 4h4v16H4zM10 4h4v16h-4zM17 5l3.5 1-3 15-3.5-1z' },
@@ -39,8 +48,16 @@ export default function App() {
   const [live, setLive] = useState<Live>({ fen: START_FEN, moves: [], side: 'white' });
   const [chatOpen, setChatOpen] = useState(false);
   const [arrow, setArrow] = useState<{ from: number; to: number } | null>(null);
+  const [panel, setPanel] = useState<PanelId | null>(null);
   const arrowTimer = useRef<number | null>(null);
   const engine = useEngine();
+  const account = useAccount();
+  const admin = isAdmin();
+
+  // Birinchi kirish: profil Telegram ismi bilan o'zi ochiladi.
+  useEffect(() => {
+    ensureProfile();
+  }, []);
 
   const onLive = useCallback((state: Live) => setLive(state), []);
   const showArrow = useCallback((next: { from: number; to: number } | null) => {
@@ -101,6 +118,43 @@ export default function App() {
           ))}
         </nav>
 
+        <div className="hdr-actions">
+          <button
+            className={`wallet-btn ${account.pro ? 'is-pro' : ''}`}
+            onClick={() => setPanel('profile')}
+            title="Profilni ochish"
+            aria-label={`Profil: ${account.name || 'ism yo‘q'}, ${account.coins} tanga`}
+          >
+            {account.name ? (
+              <span className="avatar-dot" aria-hidden="true">
+                {account.name.slice(0, 1).toUpperCase()}
+              </span>
+            ) : (
+              <span className="coin-dot" aria-hidden="true">
+                ◉
+              </span>
+            )}
+            <b>{account.coins.toLocaleString()}</b>
+            <span className="wallet-label">PROFIL</span>
+            {account.pro ? <span className="pro-pill">PRO</span> : null}
+          </button>
+
+          <button className="hbtn hbtn-premium" onClick={() => setPanel('premium')}>
+            💎 PREMIUM
+          </button>
+          <button className="hbtn" onClick={() => setPanel('promo')}>
+            🎟 PROMOKOD
+          </button>
+          <button className="hbtn" onClick={() => setPanel('feedback')}>
+            💬 IZOH
+          </button>
+          {admin ? (
+            <button className="hbtn hbtn-admin" onClick={() => setPanel('admin')}>
+              ⚙ ADMIN
+            </button>
+          ) : null}
+        </div>
+
         <div className="topbar-stats">
           {stats.map((s) => (
             <div className="mini-stat" key={s.label}>
@@ -111,7 +165,15 @@ export default function App() {
         </div>
       </header>
 
-      <main className={tab === 'play' || tab === 'puzzles' ? 'stage stage-fixed' : 'stage'}>
+      <main
+        className={
+          tab === 'play' || tab === 'puzzles'
+            ? 'stage stage-fixed'
+            : tab === 'pvp'
+              ? 'stage stage-pvp'
+              : 'stage'
+        }
+      >
         {error ? (
           <div className="card state-card">
             <h3>Ma’lumot yuklanmadi</h3>
@@ -121,7 +183,9 @@ export default function App() {
           </div>
         ) : null}
 
-        {!data && !error ? (
+        {tab === 'pvp' ? <Pvp /> : null}
+
+        {!data && !error && tab !== 'pvp' ? (
           <div className="card state-card">
             <div className="loader" aria-hidden="true" />
             <p className="muted">Baza yuklanmoqda…</p>
@@ -147,6 +211,18 @@ export default function App() {
           </>
         ) : null}
       </main>
+
+      {panel === 'profile' ? (
+        <Account
+          onClose={() => setPanel(null)}
+          onPremium={() => setPanel('premium')}
+          onPromo={() => setPanel('promo')}
+        />
+      ) : null}
+      {panel === 'premium' ? <Premium onClose={() => setPanel(null)} /> : null}
+      {panel === 'promo' ? <Promo onClose={() => setPanel(null)} /> : null}
+      {panel === 'feedback' ? <Feedback onClose={() => setPanel(null)} /> : null}
+      {panel === 'admin' && admin ? <Admin onClose={() => setPanel(null)} /> : null}
 
       {chatOpen && data ? (
         <CoachChat

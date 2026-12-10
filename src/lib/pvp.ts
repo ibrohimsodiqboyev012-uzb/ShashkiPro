@@ -1,0 +1,127 @@
+/**
+ * PVP mijozi: xona yaratish, qo'shilish, yurish va holatni so'rash.
+ *
+ * Server: `api/pvp.js`. Soat serverda yuritiladi, shuning uchun ikki
+ * qurilmada vaqt bir xil ko'rinadi.
+ */
+
+export interface PvpRoom {
+  id: string;
+  fen: string;
+  turn: 'white' | 'black';
+  moves: string[];
+  white: string | null;
+  black: string | null;
+  minutes: number;
+  inc: number;
+  status: 'waiting' | 'playing' | 'finished';
+  result: 'white' | 'black' | null;
+  you: 'white' | 'black' | null;
+  whiteLeft: number;
+  blackLeft: number;
+  turnAt: string;
+  serverNow: number;
+}
+
+export interface PvpResult {
+  ok: boolean;
+  room?: PvpRoom;
+  message?: string;
+}
+
+const PID_KEY = 'shashki.pvp.pid';
+
+/** Brauzerda o'yinchini ajratadigan tasodifiy belgi. */
+export function playerId(): string {
+  try {
+    const saved = localStorage.getItem(PID_KEY);
+    if (saved) return saved;
+    const id = Math.random().toString(36).slice(2, 12);
+    localStorage.setItem(PID_KEY, id);
+    return id;
+  } catch {
+    return 'anonim';
+  }
+}
+
+function initData(): string {
+  try {
+    return (window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp
+      ?.initData ?? '';
+  } catch {
+    return '';
+  }
+}
+
+async function call(payload: Record<string, unknown>): Promise<PvpResult> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch('/api/pvp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, pid: playerId(), initData: initData() }),
+      signal: controller.signal,
+    });
+    const data = (await res.json().catch(() => null)) as
+      | { ok?: boolean; room?: PvpRoom; message?: string }
+      | null;
+    if (!res.ok || !data?.ok) return { ok: false, message: data?.message ?? 'Server javob bermadi.' };
+    return { ok: true, room: data.room };
+  } catch (err) {
+    if (err && (err as { name?: string }).name === 'AbortError') {
+      return { ok: false, message: 'Server javob bermadi (vaqt tugadi). Qayta urinib ko‘ring.' };
+    }
+    return { ok: false, message: 'Serverga ulanib bo‘lmadi. Internetni tekshiring.' };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export const createRoom = (minutes: number, inc: number, name: string) =>
+  call({ action: 'create', minutes, inc, name });
+
+export const joinRoom = (room: string, name: string) => call({ action: 'join', room, name });
+
+export const roomState = (room: string) => call({ action: 'state', room });
+
+export const sendMove = (room: string, fen: string, uci: string) =>
+  call({ action: 'move', room, fen, uci });
+
+export const resignRoom = (room: string) => call({ action: 'resign', room });
+
+export const leaveRoom = (room: string) => call({ action: 'leave', room });
+
+export interface TimeControl {
+  label: string;
+  minutes: number;
+  inc: number;
+  kind: 'bullet' | 'blitz' | 'rapid' | 'classic';
+}
+
+/** Tayyor vaqt nazoratlari. */
+export const CONTROLS: TimeControl[] = [
+  { label: '1+0', minutes: 1, inc: 0, kind: 'bullet' },
+  { label: '2+1', minutes: 2, inc: 1, kind: 'bullet' },
+  { label: '3+0', minutes: 3, inc: 0, kind: 'blitz' },
+  { label: '3+2', minutes: 3, inc: 2, kind: 'blitz' },
+  { label: '5+0', minutes: 5, inc: 0, kind: 'blitz' },
+  { label: '5+3', minutes: 5, inc: 3, kind: 'blitz' },
+  { label: '10+0', minutes: 10, inc: 0, kind: 'rapid' },
+  { label: '15+15', minutes: 15, inc: 15, kind: 'classic' },
+];
+
+export const KIND_UZ: Record<TimeControl['kind'], string> = {
+  bullet: 'Bullet',
+  blitz: 'Blitz',
+  rapid: 'Rapid',
+  classic: 'Klassik',
+};
+
+export function clockText(ms: number): string {
+  const value = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(value / 60);
+  const s = value % 60;
+  if (value < 20) return `0:${String(value).padStart(2, '0')}`;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}

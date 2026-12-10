@@ -1,0 +1,294 @@
+/**
+ * Hisob: tangalar, Pro obuna va promokod.
+ *
+ * Hisob qurilmada saqlanadi (`localStorage`): ilovada login yo'q, shuning uchun
+ * tanga va Pro shu qurilmaga tegishli. Promokod esa serverda tekshiriladi
+ * (`/api/promo`), shunda kodni faqat siz bergan kodlar ochadi.
+ */
+import { useEffect, useState } from 'react';
+
+export interface Wallet {
+  /** Profil ismi (ixtiyoriy). Izohda va sarlavhada ko'rinadi. */
+  name: string;
+  coins: number;
+  /** Pro tugash vaqti (ms). `null` — Pro yo'q. */
+  proUntil: number | null;
+  /** Ishlatilgan promokodlar (takroriy kiritishning oldini oladi). */
+  codes: string[];
+  earned: number;
+  spent: number;
+}
+
+/** Narxlar va mukofotlar — bitta joyda turadi. */
+export const PRICE = { coach: 5, solution: 10 } as const;
+export const REWARD = { win: 15, draw: 8, loss: 3, puzzle: 10 } as const;
+/** Yangi hisob nechta tanga bilan boshlanadi. */
+export const START_COINS = 40;
+
+const KEY = 'shashki.account.v1';
+
+const empty = (): Wallet => ({
+  name: '',
+  coins: START_COINS,
+  proUntil: null,
+  codes: [],
+  earned: 0,
+  spent: 0,
+});
+
+function sanitize(raw: unknown): Wallet {
+  const base = empty();
+  if (!raw || typeof raw !== 'object') return base;
+  const data = raw as Partial<Wallet>;
+  return {
+    name: typeof data.name === 'string' ? data.name.slice(0, 40) : '',
+    coins: Number.isFinite(data.coins) ? Math.max(0, Math.floor(Number(data.coins))) : base.coins,
+    proUntil: Number.isFinite(data.proUntil) ? Number(data.proUntil) : null,
+    codes: Array.isArray(data.codes) ? data.codes.filter((c): c is string => typeof c === 'string') : [],
+    earned: Number.isFinite(data.earned) ? Number(data.earned) : 0,
+    spent: Number.isFinite(data.spent) ? Number(data.spent) : 0,
+  };
+}
+
+function persist(next: Wallet): Wallet {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    /* storage to‘la yoki bloklangan: sessiya ishlayveradi */
+  }
+  return next;
+}
+
+let cache: Wallet | null = null;
+const listeners = new Set<(wallet: Wallet) => void>();
+
+export function getWallet(): Wallet {
+  if (cache) return cache;
+  try {
+    cache = sanitize(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+  } catch {
+    cache = empty();
+  }
+  return cache;
+}
+
+function update(fn: (wallet: Wallet) => Wallet): Wallet {
+  cache = persist(fn(getWallet()));
+  for (const listener of listeners) listener(cache);
+  return cache;
+}
+
+function subscribe(listener: (wallet: Wallet) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** React uchun: hisob o‘zgarsa komponent qayta chiziladi. */
+export function useAccount(): Wallet & { pro: boolean; proDays: number } {
+  const [wallet, setWallet] = useState<Wallet>(() => getWallet());
+  useEffect(() => subscribe(setWallet), []);
+  const pro = wallet.proUntil !== null && wallet.proUntil > Date.now();
+  return { ...wallet, pro, proDays: pro ? Math.ceil(((wallet.proUntil ?? 0) - Date.now()) / 86_400_000) : 0 };
+}
+
+export function coins(): number {
+  return getWallet().coins;
+}
+
+export function isPro(): boolean {
+  const until = getWallet().proUntil;
+  return until !== null && until > Date.now();
+}
+
+export function proDaysLeft(): number {
+  const until = getWallet().proUntil;
+  if (until === null || until <= Date.now()) return 0;
+  return Math.ceil((until - Date.now()) / 86_400_000);
+}
+
+/** Profil ismini saqlaydi (40 belgigacha). */
+export function setProfileName(raw: string): Wallet {
+  const name = raw.replace(/\s+/g, ' ').trim().slice(0, 40);
+  return update((wallet) => ({ ...wallet, name }));
+}
+
+/** Telegram foydalanuvchisi (Mini App ichida). Brauzerda `null`. */
+export interface TgUser {
+  id: number;
+  name: string;
+  username: string | null;
+}
+
+interface TgWebApp {
+  initDataUnsafe?: {
+    user?: { id?: number; first_name?: string; last_name?: string; username?: string };
+  };
+}
+
+export function telegramUser(): TgUser | null {
+  try {
+    const tg = (window as unknown as { Telegram?: { WebApp?: TgWebApp } }).Telegram?.WebApp;
+    const user = tg?.initDataUnsafe?.user;
+    if (!user?.id) return null;
+    return {
+      id: Number(user.id),
+      name: [user.first_name, user.last_name].filter(Boolean).join(' ').trim(),
+      username: user.username ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Admin Telegram id lari — server bilan bir xil (api/_codes.js). */
+const ADMIN_IDS = ['9092651308'];
+
+/** Panel tugmasi faqat admin uchun ko'rinadi. */
+export function isAdmin(): boolean {
+  const user = telegramUser();
+  return Boolean(user && ADMIN_IDS.includes(String(user.id)));
+}
+
+/**
+ * Birinchi kirishda profil ochiladi: ism Telegram'dan olinadi.
+ * Ism allaqachon bor bo'lsa hech narsa o'zgarmaydi.
+ */
+export function ensureProfile(): Wallet {
+  const wallet = getWallet();
+  if (wallet.name.trim()) return wallet;
+  const user = telegramUser();
+  const fallback = `O‘yinchi ${String(Math.floor(Math.random() * 9000) + 1000)}`;
+  return setProfileName(user?.name?.trim() || fallback);
+}
+
+/** Pro'ni `days` kunga uzaytiradi. */
+export function activatePro(days: number): Wallet {
+  const add = Math.max(1, Math.round(Number(days) || 0));
+  return update((wallet) => {
+    const base = wallet.proUntil !== null && wallet.proUntil > Date.now() ? wallet.proUntil : Date.now();
+    return { ...wallet, proUntil: base + add * 86_400_000 };
+  });
+}
+
+export function earnCoins(amount: number, _reason?: string): Wallet {
+  const add = Math.max(0, Math.round(amount));
+  if (!add) return getWallet();
+  return update((wallet) => ({ ...wallet, coins: wallet.coins + add, earned: wallet.earned + add }));
+}
+
+/** Yetarli tanga bo'lsa yechadi va `true` qaytaradi. */
+export function spendCoins(amount: number): boolean {
+  const cost = Math.max(0, Math.round(amount));
+  const wallet = getWallet();
+  if (cost === 0) return true;
+  if (wallet.coins < cost) return false;
+  update((w) => ({ ...w, coins: w.coins - cost, spent: w.spent + cost }));
+  return true;
+}
+
+/** Pro bo'lsa bepul, bo'lmasa tanga yechadi. */
+export function charge(cost: number): boolean {
+  if (isPro()) return true;
+  return spendCoins(cost);
+}
+
+export interface RedeemResult {
+  ok: boolean;
+  days?: number;
+  message?: string;
+}
+
+/** Promokodni serverda tekshiradi va Pro'ni ochadi. */
+export async function redeemCode(rawCode: string): Promise<RedeemResult> {
+  const code = rawCode.trim().toUpperCase();
+  if (!code) return { ok: false, message: 'Kodni yozing.' };
+  if (getWallet().codes.includes(code)) {
+    return { ok: false, message: 'Bu kod allaqachon ishlatilgan.' };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/api/promo`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, initData: telegramInitData() }),
+    });
+    const data = (await res.json().catch(() => null)) as { ok?: boolean; days?: number; message?: string } | null;
+    if (!res.ok || !data?.ok) {
+      return { ok: false, message: data?.message ?? 'Kod qabul qilinmadi.' };
+    }
+    const days = Math.max(1, Number(data.days) || 30);
+    update((wallet) => {
+      const base = wallet.proUntil !== null && wallet.proUntil > Date.now() ? wallet.proUntil : Date.now();
+      return { ...wallet, proUntil: base + days * 86_400_000, codes: [...wallet.codes, code] };
+    });
+    return { ok: true, days };
+  } catch {
+    return { ok: false, message: 'Serverga ulanib bo‘lmadi. Internetni tekshiring.' };
+  }
+}
+
+export interface FeedbackResult {
+  ok: boolean;
+  message?: string;
+}
+
+/** Izohni serverga yuboradi (u Telegram'ga va bazaga uzatadi). */
+export async function sendFeedback(text: string, contact: string): Promise<FeedbackResult> {
+  const body = text.trim();
+  if (body.length < 5) return { ok: false, message: 'Kamida 5 belgi yozing.' };
+  try {
+    const res = await fetch(`${API_BASE}/api/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: body,
+        contact: contact.trim(),
+        name: getWallet().name,
+        app: appLabel(),
+        initData: telegramInitData(),
+      }),
+    });
+    const data = (await res.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
+    if (!res.ok || !data?.ok) {
+      return { ok: false, message: data?.message ?? 'Izoh yuborilmadi. Keyinroq urinib ko‘ring.' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, message: 'Serverga ulanib bo‘lmadi. Internetni tekshiring.' };
+  }
+}
+
+export interface Plan {
+  days: number;
+  price: number;
+}
+
+/** Pro tariflari (so'm). */
+export const PLANS: Plan[] = [
+  { days: 30, price: 25_000 },
+  { days: 60, price: 50_000 },
+  { days: 365, price: 199_000 },
+];
+
+/* ------------------------------------------------------------------ ichki */
+
+/** Build paytida berilgan server manzili (`.apk`/`.exe` uchun). */
+const REMOTE = typeof __COACH_API__ === 'string' && __COACH_API__ ? __COACH_API__.replace(/\/+$/, '') : null;
+/** Dev serverda (5173) proksi shu domenida — uzoq serverga yubormaymiz. */
+const LOCAL_DEV = typeof location !== 'undefined' && location.port === '5173';
+const API_BASE = REMOTE && !LOCAL_DEV ? REMOTE.replace(/\/coach$/, '') : '';
+
+function telegramInitData(): string {
+  try {
+    return (window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp?.initData ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function appLabel(): string {
+  const ua = navigator.userAgent;
+  if (/ShashkiPro/i.test(ua)) return 'app';
+  if (telegramInitData()) return 'telegram';
+  return 'web';
+}

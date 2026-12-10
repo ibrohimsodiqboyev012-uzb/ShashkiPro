@@ -1,0 +1,87 @@
+/**
+ * Admin panel API — faqat admin Telegram id'si uchun.
+ *
+ * POST /api/admin  { action, initData, ... }
+ *   action: "list"   -> { ok, codes }
+ *   action: "create" -> { kind: "pro" | "discount", days, percent, maxUses,
+ *                         expiresInDays, code? }
+ *   action: "toggle" -> { code, active }
+ *   action: "delete" -> { code }
+ *
+ * Admin kim: `initData` imzosi tekshiriladi va id `ADMIN_IDS` (default
+ * 9092651308) ichida bo'lishi kerak. Boshqa hech kim panelni ocholmaydi.
+ */
+import { isAdmin } from './_codes.js';
+import { createCode, deleteCode, listCodes, normalizeCode, setCodeActive } from './_codes.js';
+import { clientIp, rateLimit, readJson } from './_store.js';
+import { verifyInitData } from './_tg.js';
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ ok: false, error: 'method' });
+  }
+
+  const body = readJson(req, 4000);
+  if (!body) return res.status(400).json({ ok: false, error: 'bad-json' });
+
+  const verified = body.initData ? verifyInitData(String(body.initData)) : null;
+  const user = verified?.user ?? null;
+  const localDev = !process.env.VERCEL && process.env.NODE_ENV !== 'production';
+  if (!user && localDev) {
+    // Lokal sinov: `npm run dev` da Telegram imzosi yo'q — faqat shu mashinada.
+    return handleAction(req, res, body, { id: 'local', username: 'local-dev' });
+  }
+  if (!user || !isAdmin(user.id)) {
+    return res.status(403).json({ ok: false, error: 'forbidden', message: 'Bu panel faqat admin uchun.' });
+  }
+
+  return handleAction(req, res, body, user);
+}
+
+async function handleAction(req, res, body, user) {
+
+  if (!rateLimit(`admin:${clientIp(req)}`, 120, 60 * 60 * 1000)) {
+    return res.status(429).json({ ok: false, error: 'busy', message: 'Juda ko‘p so‘rov.' });
+  }
+
+  const who = user.username ? `@${user.username}` : `id:${user.id}`;
+  const action = String(body.action ?? 'list').trim();
+
+  if (action === 'list') {
+    return res.status(200).json({ ok: true, codes: await listCodes() });
+  }
+
+  if (action === 'create') {
+    const result = await createCode({
+      kind: body.kind === 'discount' ? 'discount' : 'pro',
+      days: body.days,
+      percent: body.percent,
+      maxUses: body.maxUses,
+      expiresInDays: body.expiresInDays,
+      createdBy: who,
+      code: normalizeCode(body.code),
+    });
+    if (!result.ok) {
+      const message =
+        result.error === 'exists' ? 'Bunday kod allaqachon bor.' : 'Kod yaratilmadi. Qayta urinib ko‘ring.';
+      return res.status(400).json({ ok: false, error: result.error, message });
+    }
+    return res.status(200).json({ ok: true, code: result.code });
+  }
+
+  if (action === 'toggle') {
+    const done = await setCodeActive(body.code, Boolean(body.active));
+    if (!done) return res.status(404).json({ ok: false, error: 'not-found' });
+    return res.status(200).json({ ok: true });
+  }
+
+  if (action === 'delete') {
+    const done = await deleteCode(body.code);
+    if (!done) return res.status(404).json({ ok: false, error: 'not-found' });
+    return res.status(200).json({ ok: true });
+  }
+
+  return res.status(400).json({ ok: false, error: 'action' });
+}
