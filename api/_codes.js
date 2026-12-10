@@ -20,6 +20,27 @@ const COLS =
 const mem = new Map();
 let schemaDone = false;
 
+/** Doimiy standart kodlar (baza bo'lsa ham, bo'lmasa ham ishlaydi). */
+const DEFAULT_CODES = [
+  {
+    code: 'SHASHKI2026',
+    kind: 'pro',
+    days: 7,
+    percent: null,
+    maxUses: 0,
+    used: 0,
+    expiresAt: null,
+    active: true,
+    createdBy: 'system',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+];
+
+// Xotiraga standart kodlarni yuklash (har bir instance uchun).
+for (const c of DEFAULT_CODES) {
+  if (!mem.has(c.code)) mem.set(c.code, { ...c });
+}
+
 export function adminIds() {
   const raw = (process.env.ADMIN_IDS || '').trim();
   const extra = raw ? raw.split(',') : [];
@@ -50,6 +71,14 @@ async function db() {
      )`,
   );
   schemaDone = res.ok;
+  if (schemaDone) {
+    for (const c of DEFAULT_CODES) {
+      await sql(
+        `INSERT OR IGNORE INTO promo_codes (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [c.code, c.kind, c.days, c.percent, c.maxUses, c.used, c.expiresAt, 1, c.createdBy, c.createdAt],
+      );
+    }
+  }
   return schemaDone;
 }
 
@@ -83,10 +112,11 @@ export function codeState(row) {
 }
 
 export function stateMessage(state) {
+  if (state === 'missing') return 'Bunday kod topilmadi.';
   if (state === 'off') return 'Bu kod o‘chirilgan.';
   if (state === 'expired') return 'Kod muddati tugagan.';
-  if (state === 'used-up') return 'Kod ishlatilib bo‘lgan.';
-  return 'Kod qabul qilinmadi.';
+  if (state === 'used-up') return 'Limit to‘lgan.';
+  return 'Bunday kod topilmadi.';
 }
 
 export function usesLeft(row) {

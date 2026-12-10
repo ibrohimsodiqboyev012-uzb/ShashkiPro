@@ -56,18 +56,12 @@ export function CoachChat({ engine, live, openings, side, onArrow, onClose }: Pr
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [llm, setLlm] = useState(false);
-  const [model, setModel] = useState<string | null>(null);
-  const [provider, setProvider] = useState<string | null>(null);
-  const [direct, setDirect] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     void chatStatus().then((data) => {
       setLlm(data.llm);
-      setModel(data.model);
-      setProvider(data.provider);
-      setDirect(data.direct);
     });
   }, []);
 
@@ -220,14 +214,10 @@ export function CoachChat({ engine, live, openings, side, onArrow, onClose }: Pr
     <>
       <div className="coach-drawer" role="dialog" aria-label="Ustoz AI chat">
         <div className="coach-head">
-          <div>
+          <div className="coach-title">
             <b>Ustoz AI</b>
-            <span className={`dot ${llm ? 'on' : ''}`} />
-            <span className="tiny muted">
-              {llm
-                ? `${direct ? 'ilova ichida · ' : ''}${provider ?? 'model'} · ${model ?? 'ulangan'}`
-                : 'lokal dvigatel'}
-            </span>
+            <span className="dot on" />
+            <span className="tiny muted">Shashki Pro murabbiyi</span>
           </div>
           <button className="btn btn-mini" onClick={onClose}>
             ×

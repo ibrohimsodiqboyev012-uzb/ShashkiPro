@@ -198,12 +198,68 @@ export interface RedeemResult {
   message?: string;
 }
 
+const PROMO_CACHE_KEY = 'shashki.promo.codes.v1';
+
+interface CachedPromoCode {
+  code: string;
+  kind: 'pro' | 'discount';
+  days: number | null;
+  percent: number | null;
+  maxUses: number;
+  used: number;
+  expiresAt: string | null;
+  active: boolean;
+}
+
+const DEFAULT_CACHED_CODES: CachedPromoCode[] = [
+  { code: 'SHASHKI2026', kind: 'pro', days: 7, percent: null, maxUses: 0, used: 0, expiresAt: null, active: true },
+];
+
+/** Admin panel kodlarini localStorage'ga saqlaydi (TURSO bo'lmasa fallback). */
+export function cachePromoCodes(rows: CachedPromoCode[]): void {
+  try {
+    localStorage.setItem(PROMO_CACHE_KEY, JSON.stringify(rows));
+  } catch {
+    /* ignore */
+  }
+}
+
+function readCachedPromoCodes(): CachedPromoCode[] {
+  try {
+    const raw = localStorage.getItem(PROMO_CACHE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as CachedPromoCode[]) : [];
+    const list = Array.isArray(parsed) ? parsed : [];
+    // standart kod doim bor
+    for (const d of DEFAULT_CACHED_CODES) {
+      if (!list.some((r) => r.code === d.code)) list.push(d);
+    }
+    return list;
+  } catch {
+    return [...DEFAULT_CACHED_CODES];
+  }
+}
+
+function getCachedPromoCode(code: string): CachedPromoCode | null {
+  return readCachedPromoCodes().find((r) => r.code === code) ?? null;
+}
+
+function bumpCachedPromoUsed(code: string): void {
+  try {
+    const rows = readCachedPromoCodes();
+    const idx = rows.findIndex((r) => r.code === code);
+    if (idx >= 0 && rows[idx].maxUses > 0) rows[idx].used += 1;
+    localStorage.setItem(PROMO_CACHE_KEY, JSON.stringify(rows));
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Promokodni serverda tekshiradi va Pro'ni ochadi. */
 export async function redeemCode(rawCode: string): Promise<RedeemResult> {
   const code = rawCode.trim().toUpperCase();
   if (!code) return { ok: false, message: 'Kodni yozing.' };
   if (getWallet().codes.includes(code)) {
-    return { ok: false, message: 'Bu kod allaqachon ishlatilgan.' };
+    return { ok: false, message: 'Siz bu kodni avval ishlatgansiz.' };
   }
 
   try {
@@ -214,7 +270,23 @@ export async function redeemCode(rawCode: string): Promise<RedeemResult> {
     });
     const data = (await res.json().catch(() => null)) as { ok?: boolean; days?: number; message?: string } | null;
     if (!res.ok || !data?.ok) {
-      return { ok: false, message: data?.message ?? 'Kod qabul qilinmadi.' };
+      // Fallback: TURSO ulanmagan bo'lsa localStorage keshidan tekshirish.
+      const cached = getCachedPromoCode(code);
+      if (cached) {
+        if (!cached.active) return { ok: false, message: 'Bu kod o‘chirilgan.' };
+        if (cached.expiresAt && Date.parse(cached.expiresAt) <= Date.now())
+          return { ok: false, message: 'Kod muddati tugagan.' };
+        if (cached.maxUses > 0 && cached.used >= cached.maxUses) return { ok: false, message: 'Limit to‘lgan.' };
+        if (cached.kind !== 'pro') return { ok: false, message: 'Bu chegirma kodi. Uni PREMIUM bo‘limida ishlating.' };
+        const cdays = Math.max(1, Number(cached.days) || 30);
+        update((wallet) => {
+          const base = wallet.proUntil !== null && wallet.proUntil > Date.now() ? wallet.proUntil : Date.now();
+          return { ...wallet, proUntil: base + cdays * 86_400_000, codes: [...wallet.codes, code] };
+        });
+        bumpCachedPromoUsed(code);
+        return { ok: true, days: cdays };
+      }
+      return { ok: false, message: data?.message ?? 'Bunday kod topilmadi.' };
     }
     const days = Math.max(1, Number(data.days) || 30);
     update((wallet) => {
@@ -223,6 +295,20 @@ export async function redeemCode(rawCode: string): Promise<RedeemResult> {
     });
     return { ok: true, days };
   } catch {
+    // Tarmoq xatosi: localStorage keshidan tekshirish.
+    const cached = getCachedPromoCode(code);
+    if (cached && cached.kind === 'pro' && cached.active) {
+      if (cached.expiresAt && Date.parse(cached.expiresAt) <= Date.now())
+        return { ok: false, message: 'Kod muddati tugagan.' };
+      if (cached.maxUses > 0 && cached.used >= cached.maxUses) return { ok: false, message: 'Limit to‘lgan.' };
+      const cdays = Math.max(1, Number(cached.days) || 30);
+      update((wallet) => {
+        const base = wallet.proUntil !== null && wallet.proUntil > Date.now() ? wallet.proUntil : Date.now();
+        return { ...wallet, proUntil: base + cdays * 86_400_000, codes: [...wallet.codes, code] };
+      });
+      bumpCachedPromoUsed(code);
+      return { ok: true, days: cdays };
+    }
     return { ok: false, message: 'Serverga ulanib bo‘lmadi. Internetni tekshiring.' };
   }
 }

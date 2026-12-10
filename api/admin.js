@@ -13,7 +13,7 @@
  */
 import { isAdmin } from './_codes.js';
 import { createCode, deleteCode, listCodes, normalizeCode, setCodeActive } from './_codes.js';
-import { clientIp, rateLimit, readJson } from './_store.js';
+import { clientIp, rateLimit, readJson, storeReady } from './_store.js';
 import { verifyInitData } from './_tg.js';
 
 export default async function handler(req, res) {
@@ -50,7 +50,7 @@ async function handleAction(req, res, body, user) {
   const action = String(body.action ?? 'list').trim();
 
   if (action === 'list') {
-    return res.status(200).json({ ok: true, codes: await listCodes() });
+    return res.status(200).json({ ok: true, codes: await listCodes(), storeReady: storeReady() });
   }
 
   if (action === 'create') {

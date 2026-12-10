@@ -58,7 +58,7 @@ export default async function handler(req, res) {
   // 2. Env'dagi kodlar.
   const entry = parseCodes(process.env.PROMO_CODES).find((item) => item.code === code);
   if (!entry) {
-    return res.status(404).json({ ok: false, error: 'not-found', message: 'Bunday promokod yo‘q.' });
+    return res.status(404).json({ ok: false, error: 'not-found', message: 'Bunday kod topilmadi.' });
   }
 
   let left = null;

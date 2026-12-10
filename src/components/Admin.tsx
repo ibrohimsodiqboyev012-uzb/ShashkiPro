@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Panel } from './Panel';
+import { cachePromoCodes } from '../lib/account';
 
 interface CodeRow {
   code: string;
@@ -30,6 +31,7 @@ async function adminCall(payload: Record<string, unknown>): Promise<{
   codes?: CodeRow[];
   code?: CodeRow;
   message?: string;
+  storeReady?: boolean;
 }> {
   try {
     const res = await fetch('/api/admin', {
@@ -64,6 +66,7 @@ export function Admin({ onClose }: { onClose: () => void }) {
   const [rows, setRows] = useState<CodeRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  const [storeReady, setStoreReady] = useState<boolean | null>(null);
 
   const [kind, setKind] = useState<'pro' | 'discount'>('pro');
   const [days, setDays] = useState('30');
@@ -74,7 +77,11 @@ export function Admin({ onClose }: { onClose: () => void }) {
 
   const reload = useCallback(async () => {
     const res = await adminCall({ action: 'list' });
-    if (res.ok && res.codes) setRows(res.codes);
+    if (res.ok && res.codes) {
+      setRows(res.codes);
+      cachePromoCodes(res.codes as never);
+    }
+    if (typeof res.storeReady === 'boolean') setStoreReady(res.storeReady);
     else if (!res.ok) setNote({ ok: false, text: res.message ?? 'Ro‘yxat yuklanmadi.' });
   }, []);
 
@@ -119,6 +126,11 @@ export function Admin({ onClose }: { onClose: () => void }) {
 
   return (
     <Panel title="ADMIN PANEL" onClose={onClose} wide>
+      {storeReady === false ? (
+        <div className="acct-msg bad" style={{ background: '#fff3cd', color: '#856404', border: '1px solid #ffeeba' }}>
+          Diqqat: TURSO bazasi ulanmagan, kodlar faqat vaqtinchalik xotirada.
+        </div>
+      ) : null}
       <div className="acct-sec">
         <h4>Yangi promokod</h4>
         <div className="admin-tabs">
@@ -206,11 +218,8 @@ export function Admin({ onClose }: { onClose: () => void }) {
                 </span>
               </div>
               <div className="admin-row-actions">
-                <button className="btn btn-mini" onClick={() => void toggle(row)}>
-                  {row.active ? 'O‘chirish' : 'Yoqish'}
-                </button>
                 <button className="btn btn-mini danger" onClick={() => void remove(row)}>
-                  ×
+                  O‘chirish
                 </button>
               </div>
             </div>

@@ -20,7 +20,7 @@ export function Promo({ onClose }: { onClose: () => void }) {
       setCode('');
       setNote({ ok: true, text: `PREMIUM ochildi: +${res.days} kun.` });
     } else {
-      setNote({ ok: false, text: res.message ?? 'Kod qabul qilinmadi.' });
+      setNote({ ok: false, text: res.message ?? 'Bunday kod topilmadi.' });
     }
   };
 

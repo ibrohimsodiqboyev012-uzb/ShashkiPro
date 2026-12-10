@@ -1287,6 +1287,14 @@ input[type='search'] {
   font-size: 13.5px;
 }
 
+.coach-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 .coach-head .dot {
   display: inline-block;
   width: 8px;
