@@ -136,9 +136,11 @@ export function Admin({ onClose }: { onClose: () => void }) {
 
   return (
     <Panel title="ADMIN PANEL" onClose={onClose} wide>
-      <div className="acct-msg" style={{ background: storeReady ? '#d4edda' : '#fff3cd', color: storeReady ? '#155724' : '#856404', border: storeReady ? '1px solid #c3e6cb' : '1px solid #ffeeba' }}>
-        {storeReady ? 'Baza holati: Ulangan ✅' : `Ulanmagan ❌ (${dbError || 'TURSO_DATABASE_URL yoki TURSO_AUTH_TOKEN yo‘q'}) — env: url=${envInfo?.url}, token=${envInfo?.token}; keys: ${tursoKeys.join(',') || 'none'}`}
-      </div>
+      {storeReady !== null ? (
+        <div className="acct-msg" style={{ background: storeReady ? '#d4edda' : '#fff3cd', color: storeReady ? '#155724' : '#856404', border: storeReady ? '1px solid #c3e6cb' : '1px solid #ffeeba' }}>
+          {storeReady ? 'Baza holati: Ulangan ✅' : `Ulanmagan ❌ (${dbError || 'TURSO_DATABASE_URL yoki TURSO_AUTH_TOKEN yo‘q'}) — env: url=${envInfo?.url}, token=${envInfo?.token}; keys: ${tursoKeys.join(',') || 'none'}`}
+        </div>
+      ) : null}
       <div className="acct-sec">
         <h4>Yangi promokod</h4>
         <div className="admin-tabs">
