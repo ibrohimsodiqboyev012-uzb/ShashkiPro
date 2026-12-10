@@ -6,13 +6,14 @@
  * (masalan, izoh baribir Telegram'ga boradi).
  */
 
+const clean = (v) => String(v ?? '').trim().replace(/^['"]+|['"]+$/g, '');
+
 const urlBase = () =>
-  (process.env.TURSO_DATABASE_URL || '')
-    .trim()
-    .replace(/^libsql:\/\//, 'https://')
+  clean(process.env.TURSO_DATABASE_URL)
+    .replace(/^libsql:\/\//i, 'https://')
     .replace(/\/+$/, '');
 
-const authToken = () => (process.env.TURSO_AUTH_TOKEN || '').trim();
+const authToken = () => clean(process.env.TURSO_AUTH_TOKEN);
 
 export function storeReady() {
   return Boolean(urlBase() && authToken());
