@@ -52,26 +52,15 @@ export default function App() {
   const [arrow, setArrow] = useState<{ from: number; to: number } | null>(null);
   const [panel, setPanel] = useState<PanelId | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
-  const [scale, setScale] = useState(1);
-  const [width, setWidth] = useState(390);
   const arrowTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    const calc = () => {
-      const s = window.innerHeight / 780;
-      setScale(s);
-      const w = Math.max(360, window.innerWidth / s);
-      setWidth(Math.min(480, w));
-    };
-    calc();
-    window.addEventListener('resize', calc);
     const tg = (window as any).Telegram?.WebApp;
     if (tg) {
       if (typeof tg.ready === 'function') tg.ready();
       if (typeof tg.expand === 'function') tg.expand();
       if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
     }
-    return () => window.removeEventListener('resize', calc);
   }, []);
   const engine = useEngine();
   const account = useAccount();
@@ -114,29 +103,7 @@ export default function App() {
   );
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        width: '100vw',
-        height: '100vh',
-        background: '#080b0f',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden',
-      }}
-    >
-      <div
-        className={`app tab-${tab}`}
-        style={{
-          width,
-          height: 780,
-          transform: `scale(${scale})`,
-          transformOrigin: 'center center',
-          overflow: 'hidden',
-        }}
-      >
+    <div className={`app tab-${tab}`}>
       <header className="topbar">
         <div className="brand">
           <div className="logo" aria-hidden="true">
@@ -190,14 +157,14 @@ export default function App() {
             💎 Premium
           </button>
           <button className="hbtn hbtn-icon" onClick={() => setPanel('promo')} title="Promokod">
-            🎁
+            🎁 Promokod
           </button>
           <button className="hbtn hbtn-icon" onClick={() => setPanel('feedback')} title="Izoh">
-            💬
+            💬 Izoh
           </button>
           {admin ? (
-            <button className="hbtn hbtn-icon hbtn-admin" onClick={() => setPanel('admin')} title="Admin">
-              ⚙
+            <button className="hbtn hbtn-icon hbtn-admin" onClick={() => setPanel('admin')} title="Sozlamalar">
+              ⚙️ Sozlamalar
             </button>
           ) : null}
         </div>
@@ -308,7 +275,6 @@ export default function App() {
           onClose={() => setChatOpen(false)}
         />
       ) : null}
-      </div>
     </div>
   );
 }
