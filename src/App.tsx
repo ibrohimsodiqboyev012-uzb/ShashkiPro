@@ -13,7 +13,7 @@ import { Admin } from './components/Admin';
 import { Pvp } from './components/Pvp';
 import { History } from './components/History';
 import { Combinations } from './components/Combinations';
-import { ensureProfile, isAdmin, useAccount } from './lib/account';
+import { ensureProfile, isAdmin, telegramUser, useAccount } from './lib/account';
 import { useEngine } from './lib/useEngine';
 import type { ArchiveGame, EndgameStudy, Meta, OpeningsData, Puzzle } from './lib/types';
 import { START_FEN } from './engine/rules';
@@ -65,6 +65,7 @@ export default function App() {
   const engine = useEngine();
   const account = useAccount();
   const admin = isAdmin();
+  const tgUser = telegramUser();
 
   // Birinchi kirish: profil Telegram ismi bilan o'zi ochiladi.
   useEffect(() => {
@@ -251,7 +252,7 @@ export default function App() {
       ) : null}
       {panel === 'premium' ? <Premium onClose={() => setPanel(null)} /> : null}
       {panel === 'promo' ? <Promo onClose={() => setPanel(null)} /> : null}
-      {panel === 'feedback' ? <Feedback onClose={() => setPanel(null)} /> : null}
+      {panel === 'feedback' ? <Feedback onClose={() => setPanel(null)} user={{ name: account.name || tgUser?.name, id: tgUser?.id ?? null, username: tgUser?.username ?? null }} /> : null}
       {panel === 'admin' && admin ? (
         <Admin onClose={() => setPanel(null)} onCombos={() => setPanel('combos')} />
       ) : null}

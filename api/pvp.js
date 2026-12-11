@@ -26,8 +26,35 @@ import { verifyInitData } from './_tg.js';
 const START_FEN =
   'W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,Wc3,We3,Wg3:Bb6,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8';
 
+const IDF_DEBUTS = [
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wc3,We3,Wg3,Wb4:Bc5,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wc3,We3,Wg3,Wb4:Ba5,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wc3,We3,Wg3,Wb4:Be5,Bb6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wc3,We3,Wg3,Wb4:Bc5,Bb6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wc3,We3,Wg3,Wb4:Bg5,Bb6,Bd6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wc3,We3,Wg3,Wb4:Be5,Bb6,Bd6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wc3,We3,Wg3,Wb4:Bg5,Bb6,Bd6,Bf6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wd4:Bc5,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wd4:Ba5,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wd4:Be5,Bb6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wd4:Bc5,Bb6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wd4:Bg5,Bb6,Bd6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wd4:Be5,Bb6,Bd6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wd4:Bg5,Bb6,Bd6,Bf6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wb4:Bc5,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wb4:Ba5,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wb4:Be5,Bb6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wb4:Bc5,Bb6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wb4:Bg5,Bb6,Bd6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wb4:Be5,Bb6,Bd6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,We3,Wg3,Wb4:Bg5,Bb6,Bd6,Bf6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,Wc3,Wg3,Wf4:Bc5,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,Wc3,Wg3,Wf4:Ba5,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8",
+  "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,Wc3,Wg3,Wf4:Be5,Bb6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8"
+];
+
 const COLS =
-  'id, fen, turn, moves, white, white_name, black, black_name, minutes, inc_ms, status, result, white_ms, black_ms, turn_at, created_at, draw_offered_by, last_move_at, white_elo, black_elo, rated, move_log';
+  'id, fen, turn, moves, white, white_name, black, black_name, minutes, inc_ms, status, result, white_ms, black_ms, turn_at, created_at, draw_offered_by, last_move_at, white_elo, black_elo, rated, move_log, is_private, variant, pos_log, quiet_plies, nocap_plies, result_reason';
 
 const mem = new Map();
 /** Reytinglar: baza bo'lmasa shu yerda saqlanadi. */
@@ -63,7 +90,13 @@ async function db() {
        last_move_at TEXT,
        white_elo INTEGER NOT NULL DEFAULT 1000,
        black_elo INTEGER NOT NULL DEFAULT 1000,
-       rated INTEGER NOT NULL DEFAULT 0
+       rated INTEGER NOT NULL DEFAULT 0,
+       is_private INTEGER NOT NULL DEFAULT 0,
+       variant TEXT NOT NULL DEFAULT 'standard',
+       pos_log TEXT,
+       quiet_plies INTEGER NOT NULL DEFAULT 0,
+       nocap_plies INTEGER NOT NULL DEFAULT 0,
+       result_reason TEXT
      )`,
   );
   const ratings = await sql(
@@ -99,6 +132,12 @@ async function db() {
     await sql('ALTER TABLE pvp_rooms ADD COLUMN black_elo INTEGER NOT NULL DEFAULT 1000');
     await sql('ALTER TABLE pvp_rooms ADD COLUMN rated INTEGER NOT NULL DEFAULT 0');
     await sql('ALTER TABLE pvp_rooms ADD COLUMN move_log TEXT');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN variant TEXT NOT NULL DEFAULT \'standard\'');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN pos_log TEXT');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN quiet_plies INTEGER NOT NULL DEFAULT 0');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN nocap_plies INTEGER NOT NULL DEFAULT 0');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN result_reason TEXT');
   }
   schemaDone = res.ok && ratings.ok && history.ok;
   return schemaDone;
@@ -212,7 +251,7 @@ async function saveHistory(room, reason) {
 
 /** O'yinni yakunlaydi: natija, reyting, tarix va saqlash. */
 async function finishRoom(room, result, reason) {
-  const settled = await settleRating({ ...room, status: 'finished', result, draw_offered_by: null });
+  const settled = await settleRating({ ...room, status: 'finished', result, result_reason: reason, draw_offered_by: null });
   const ranked = settled.rated ? settled : { ...settled, rated: 1 };
   await saveHistory(ranked, reason);
   await saveRoom(ranked);
@@ -242,6 +281,12 @@ const fromRow = ([
   blackElo,
   rated,
   moveLog,
+  isPrivate,
+  variant,
+  posLog,
+  quietPlies,
+  nocapPlies,
+  resultReason,
 ]) => ({
   id,
   fen,
@@ -265,6 +310,12 @@ const fromRow = ([
   black_elo: Number(blackElo ?? START_ELO) || START_ELO,
   rated: Number(rated ?? 0) || 0,
   move_log: safeLog(moveLog),
+  is_private: Number(isPrivate ?? 0) || 0,
+  variant: String(variant ?? 'standard'),
+  pos_log: safePosLog(posLog),
+  quiet_plies: Number(quietPlies ?? 0) || 0,
+  nocap_plies: Number(nocapPlies ?? 0) || 0,
+  result_reason: resultReason ?? null,
 });
 
 /** Yurish tafsilotlari (from, to, path, captured, isKing). */
@@ -287,6 +338,24 @@ function safeLog(raw) {
   }
 }
 
+function countPieces(fen) {
+  const text = String(fen ?? '');
+  // Count piece tokens after color group.
+  let count = 0;
+  const parts = text.split(':');
+  for (let i = 1; i < parts.length; i++) {
+    const raw = parts[i].trim();
+    if (!raw) continue;
+    for (const tok of raw.split(/[,;\s]+/)) {
+      if (!tok.trim()) continue;
+      // strip leading color letter
+      const t = tok.trim().replace(/^[WBwb]/, '');
+      if (/[a-h]\d|[0-9]/.test(t)) count++;
+    }
+  }
+  return count;
+}
+
 function isSquare(n) {
   return Number.isInteger(n) && n >= 0 && n < 64;
 }
@@ -304,7 +373,7 @@ function moveDetail(raw, uci) {
     const a = Number(parts[0]);
     const b = Number(parts[1]);
     if (!isSquare(a) || !isSquare(b)) return null;
-    return { from: a, to: b, path: [a, b], captured: [], isKing: false };
+    return { from: a, to: b, path: [a, b], captured: [], isKing: false, fromKing: false };
   }
   const path = Array.isArray(m.path) ? m.path.map(Number).filter(isSquare) : [];
   return {
@@ -313,7 +382,18 @@ function moveDetail(raw, uci) {
     path: path.length >= 2 ? path : [from, to],
     captured: Array.isArray(m.captured) ? m.captured.map(Number).filter(isSquare) : [],
     isKing: Boolean(m.isKing),
+    fromKing: Boolean(m.fromKing ?? m.king ?? m.wasKing),
   };
+}
+
+function safePosLog(raw) {
+  try {
+    const parsed = JSON.parse(String(raw ?? '[]'));
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((x) => String(x)).slice(0, 400);
+  } catch {
+    return [];
+  }
 }
 
 function safeMoves(raw) {
@@ -339,7 +419,7 @@ async function saveRoom(room) {
     const exists = await loadRoom(room.id);
     if (exists) {
       return sql(
-        `UPDATE pvp_rooms SET fen = ?, turn = ?, moves = ?, white = ?, white_name = ?, black = ?, black_name = ?, status = ?, result = ?, white_ms = ?, black_ms = ?, turn_at = ?, draw_offered_by = ?, last_move_at = ?, white_elo = ?, black_elo = ?, rated = ?, move_log = ? WHERE id = ?`,
+        `UPDATE pvp_rooms SET fen = ?, turn = ?, moves = ?, white = ?, white_name = ?, black = ?, black_name = ?, status = ?, result = ?, result_reason = ?, white_ms = ?, black_ms = ?, turn_at = ?, draw_offered_by = ?, last_move_at = ?, white_elo = ?, black_elo = ?, rated = ?, move_log = ?, is_private = ?, variant = ?, pos_log = ?, quiet_plies = ?, nocap_plies = ? WHERE id = ?`,
         [
           room.fen,
           room.turn,
@@ -350,6 +430,7 @@ async function saveRoom(room) {
           room.black_name,
           room.status,
           room.result,
+          room.result_reason ?? null,
           room.white_ms,
           room.black_ms,
           room.turn_at,
@@ -359,11 +440,16 @@ async function saveRoom(room) {
           room.black_elo ?? START_ELO,
           room.rated ?? 0,
           JSON.stringify(room.move_log ?? []),
+          room.is_private ?? 0,
+          room.variant ?? 'standard',
+          JSON.stringify(room.pos_log ?? []),
+          room.quiet_plies ?? 0,
+          room.nocap_plies ?? 0,
           room.id,
         ],
       );
     }
-    return sql(`INSERT INTO pvp_rooms (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+    return sql(`INSERT INTO pvp_rooms (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
       room.id,
       room.fen,
       room.turn,
@@ -386,6 +472,12 @@ async function saveRoom(room) {
       room.black_elo ?? START_ELO,
       room.rated ?? 0,
       JSON.stringify(room.move_log ?? []),
+      room.is_private ?? 0,
+      room.variant ?? 'standard',
+      JSON.stringify(room.pos_log ?? []),
+      room.quiet_plies ?? 0,
+      room.nocap_plies ?? 0,
+      room.result_reason ?? null,
     ]);
   }
   mem.set(room.id, room);
@@ -456,15 +548,22 @@ function view(room, pid) {
     oppElo,
     eloDelta: side && done ? yourElo - (side === 'white' ? whiteElo : blackElo) : 0,
     serverNow: Date.now(),
+    isPrivate: Boolean(live.is_private),
+    variant: live.variant ?? 'standard',
+    quietPlies: Number(live.quiet_plies ?? 0) || 0,
+    nocapPlies: Number(live.nocap_plies ?? 0) || 0,
+    totalPieces: countPieces(live.fen),
+    resultReason: live.result_reason ?? null,
   };
 }
 
 /** Yangi kutayotgan xona quradi. */
-function newRoom(id, me, minutes, incMs, myElo) {
+function newRoom(id, me, minutes, incMs, myElo, opts = {}) {
   const now = new Date().toISOString();
+  const startFen = opts.startFen || START_FEN;
   return {
     id,
-    fen: START_FEN,
+    fen: startFen,
     turn: 'white',
     moves: [],
     move_log: [],
@@ -485,31 +584,35 @@ function newRoom(id, me, minutes, incMs, myElo) {
     draw_offered_by: null,
     last_move_at: now,
     rated: 0,
+    is_private: opts.isPrivate ? 1 : 0,
+    variant: opts.variant || 'standard',
+    pos_log: [startFen],
+    quiet_plies: 0,
+    nocap_plies: 0,
+    result_reason: null,
   };
 }
 
 /** Reytingi yaqin kutayotgan xonani topadi. */
-async function findWaiting(minutes, incMs, myElo, myPid) {
+async function findWaiting(minutes, incMs, myElo, myPid, variant = 'standard') {
   let rooms = [];
   if (await db()) {
     const res = await sql(
-      `SELECT ${COLS} FROM pvp_rooms WHERE status = 'waiting' AND minutes = ? AND inc_ms = ? ORDER BY created_at ASC LIMIT 30`,
-      [minutes, incMs],
+      `SELECT ${COLS} FROM pvp_rooms WHERE status = 'waiting' AND is_private = 0 AND variant = ? AND minutes = ? AND inc_ms = ? ORDER BY created_at ASC LIMIT 30`,
+      [variant, minutes, incMs],
     );
     if (!res.ok) return null;
     rooms = res.rows.map(fromRow);
   } else {
     rooms = [...mem.values()];
   }
-  return pickWaiting(rooms, myElo, myPid, minutes, incMs);
+  return pickWaiting(rooms, myElo, myPid, minutes, incMs, Date.now(), variant);
 }
 
 function roomCode() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = crypto.randomBytes(5);
-  let out = '';
-  for (const byte of bytes) out += alphabet[byte % alphabet.length];
-  return out;
+  // 6 xonali kod (do'st bilan o'ynash uchun).
+  const n = Math.floor(Math.random() * 1000000);
+  return String(n).padStart(6, '0');
 }
 
 function cleanName(raw) {
@@ -558,10 +661,17 @@ export default async function handler(req, res) {
     const minutes = Math.max(1, Math.min(60, Math.round(Number(body.minutes) || 5)));
     const inc = Math.max(0, Math.min(60, Math.round(Number(body.inc) || 0)));
     const myElo = await ratingOf(me.pid);
+    const isPrivate = Boolean(body.isPrivate);
+    const variant = String(body.variant || 'standard') === 'idf' ? 'idf' : 'standard';
+    let startFen = START_FEN;
+    if (variant === 'idf') {
+      const list = IDF_DEBUTS;
+      startFen = list[Math.floor(Math.random() * list.length)] || START_FEN;
+    }
 
     // Tez o'yin: avval reytingi yaqin raqib qidiriladi, keyin o'zimiz kutamiz.
     if (action === 'quick') {
-      const found = await findWaiting(minutes, inc * 1000, myElo, me.pid);
+      const found = await findWaiting(minutes, inc * 1000, myElo, me.pid, variant);
       if (found) {
         const joined = {
           ...found,
@@ -581,10 +691,10 @@ export default async function handler(req, res) {
       if (!(await loadRoom(id))) break;
       id = roomCode();
     }
-    const room = newRoom(id, me, minutes, inc * 1000, myElo);
+    const room = newRoom(id, me, minutes, inc * 1000, myElo, { isPrivate, variant, startFen });
     await saveRoom(room);
     sweep();
-    return res.status(200).json({ ok: true, matched: false, room: view(room, me.pid) });
+    return res.status(200).json({ ok: true, matched: action === 'quick' ? false : undefined, room: view(room, me.pid) });
   }
 
   if (action === 'rating') {
@@ -661,6 +771,26 @@ export default async function handler(req, res) {
     const uci = String(body.uci ?? '').slice(0, 40);
     const detail = moveDetail(body.move, uci);
     const now = new Date().toISOString();
+    const captured = Array.isArray(detail?.captured) ? detail.captured : [];
+    const fromKing = Boolean(detail?.fromKing);
+    let quietPlies = Number(room.quiet_plies ?? 0);
+    if (captured.length > 0) quietPlies = 0;
+    else if (fromKing) quietPlies += 1;
+    else quietPlies = 0;
+    let nocapPlies = Number(room.nocap_plies ?? 0);
+    if (captured.length > 0) nocapPlies = 0;
+    else nocapPlies += 1;
+    const posLog = [...(room.pos_log ?? []), fen].slice(0, 400);
+    // Durrang shartlari.
+    const counts = {};
+    for (const f of posLog) counts[f] = (counts[f] ?? 0) + 1;
+    const repDraw = (counts[fen] ?? 0) >= 3;
+    const kingDraw = quietPlies >= 30;
+    const totalPieces = countPieces(fen);
+    const endgameDraw = totalPieces <= 3 && nocapPlies >= 10;
+    const isDraw = repDraw || kingDraw || endgameDraw;
+    const drawReason = repDraw ? 'repetition' : kingDraw ? 'fifteen' : 'endgame';
+
     const next = {
       ...room,
       fen,
@@ -671,7 +801,14 @@ export default async function handler(req, res) {
       draw_offered_by: null,
       moves: [...room.moves, uci].slice(0, 400),
       move_log: [...(room.move_log ?? []), ...(detail ? [detail] : [])].slice(0, 400),
+      pos_log: posLog,
+      quiet_plies: quietPlies,
+      nocap_plies: nocapPlies,
     };
+    if (isDraw) {
+      const done = await finishRoom({ ...next, status: 'finished', result: 'draw', result_reason: drawReason }, 'draw', drawReason);
+      return res.status(200).json({ ok: true, room: view(done, me.pid) });
+    }
     await saveRoom(next);
     return res.status(200).json({ ok: true, room: view(next, me.pid) });
   }

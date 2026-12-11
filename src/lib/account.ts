@@ -139,21 +139,102 @@ export interface TgUser {
 }
 
 interface TgWebApp {
+  initData?: string;
   initDataUnsafe?: {
     user?: { id?: number; first_name?: string; last_name?: string; username?: string };
   };
 }
 
+const TG_USER_KEY = 'shashki.tg.user.v1';
+
+function toTgUser(raw: any): TgUser | null {
+  if (!raw || !raw.id) return null;
+  const name = [raw.first_name, raw.last_name].filter(Boolean).join(' ').trim() || String(raw.name ?? '').trim();
+  return {
+    id: Number(raw.id),
+    name,
+    username: raw.username ?? null,
+  };
+}
+
+function parseInitDataString(str: string | null | undefined): any | null {
+  if (!str) return null;
+  try {
+    const params = new URLSearchParams(str);
+    const userRaw = params.get('user');
+    if (userRaw) return JSON.parse(userRaw);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function readTgUserFromUrl(): any | null {
+  try {
+    const hash = window.location.hash || '';
+    let data: string | null = null;
+    const m = hash.match(/tgWebAppData=([^&]+)/);
+    if (m) data = decodeURIComponent(m[1]);
+    if (!data) {
+      const sp = new URLSearchParams(window.location.search);
+      const q = sp.get('tgWebAppData');
+      if (q) data = q;
+    }
+    if (data) {
+      const parsed = parseInitDataString(data);
+      if (parsed) return parsed;
+    }
+    // ba'zi holatlarda hash o'zida user parametri bo'ladi
+    if (hash.startsWith('#')) {
+      const params = new URLSearchParams(hash.slice(1));
+      const userRaw = params.get('user');
+      if (userRaw) {
+        try { return JSON.parse(decodeURIComponent(userRaw)); } catch { /* ignore */ }
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function readSavedTgUser(): any | null {
+  try {
+    const raw = localStorage.getItem(TG_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.id) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveTgUser(user: TgUser): void {
+  try {
+    localStorage.setItem(TG_USER_KEY, JSON.stringify({ id: user.id, name: user.name, username: user.username }));
+  } catch {
+    /* ignore */
+  }
+}
+
 export function telegramUser(): TgUser | null {
   try {
     const tg = (window as unknown as { Telegram?: { WebApp?: TgWebApp } }).Telegram?.WebApp;
-    const user = tg?.initDataUnsafe?.user;
-    if (!user?.id) return null;
-    return {
-      id: Number(user.id),
-      name: [user.first_name, user.last_name].filter(Boolean).join(' ').trim(),
-      username: user.username ?? null,
-    };
+    let raw: any = tg?.initDataUnsafe?.user ?? null;
+    if (!raw?.id && tg?.initData) {
+      raw = parseInitDataString(tg.initData);
+    }
+    if (!raw?.id) {
+      raw = readTgUserFromUrl();
+    }
+    if (!raw?.id) {
+      const saved = readSavedTgUser();
+      if (saved?.id) raw = saved;
+    }
+    const result = toTgUser(raw);
+    if (result) saveTgUser(result);
+    return result;
   } catch {
     return null;
   }
@@ -336,31 +417,37 @@ export async function redeemCode(rawCode: string): Promise<RedeemResult> {
 export interface FeedbackResult {
   ok: boolean;
   message?: string;
+  url?: string;
+  status?: number;
 }
 
 /** Izohni serverga yuboradi (u Telegram'ga va bazaga uzatadi). */
-export async function sendFeedback(text: string, contact: string): Promise<FeedbackResult> {
+export async function sendFeedback(text: string, contact: string, name?: string, userId?: number | string | null, username?: string | null): Promise<FeedbackResult> {
   const body = text.trim();
-  if (body.length < 5) return { ok: false, message: 'Kamida 5 belgi yozing.' };
+  if (body.length < 5) return { ok: false, message: 'Kamida 5 belgi yozing.', url: `${API_BASE}/api/feedback`, status: 0 };
   try {
-    const res = await fetch(`${API_BASE}/api/feedback`, {
+    const url = `${API_BASE}/api/feedback`;
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         text: body,
         contact: contact.trim(),
-        name: getWallet().name,
+        name: (name && name.trim()) || getWallet().name || 'Foydalanuvchi',
+        userId: userId ?? null,
+        username: username ?? null,
         app: appLabel(),
         initData: telegramInitData(),
       }),
     });
     const data = (await res.json().catch(() => null)) as { ok?: boolean; message?: string } | null;
     if (!res.ok || !data?.ok) {
-      return { ok: false, message: data?.message ?? 'Izoh yuborilmadi. Keyinroq urinib ko‘ring.' };
+      return { ok: false, message: `Xato: ${res.status}`, url, status: res.status };
     }
-    return { ok: true };
-  } catch {
-    return { ok: false, message: 'Serverga ulanib bo‘lmadi. Internetni tekshiring.' };
+    return { ok: true, url, status: res.status };
+  } catch (err) {
+    const url = `${API_BASE}/api/feedback`;
+    return { ok: false, message: 'Network error', url, status: 0 };
   }
 }
 

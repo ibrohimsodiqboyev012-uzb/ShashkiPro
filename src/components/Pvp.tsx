@@ -19,14 +19,23 @@ import {
   type PvpRoom,
   type TimeControl,
 } from '../lib/pvp';
-import { applyMove, parseFen, toFen, type Move } from '../engine/rules';
+import { applyMove, parseFen, toFen, isKingPiece, type Move } from '../engine/rules';
 
 const POLL_MS = 800;
 
 /** Vaqt tugagach qaysi tomon yutganini yozadi. */
 function resultText(room: PvpRoom): string {
   if (room.status !== 'finished') return '';
-  if (room.result === 'draw') return 'Durrang — kelishildi.';
+  if (room.result === 'draw') {
+    const map: Record<string, string> = {
+      draw: 'kelishuv',
+      repetition: 'Pozitsiya 3 marta takrorlandi',
+      fifteen: '15 yurish qoidasi bo‘yicha durrang',
+      endgame: 'Endshpil qoidasi bo‘yicha durrang',
+      auto: 'Avtomatik durrang',
+    };
+    return `Durrang — ${map[room.resultReason ?? 'draw'] ?? 'kelishuv'}.`;
+  }
   if (!room.result) return 'O‘yin tugadi.';
   const winner = room.result === 'white' ? room.white ?? 'Oq' : room.black ?? 'Qora';
   if (room.you && room.result === room.you) return `Siz yutdingiz (${winner}).`;
@@ -52,6 +61,8 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
   const [inc, setInc] = useState('3');
   const [joinCode, setJoinCode] = useState('');
   const [copied, setCopied] = useState(false);
+  const [variant, setVariant] = useState<'standard' | 'idf'>('standard');
+  const [searchLabel, setSearchLabel] = useState<string | null>(null);
   const sending = useRef(false);
   const pulling = useRef(false);
   const versionRef = useRef(0);
@@ -129,30 +140,32 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
 
   const pos = useMemo(() => (room ? parseFen(room.fen) : null), [room?.fen]);
 
-  const start = async (control: TimeControl) => {
+  const start = async (control: TimeControl, isPrivate = true) => {
     if (busy) return;
     setBusy(true);
     setNote(null);
-    const res = await createRoom(control.minutes, control.inc, wallet.name);
+    const res = await createRoom(control.minutes, control.inc, wallet.name, isPrivate, variant);
     setBusy(false);
     if (res.ok && res.room) apply(res.room);
     else setNote(res.message ?? 'Xona yaratilmadi.');
   };
 
   const quick = async (control: TimeControl) => {
-    if (busy) return;
+    if (busy || room) return;
     setBusy(true);
     setNote(null);
-    const res = await quickMatch(control.minutes, control.inc, wallet.name);
+    const res = await quickMatch(control.minutes, control.inc, wallet.name, variant);
     setBusy(false);
-    if (res.ok && res.room) apply(res.room);
-    else setNote(res.message ?? 'Raqib topilmadi.');
+    if (res.ok && res.room) {
+      apply(res.room);
+      setSearchLabel(`${KIND_UZ[control.kind]} ${control.label}`);
+    } else setNote(res.message ?? 'Raqib topilmadi.');
   };
 
   const startCustom = () => {
     const m = Math.max(1, Math.min(60, Number(minutes) || 5));
     const i = Math.max(0, Math.min(60, Number(inc) || 0));
-    void start({ label: `${m}+${i}`, minutes: m, inc: i, kind: m >= 15 ? 'classic' : m >= 8 ? 'rapid' : m >= 3 ? 'blitz' : 'bullet' });
+    void start({ label: `${m}+${i}`, minutes: m, inc: i, kind: m >= 15 ? 'classic' : m >= 8 ? 'rapid' : m >= 3 ? 'blitz' : 'bullet' }, true);
   };
 
   const join = async () => {
@@ -176,6 +189,14 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
     setNote(null);
   };
 
+  const cancelSearch = async () => {
+    if (!room) return;
+    await leaveRoom(room.id);
+    setRoom(null);
+    setSearchLabel(null);
+    setNote(null);
+  };
+
   const onMove = async (move: Move) => {
     if (!room || !pos || sending.current || submitting) return;
     if (room.status !== 'playing' || room.you !== room.turn) return;
@@ -184,11 +205,12 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
     const prev = room;
     preVersionRef.current = room.moveVersion;
     const nextFen = toFen(applyMove(pos, move));
+    const fromKing = isKingPiece(pos.board[move.from]);
     // Optimistic UI: tosh darhol siljiydi, navbat raqibga o'tadi.
     pendingRef.current = true;
     setRoom({ ...room, fen: nextFen, turn: room.turn === 'white' ? 'black' : 'white' });
     try {
-      const res = await sendMove(room.id, nextFen, move);
+      const res = await sendMove(room.id, nextFen, move, fromKing);
       if (res.ok && res.room) {
         apply(res.room);
       } else {
@@ -266,6 +288,10 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
 
         <div className="card">
           <h3>Tez o‘yin — ELO bo‘yicha raqib</h3>
+          <label className="switch" style={{ marginBottom: 10 }}>
+            <input type="checkbox" checked={variant === 'idf'} onChange={(e) => setVariant(e.target.checked ? 'idf' : 'standard')} />
+            <span>🎲 Jerebyovka (IDF PRO)</span>
+          </label>
           <div className="pvp-grid">
             {CONTROLS.map((c) => (
               <button key={c.label} className="pvp-tc" onClick={() => void quick(c)} disabled={busy}>
@@ -278,7 +304,7 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
         </div>
 
         <div className="card">
-          <h3>O‘z vaqtingiz</h3>
+          <h3>👥 Do‘st bilan o‘ynash (shaxsiy xona)</h3>
           <div className="row">
             <label className="admin-field">
               <span className="tiny muted">Daqiqa</span>
@@ -299,14 +325,10 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
               />
             </label>
           </div>
-          <button className="btn btn-primary" onClick={startCustom} disabled={busy} style={{ width: '100%' }}>
+          <button className="btn btn-primary" onClick={startCustom} disabled={busy} style={{ width: '100%', marginTop: 8 }}>
             Xona yaratish: {minutes || 5}+{inc || 0}
           </button>
-        </div>
-
-        <div className="card">
-          <h3>Kod bilan kirish</h3>
-          <div className="row">
+          <div className="row" style={{ marginTop: 10 }}>
             <input
               className="acct-input"
               placeholder="XONA KODI"
@@ -321,6 +343,22 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
               Kirish
             </button>
           </div>
+        </div>
+
+      </div>
+    );
+  }
+
+  if (room && !room.isPrivate && room.status === 'waiting') {
+    return (
+      <div className="pvp-lobby">
+        <div className="card" style={{ textAlign: 'center' }}>
+          <h3>🔍 Raqib qidirilmoqda... ({searchLabel ?? `${room.minutes}+${room.inc}`})</h3>
+          <p className="small muted">Ikkala qurilma bir xil rejimni bossa, o‘yin avtomatik boshlanadi.</p>
+          <button className="btn" style={{ marginTop: 12 }} onClick={() => void cancelSearch()}>
+            Bekor qilish
+          </button>
+          {note ? <span className="acct-msg bad">{note}</span> : null}
         </div>
       </div>
     );
@@ -373,6 +411,16 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
         </button>
       </div>
 
+      {(() => {
+        const total = room.totalPieces ?? 0;
+        const remaining15 = 30 - (room.quietPlies ?? 0);
+        const remainingEnd = total <= 3 ? 10 - (room.nocapPlies ?? 0) : Infinity;
+        const remaining = Math.min(remaining15, remainingEnd);
+        if (remaining > 0 && remaining <= 5) {
+          return <div className="card" style={{ textAlign: 'center', padding: 8 }}>⏳ Durranggacha: {remaining} yurish qoldi</div>;
+        }
+        return null;
+      })()}
       <div className="board-col">
         <div className={`pvp-player ${topActive ? 'active' : ''}`}>
           <span>

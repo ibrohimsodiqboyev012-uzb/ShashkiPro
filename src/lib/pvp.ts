@@ -24,6 +24,12 @@ export interface PvpRoom {
   lastMoveAt: string | null;
   moveVersion: number;
   drawOffer: 'you' | 'them' | null;
+  isPrivate: boolean;
+  variant: 'standard' | 'idf';
+  quietPlies: number;
+  nocapPlies: number;
+  totalPieces: number;
+  resultReason: string | null;
   /** Ikkala tomonning reytingi (partiya boshida). */
   whiteElo: number;
   blackElo: number;
@@ -90,12 +96,12 @@ async function call(payload: Record<string, unknown>): Promise<PvpResult> {
   }
 }
 
-export const createRoom = (minutes: number, inc: number, name: string) =>
-  call({ action: 'create', minutes, inc, name });
+export const createRoom = (minutes: number, inc: number, name: string, isPrivate = false, variant: 'standard' | 'idf' = 'standard') =>
+  call({ action: 'create', minutes, inc, name, isPrivate, variant });
 
 /** Tez o'yin: server reytingi yaqin raqibni qidiradi. */
-export const quickMatch = (minutes: number, inc: number, name: string) =>
-  call({ action: 'quick', minutes, inc, name });
+export const quickMatch = (minutes: number, inc: number, name: string, variant: 'standard' | 'idf' = 'standard') =>
+  call({ action: 'quick', minutes, inc, name, variant });
 
 /** Serverdagi reytingni oladi (lokal nusxa eskirgan bo'lishi mumkin). */
 export async function fetchRating(): Promise<number | null> {
@@ -116,13 +122,13 @@ export const joinRoom = (room: string, name: string) => call({ action: 'join', r
 
 export const roomState = (room: string) => call({ action: 'state', room });
 
-export const sendMove = (room: string, fen: string, move: Move) =>
+export const sendMove = (room: string, fen: string, move: Move, fromKing = false) =>
   call({
     action: 'move',
     room,
     fen,
     uci: `${move.from}-${move.to}`,
-    move: { from: move.from, to: move.to, path: move.path, captured: move.caps, isKing: move.promoted },
+    move: { from: move.from, to: move.to, path: move.path, captured: move.caps, isKing: move.promoted, fromKing },
   });
 
 export const resignRoom = (room: string) => call({ action: 'resign', room });
@@ -205,13 +211,10 @@ export interface TimeControl {
 /** Tayyor vaqt nazoratlari. */
 export const CONTROLS: TimeControl[] = [
   { label: '1+0', minutes: 1, inc: 0, kind: 'bullet' },
-  { label: '2+1', minutes: 2, inc: 1, kind: 'bullet' },
-  { label: '3+0', minutes: 3, inc: 0, kind: 'blitz' },
   { label: '3+2', minutes: 3, inc: 2, kind: 'blitz' },
-  { label: '5+0', minutes: 5, inc: 0, kind: 'blitz' },
   { label: '5+3', minutes: 5, inc: 3, kind: 'blitz' },
-  { label: '10+0', minutes: 10, inc: 0, kind: 'rapid' },
-  { label: '15+15', minutes: 15, inc: 15, kind: 'classic' },
+  { label: '10+5', minutes: 10, inc: 5, kind: 'rapid' },
+  { label: '15+10', minutes: 15, inc: 10, kind: 'classic' },
 ];
 
 export const KIND_UZ: Record<TimeControl['kind'], string> = {

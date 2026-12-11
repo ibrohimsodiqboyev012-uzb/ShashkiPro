@@ -19,6 +19,8 @@ import {
   moveNotation,
   parseFen,
   parseMove,
+  pieceCount,
+  positionKey,
   toFen,
 } from '../engine/rules';
 import type { useEngine } from '../lib/useEngine';
@@ -102,7 +104,9 @@ export function Play({
   const [aside, setAside] = useState<AsideTab>('settings');
   const [sheet, setSheet] = useState(false);
   const quiet = useRef(0);
+  const noCapture = useRef(0);
   const savedRef = useRef(false);
+  const posKeys = useRef<string[]>([]);
 
   const pos = useMemo(() => parseFen(fen), [fen]);
   const review = games.find((g) => g.id === reviewId) ?? null;
@@ -149,7 +153,9 @@ export function Play({
     const piece = base.board[move.from];
     const isMan = piece === W_MAN || piece === B_MAN;
     quiet.current = move.caps.length || isMan ? 0 : quiet.current + 1;
+    noCapture.current = move.caps.length ? 0 : noCapture.current + 1;
     const next = applyMove(base, move);
+    posKeys.current = [...posKeys.current, positionKey(next)].slice(-100);
     setFen(toFen(next));
     setLastMove(move);
     setHistory((h) => [...h, { uci: moveNotation(move), note, fen: toFen(next), mv: move }]);
@@ -191,10 +197,20 @@ export function Play({
 
   // game status
   useEffect(() => {
-    const st = gameStatus(parseFen(fen), quiet.current);
+    const pos = parseFen(fen);
+    const key = positionKey(pos);
+    const repeats = posKeys.current.filter((k) => k === key).length;
+    const total = pieceCount(pos, WHITE).total + pieceCount(pos, BLACK).total;
+    const st = gameStatus(pos, quiet.current);
     if (st.over) {
       const who = st.result === 'draw' ? 'Durang' : st.result === 'white' ? 'Oq yutdi' : 'Qora yutdi';
       setResult(`${who} — ${st.reason}`);
+    } else if (repeats >= 3) {
+      setResult('Durang — Pozitsiya 3 marta takrorlandi');
+    } else if (total <= 3 && noCapture.current >= 10) {
+      setResult('Durang — Endshpil qoidasi bo‘yicha durrang');
+    } else if (quiet.current >= 30) {
+      setResult('Durang — 15 yurish qoidasi bo‘yicha durrang');
     }
   }, [fen]);
 
@@ -255,6 +271,9 @@ export function Play({
     saveGame(result, history, levelForSave);
     savedRef.current = false;
     quiet.current = 0;
+    noCapture.current = 0;
+    const startFen = hotseat && nextSide === 'black' ? BLACK_START_FEN : START_FEN;
+    posKeys.current = [positionKey(parseFen(startFen))];
     setSide(nextSide);
     setFen(hotseat && nextSide === 'black' ? BLACK_START_FEN : START_FEN);
     setHistory([]);
@@ -279,6 +298,8 @@ export function Play({
     const keep = history.slice(0, keepCount);
     const target = keep.length ? keep[keep.length - 1].fen : beginFen;
     quiet.current = 0;
+    noCapture.current = 0;
+    posKeys.current = [positionKey(parseFen(target))];
     setHistory(keep);
     setFen(target);
     setLastMove(keep.length ? keep[keep.length - 1].mv : null);
@@ -355,6 +376,16 @@ export function Play({
           <div className={`eval-chip ${shownEval >= 0 ? 'pos' : 'neg'}`}>{scoreText}</div>
         </div>
 
+        {(() => {
+          const total = pieceCount(pos, WHITE).total + pieceCount(pos, BLACK).total;
+          const remaining15 = 30 - quiet.current;
+          const remainingEnd = total <= 3 ? 10 - noCapture.current : Infinity;
+          const remaining = Math.min(remaining15, remainingEnd);
+          if (remaining > 0 && remaining <= 5) {
+            return <div className="badge-warn" style={{ marginBottom: 8 }}>⏳ Durranggacha: {remaining} yurish qoldi</div>;
+          }
+          return null;
+        })()}
         <div className="board-stage">
           <div className="evalbar" title={`Baholash shkalasi (${side === 'white' ? 'oq' : 'qora'} tomondan)`}>
             <div className="white-part" style={barStyle} />

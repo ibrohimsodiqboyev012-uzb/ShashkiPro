@@ -72,14 +72,49 @@ export async function ensureSchema() {
   const result = await sql(
     `CREATE TABLE IF NOT EXISTS feedback (
        id INTEGER PRIMARY KEY AUTOINCREMENT,
-       created_at TEXT NOT NULL,
-       text TEXT NOT NULL,
+       user_id TEXT,
+       user_name TEXT,
+       username TEXT,
+       message TEXT NOT NULL,
        contact TEXT,
-       app TEXT,
-       tg_user TEXT,
-       ip TEXT
+       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
      )`,
   );
+  // Eski feedback jadvali bo'lsa, aniq yangi strukturaga ko'chiramiz.
+  try {
+    const info = await sql('PRAGMA table_info(feedback)');
+    const cols = (info.rows ?? []).map((r) => String(r[1]));
+    const required = ['id', 'user_id', 'user_name', 'username', 'message', 'contact', 'created_at'];
+    const hasOld = cols.includes('text') || cols.includes('app') || cols.includes('tg_user') || cols.includes('ip');
+    const missing = required.some((c) => !cols.includes(c));
+    if (cols.length && (missing || hasOld)) {
+      await sql('DROP TABLE IF EXISTS feedback_new');
+      await sql(`CREATE TABLE feedback_new (
+         id INTEGER PRIMARY KEY AUTOINCREMENT,
+         user_id TEXT,
+         user_name TEXT,
+         username TEXT,
+         message TEXT NOT NULL,
+         contact TEXT,
+         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+       )`);
+      const hasText = cols.includes('text');
+      const hasTgUser = cols.includes('tg_user');
+      await sql(`INSERT INTO feedback_new (user_id, user_name, username, message, contact, created_at)
+        SELECT
+          COALESCE(user_id, 'guest'),
+          COALESCE(user_name, ${hasTgUser ? 'tg_user' : "'Foydalanuvchi'"}, 'Foydalanuvchi'),
+          username,
+          COALESCE(NULLIF(message, ''), ${hasText ? 'text' : "''"}, ''),
+          contact,
+          COALESCE(created_at, datetime('now'))
+        FROM feedback`);
+      await sql('DROP TABLE feedback');
+      await sql('ALTER TABLE feedback_new RENAME TO feedback');
+    }
+  } catch {
+    /* ignore */
+  }
   const second = await sql(
     `CREATE TABLE IF NOT EXISTS promo_use (
        code TEXT NOT NULL,

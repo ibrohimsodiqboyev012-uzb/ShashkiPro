@@ -1,11 +1,9 @@
 /**
- * Foydalanuvchi izohi: "nima yetmayapti" shaklidagi xabar.
+ * Foydalanuvchi izohi.
  *
- * POST /api/feedback  { text, contact?, name?, app?, initData? }
- *   - izoh Telegram'dagi admin chatga yuboriladi (TELEGRAM_ADMIN_CHAT_ID,
- *     berilmasa ADMIN_CHAT_ID ga — hozir 9092651308)
- *   - xabarda kim yozgani (ism, @username, Telegram id) ko'rinadi
- *   - baza sozlangan bo'lsa (TURSO_*) bazaga ham yoziladi
+ * POST /api/feedback  { text, contact?, name?, username?, userId?, app?, initData? }
+ *   - avval Turso `feedback` jadvaliga saqlanadi
+ *   - keyin adminga Telegram Bot API orqali yuboriladi (xato bo'lsa ham foydalanuvchiga xato bermaydi)
  *
  * GET /api/feedback  (x-admin-key: FEEDBACK_ADMIN_KEY)
  *   - oxirgi 50 izohni qaytaradi
@@ -15,7 +13,6 @@ import { clientIp, ensureSchema, rateLimit, readJson, sql, storeReady } from './
 
 const MIN_LEN = 5;
 const MAX_LEN = 1500;
-/** Izohlar tushadigan chat. Env bo'sh bo'lsa shu odamga boradi. */
 const ADMIN_CHAT_ID = '9092651308';
 
 export default async function handler(req, res) {
@@ -40,16 +37,17 @@ export default async function handler(req, res) {
     return res.status(429).json({ ok: false, error: 'busy', message: 'Birozdan so‘ng qayta yuboring.' });
   }
 
-  const contact = String(body.contact ?? '').trim().slice(0, 120) || null;
+  const contact = String(body.contact ?? '').trim().slice(0, 120) || 'unknown';
   const app = String(body.app ?? '').trim().slice(0, 60) || null;
-  const typedName = String(body.name ?? '').trim().slice(0, 40) || null;
 
   const verified = body.initData ? verifyInitData(String(body.initData)) : null;
   const user = verified?.user ?? null;
   const tgName = user ? [user.first_name, user.last_name].filter(Boolean).join(' ').trim() : '';
-  const displayName = tgName || typedName || 'Ism yozilmagan';
-  const handle = user?.username ? `@${user.username}` : null;
-  const tgId = user?.id ?? null;
+  const typedName = String(body.name ?? '').trim().slice(0, 40) || null;
+  const displayName = tgName || typedName || 'unknown';
+  const handle = user?.username ? `@${user.username}` : (body.username ? `@${String(body.username).replace(/^@/, '')}` : null);
+  const username = user?.username ?? (body.username ? String(body.username).replace(/^@/, '') : 'unknown');
+  const tgId = user?.id ? String(user.id) : (body.userId ? String(body.userId) : 'unknown');
   const who = `${displayName}${handle ? ` (${handle})` : ''}${tgId ? ` [id ${tgId}]` : ''}`;
 
   const lines = [
@@ -66,16 +64,19 @@ export default async function handler(req, res) {
     `🕒 Vaqt: ${new Date().toISOString()}`,
   ].filter((line) => line !== null);
 
-  // 1. Avval bazaga saqlaymiz — bot xato bersa ham izoh yo'qolmasin.
+  // 1. Avval bazaga saqlaymiz.
   let saved = false;
   let storeError = null;
   if (storeReady()) {
     try {
-      await ensureSchema();
-      const stored = await sql(
-        'INSERT INTO feedback (created_at, text, contact, app, tg_user, ip) VALUES (?, ?, ?, ?, ?, ?)',
-        [new Date().toISOString(), text, contact, app, who, ip],
-      );
+      await Promise.race([ensureSchema(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+      const stored = await Promise.race([
+        sql(
+          'INSERT INTO feedback (user_id, user_name, username, message, contact, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [tgId, displayName, username, text, contact, new Date().toISOString()],
+        ),
+        new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'timeout' }), 5000)),
+      ]);
       saved = stored.ok;
       if (!stored.ok) storeError = stored.error ?? null;
     } catch (err) {
@@ -88,28 +89,32 @@ export default async function handler(req, res) {
   let tgError = null;
   try {
     const chatId = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim() || ADMIN_CHAT_ID;
-    const sent = await tgCall('sendMessage', {
-      chat_id: chatId,
-      text: lines.join('\n'),
-      disable_web_page_preview: true,
-    });
+    const sent = await Promise.race([
+      tgCall('sendMessage', {
+        chat_id: chatId,
+        text: lines.join('\n'),
+        disable_web_page_preview: true,
+      }),
+      new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: 'timeout' }), 5000)),
+    ]);
     delivered = Boolean(sent.ok);
     if (!sent.ok) tgError = sent.error ?? null;
   } catch (err) {
     tgError = err && err.message ? err.message : String(err);
+    console.error('feedback telegram notify:', tgError);
   }
 
-  // Hech qayerga bormasa, foydalanuvchiga yolg'on aytmaymiz.
-  if (!delivered && !saved) {
-    return res.status(503).json({
-      ok: false,
-      error: 'no-sink',
-      message: 'Izoh yuborilmadi: serverda qabul qilish joyi sozlanmagan.',
-      detail: tgError ?? storeError ?? null,
-    });
+  // Foydalanuvchiga xato bermaymiz, agar izoh bazaga saqlangan bo'lsa.
+  if (saved || delivered) {
+    return res.status(200).json({ success: true, ok: true, saved, delivered });
   }
 
-  return res.status(200).json({ ok: true, saved, delivered });
+  return res.status(503).json({
+    ok: false,
+    error: 'no-sink',
+    message: 'Izoh yuborilmadi: serverda qabul qilish joyi sozlanmagan.',
+    detail: tgError ?? storeError ?? null,
+  });
 }
 
 async function listFeedback(req, res) {
@@ -121,16 +126,18 @@ async function listFeedback(req, res) {
   if (!storeReady()) return res.status(503).json({ ok: false, error: 'no-store' });
   await ensureSchema();
   const result = await sql(
-    'SELECT id, created_at, text, contact, app, tg_user FROM feedback ORDER BY id DESC LIMIT 50',
+    'SELECT id, created_at, user_name, username, message, contact FROM feedback ORDER BY id DESC LIMIT 50',
   );
   if (!result.ok) return res.status(500).json({ ok: false, error: result.error });
-  const items = result.rows.map(([id, createdAt, text, contact, app, tgUser]) => ({
+  const items = result.rows.map(([id, createdAt, userName, username, message, contact]) => ({
     id,
     createdAt,
-    text,
+    text: message,
+    userName,
+    username,
     contact,
-    app,
-    tgUser,
+    tgUser: userName || (username ? `@${username}` : null) || 'Mehmon',
+    app: null,
   }));
   return res.status(200).json({ ok: true, items });
 }

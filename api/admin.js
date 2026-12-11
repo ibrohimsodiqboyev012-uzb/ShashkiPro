@@ -98,18 +98,20 @@ async function handleAction(req, res, body, user) {
     if (!storeReady()) return res.status(200).json({ ok: true, items: [], dbError: 'TURSO ulanmagan' });
     await ensureSchema();
     const result = await sql(
-      'SELECT id, created_at, text, contact, app, tg_user FROM feedback ORDER BY id DESC LIMIT 50',
+      'SELECT id, created_at, user_name, username, message, contact FROM feedback ORDER BY id DESC LIMIT 50',
     );
     if (!result.ok) {
       return res.status(200).json({ ok: true, items: [], dbError: result.error ?? 'so‘rov xato' });
     }
-    const items = result.rows.map(([id, createdAt, text, contact, app, tgUser]) => ({
+    const items = result.rows.map(([id, createdAt, userName, username, message, contact]) => ({
       id,
       createdAt,
-      text,
+      text: message,
+      userName,
+      username,
       contact,
-      app,
-      tgUser,
+      app: null,
+      tgUser: userName || (username ? `@${username}` : null) || 'Mehmon',
     }));
     return res.status(200).json({ ok: true, items });
   }

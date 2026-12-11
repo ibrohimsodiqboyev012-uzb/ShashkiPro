@@ -35,13 +35,15 @@ export const outcomeOf = (score) => (score >= 1 ? 'win' : score <= 0 ? 'loss' : 
  * Kutayotgan xonalar ichidan reytingi eng yaqin raqibni tanlaydi.
  * Mos xona bo'lmasa `null` qaytadi (yangi xona ochiladi).
  */
-export function pickWaiting(rooms, myElo, myPid, minutes, incMs, now = Date.now()) {
+export function pickWaiting(rooms, myElo, myPid, minutes, incMs, now = Date.now(), variant = 'standard') {
   const elo = Number.isFinite(Number(myElo)) ? Number(myElo) : START_ELO;
   let best = null;
   let bestDiff = Infinity;
   for (const room of rooms ?? []) {
     if (!room || room.status !== 'waiting' || room.black || !room.white) continue;
     if (room.white === myPid) continue;
+    if (Number(room.is_private ?? 0) !== 0) continue;
+    if (String(room.variant ?? 'standard') !== String(variant ?? 'standard')) continue;
     if (Number(room.minutes) !== Number(minutes)) continue;
     if (Number(room.inc_ms ?? 0) !== Number(incMs ?? 0)) continue;
     const created = Date.parse(room.created_at ?? '');
