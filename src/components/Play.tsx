@@ -413,7 +413,8 @@ export function Play({
             title={premium ? 'Ustoz AI bilan suhbat' : 'AI Ustoz — PREMIUM tarifida'}
           >
             <svg viewBox="0 0 24 24"><path d={ICONS.coach} /></svg>
-            <span>{premium ? 'AI Ustoz' : '🔒 AI Ustoz'}</span>
+            <span>AI Ustoz</span>
+            {!premium ? <span className="act-lock" aria-hidden="true">🔒</span> : null}
           </button>
         </div>
 

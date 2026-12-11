@@ -110,16 +110,18 @@ export default function App() {
           </div>
         </div>
 
-        <nav className="seg nav-seg" aria-label="Bo‘limlar">
-          {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d={t.icon} />
-              </svg>
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </nav>
+        <div className="nav-scroll">
+          <nav className="seg nav-seg" aria-label="Bo‘limlar">
+            {TABS.map((t) => (
+              <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={t.icon} />
+                </svg>
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
 
         <div className="hdr-actions">
           <button
@@ -138,22 +140,22 @@ export default function App() {
               </span>
             )}
             <b>{account.coins.toLocaleString()}</b>
-            <span className="wallet-label">PROFIL</span>
+            <span className="wallet-label">Profil</span>
             {account.pro ? <span className="pro-pill">PRO</span> : null}
           </button>
 
           <button className="hbtn hbtn-premium" onClick={() => setPanel('premium')}>
-            💎 PREMIUM
+            💎 Premium
           </button>
-          <button className="hbtn" onClick={() => setPanel('promo')}>
-            🎟 PROMOKOD
+          <button className="hbtn hbtn-icon" onClick={() => setPanel('promo')} title="Promokod">
+            🎁
           </button>
-          <button className="hbtn" onClick={() => setPanel('feedback')}>
-            💬 IZOH
+          <button className="hbtn hbtn-icon" onClick={() => setPanel('feedback')} title="Izoh">
+            💬
           </button>
           {admin ? (
-            <button className="hbtn hbtn-admin" onClick={() => setPanel('admin')}>
-              ⚙ ADMIN
+            <button className="hbtn hbtn-icon hbtn-admin" onClick={() => setPanel('admin')} title="Admin">
+              ⚙
             </button>
           ) : null}
         </div>
