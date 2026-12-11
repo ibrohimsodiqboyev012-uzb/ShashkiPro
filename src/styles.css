@@ -677,6 +677,52 @@ input[type='search'] {
   align-items: start;
 }
 
+/* ---------------------------------------------------------- reels video */
+
+.reels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+
+.reels-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reels-side .card {
+  padding: 12px;
+}
+
+.reels-stage {
+  position: sticky;
+  top: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.reels-canvas {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  border-radius: 18px;
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  background: #070b12;
+}
+
+@media (max-width: 900px) {
+  .reels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .reels-stage {
+    position: static;
+    order: -1;
+  }
+}
+
 /* ------------------------------------------------------ o'yinlar tarixi */
 
 .hist-head {
