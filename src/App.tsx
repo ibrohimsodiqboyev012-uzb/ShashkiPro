@@ -52,7 +52,21 @@ export default function App() {
   const [arrow, setArrow] = useState<{ from: number; to: number } | null>(null);
   const [panel, setPanel] = useState<PanelId | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
+  const [scale, setScale] = useState(1);
   const arrowTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const calc = () => setScale(Math.min(window.innerWidth / 390, window.innerHeight / 780));
+    calc();
+    window.addEventListener('resize', calc);
+    const tg = (window as any).Telegram?.WebApp;
+    if (tg) {
+      if (typeof tg.ready === 'function') tg.ready();
+      if (typeof tg.expand === 'function') tg.expand();
+      if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+    }
+    return () => window.removeEventListener('resize', calc);
+  }, []);
   const engine = useEngine();
   const account = useAccount();
   const admin = isAdmin();
@@ -94,7 +108,29 @@ export default function App() {
   );
 
   return (
-    <div className={`app tab-${tab} mx-auto w-full max-w-[480px] overflow-hidden`}>
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        width: '100vw',
+        height: '100vh',
+        background: '#080b0f',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+      }}
+    >
+      <div
+        className={`app tab-${tab}`}
+        style={{
+          width: 390,
+          height: 780,
+          transform: `scale(${scale})`,
+          transformOrigin: 'center center',
+          overflow: 'hidden',
+        }}
+      >
       <header className="topbar">
         <div className="brand">
           <div className="logo" aria-hidden="true">
@@ -266,6 +302,7 @@ export default function App() {
           onClose={() => setChatOpen(false)}
         />
       ) : null}
+      </div>
     </div>
   );
 }

@@ -3411,3 +3411,39 @@ textarea.acct-input {
     font-size: 10px;
   }
 }
+
+
+/* --------------------------------------------------- auto-scale 390x780 */
+.app {
+  width: 390px;
+  height: 780px;
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
+}
+
+.topbar {
+  flex: 0 0 145px;
+  height: 145px;
+  overflow: hidden;
+}
+
+.board-wrap,
+.board-stage .board-wrap {
+  width: 350px;
+  height: 350px;
+  max-width: 350px;
+  max-height: 350px;
+}
+
+.playerline {
+  height: 42px;
+}
+
+.actionbar {
+  height: 56px;
+}
+
+.mobile-tabs {
+  height: 40px;
+}
