@@ -12,7 +12,7 @@ import { Feedback } from './components/Feedback';
 import { Admin } from './components/Admin';
 import { Pvp } from './components/Pvp';
 import { History } from './components/History';
-import { Reels } from './components/Reels';
+import { Combinations } from './components/Combinations';
 import { ensureProfile, isAdmin, useAccount } from './lib/account';
 import { useEngine } from './lib/useEngine';
 import type { ArchiveGame, EndgameStudy, Meta, OpeningsData, Puzzle } from './lib/types';
@@ -21,7 +21,7 @@ import { START_FEN } from './engine/rules';
 type Live = { fen: string; moves: string[]; side: 'white' | 'black' };
 
 type Tab = 'play' | 'pvp' | 'free' | 'puzzles' | 'library' | 'data';
-type PanelId = 'profile' | 'premium' | 'promo' | 'feedback' | 'admin' | 'history' | 'reels';
+type PanelId = 'profile' | 'premium' | 'promo' | 'feedback' | 'admin' | 'history' | 'combos';
 
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'play', label: 'O‘yin', icon: 'M4 5h16v11H4zM9 20h6M12 16v4' },
@@ -242,9 +242,9 @@ export default function App() {
       {panel === 'promo' ? <Promo onClose={() => setPanel(null)} /> : null}
       {panel === 'feedback' ? <Feedback onClose={() => setPanel(null)} /> : null}
       {panel === 'admin' && admin ? (
-        <Admin onClose={() => setPanel(null)} onReels={() => setPanel('reels')} />
+        <Admin onClose={() => setPanel(null)} onCombos={() => setPanel('combos')} />
       ) : null}
-      {panel === 'reels' && admin ? <Reels onClose={() => setPanel(null)} /> : null}
+      {panel === 'combos' && admin ? <Combinations onClose={() => setPanel(null)} /> : null}
       {panel === 'history' ? (
         <History
           engine={engine}

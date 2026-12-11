@@ -95,7 +95,7 @@ const fmtDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('uz-UZ', { year: 'numeric', month: '2-digit', day: '2-digit' }) : '—';
 
 /** Admin panel: promokod yaratish, o'chirish va ro'yxat. */
-export function Admin({ onClose, onReels }: { onClose: () => void; onReels: () => void }) {
+export function Admin({ onClose, onCombos }: { onClose: () => void; onCombos: () => void }) {
   const [rows, setRows] = useState<CodeRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
@@ -181,8 +181,8 @@ export function Admin({ onClose, onReels }: { onClose: () => void; onReels: () =
         </div>
       ) : null}
       <div className="row" style={{ marginBottom: 10 }}>
-        <button className="btn btn-mini" onClick={onReels}>
-          🎬 Reels video generator
+        <button className="btn btn-mini" onClick={onCombos}>
+          📋 Kombinatsion o‘yinlar
         </button>
       </div>
       <div className="acct-sec">

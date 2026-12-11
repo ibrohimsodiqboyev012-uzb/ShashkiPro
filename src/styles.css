@@ -677,49 +677,36 @@ input[type='search'] {
   align-items: start;
 }
 
-/* ---------------------------------------------------------- reels video */
+/* --------------------------------------------------- kombinatsion o'yinlar */
 
-.reels {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 16px;
-  align-items: start;
-}
-
-.reels-side {
+.combo-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
-.reels-side .card {
-  padding: 12px;
-}
-
-.reels-stage {
-  position: sticky;
-  top: 0;
+.combo-row {
   display: flex;
-  justify-content: center;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(63, 184, 166, 0.06);
 }
 
-.reels-canvas {
-  width: 100%;
-  max-width: 340px;
-  height: auto;
-  border-radius: 18px;
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
-  background: #070b12;
+.combo-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-@media (max-width: 900px) {
-  .reels {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .reels-stage {
-    position: static;
-    order: -1;
+@media (max-width: 600px) {
+  .combo-row {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 
