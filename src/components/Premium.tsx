@@ -70,6 +70,8 @@ export function Premium({ onClose }: { onClose: () => void }) {
         <ul className="acct-rules">
           <li>AI Ustoz chati — cheksiz savol, tanga ketmaydi.</li>
           <li>Ustoz rejimi: har yurishdagi xato va eng kuchli davom ko‘rsatiladi.</li>
+          <li>«Yurishlar bahosi» — har yurishning sifati, xatolari va eng yaxshi davomi.</li>
+          <li>«Ustoz AI bilan tahlil» — o‘ynagan PVP partiyangiz bo‘yicha AI xulosasi.</li>
           <li>Masala yechimi bepul.</li>
           <li>PVP o‘yinlarida «PREMIUM» belgisi.</li>
           <li>Sarlavhada oltin PREMIUM belgisi.</li>

@@ -326,6 +326,8 @@ export function CoachChat({ engine, live, openings, side, onArrow, onClose }: Pr
 
 function failureText(res: ChatResult): string {
   switch (res.code) {
+    case 'premium':
+      return 'Bu funksiya PREMIUM obunasiga kiradi. Profil bo‘limida obunani yangilang.';
     case 'busy':
       return res.message ?? 'AI Ustoz hozir band, birozdan so‘ng qayta urinib ko‘ring.';
     case 'no-key':

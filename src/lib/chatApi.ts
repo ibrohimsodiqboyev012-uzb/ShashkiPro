@@ -18,6 +18,7 @@ export interface ChatStatus {
 }
 
 export type ChatErrorCode =
+  | 'premium'
   | 'busy'
   | 'no-key'
   | 'network'
@@ -66,11 +67,15 @@ export async function chatComplete(payload: {
     const res = await fetch(API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      // Server PREMIUM holatini shu belgi bo'yicha tekshiradi.
+      body: JSON.stringify({ ...payload, pid: playerId(), initData: telegramInitData() }),
     });
     const raw = await res.text();
     const data = parseJson(raw);
 
+    if (res.status === 403 || data?.code === 'premium') {
+      return { ok: false, code: 'premium', message: errText(data) ?? 'Bu funksiya PREMIUM obunasiga kiradi.' };
+    }
     if (res.status === 429 || data?.code === 'busy') {
       return { ok: false, code: 'busy', message: errText(data) };
     }
@@ -117,3 +122,26 @@ function parseJson(raw: string): UpstreamBody | null {
 }
 
 const trim = (text: string) => (text.length > 300 ? `${text.slice(0, 300)}…` : text);
+
+/** PVP bilan bir xil qurilma belgisi (PREMIUM serverda shu kalitda turadi). */
+function playerId(): string {
+  try {
+    const key = 'shashki.pvp.pid';
+    const saved = localStorage.getItem(key);
+    if (saved) return saved;
+    const id = Math.random().toString(36).slice(2, 12);
+    localStorage.setItem(key, id);
+    return id;
+  } catch {
+    return 'anonim';
+  }
+}
+
+function telegramInitData(): string {
+  try {
+    return (window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp
+      ?.initData ?? '';
+  } catch {
+    return '';
+  }
+}

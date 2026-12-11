@@ -679,6 +679,65 @@ input[type='search'] {
 
 /* ------------------------------------------------------ o'yinlar tarixi */
 
+.hist-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.hist-board {
+  width: min(100%, 460px);
+}
+
+.hist-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 190px;
+  overflow: auto;
+}
+
+.hist-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  border-radius: 9px;
+  padding: 4px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.hist-move.current {
+  border-color: var(--accent);
+  background: rgba(230, 188, 120, 0.14);
+}
+
+/* PREMIUM qulf oynasi: tarix yopilmaydi, faqat funksiya to'xtaydi. */
+.premium-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(6, 9, 14, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.premium-gate-card {
+  width: min(100%, 380px);
+  border: 1px solid rgba(230, 188, 120, 0.45);
+  border-radius: 18px;
+  padding: 18px;
+  background: linear-gradient(160deg, rgba(34, 42, 56, 0.96), rgba(18, 23, 32, 0.98));
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+}
+
 .hist-list {
   display: flex;
   flex-direction: column;

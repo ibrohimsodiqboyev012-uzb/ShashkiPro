@@ -242,7 +242,12 @@ export default function App() {
       {panel === 'feedback' ? <Feedback onClose={() => setPanel(null)} /> : null}
       {panel === 'admin' && admin ? <Admin onClose={() => setPanel(null)} /> : null}
       {panel === 'history' ? (
-        <History engine={engine} initialId={historyId} onClose={() => setPanel(null)} />
+        <History
+          engine={engine}
+          initialId={historyId}
+          onClose={() => setPanel(null)}
+          onPremium={() => setPanel('premium')}
+        />
       ) : null}
 
       {chatOpen && data ? (

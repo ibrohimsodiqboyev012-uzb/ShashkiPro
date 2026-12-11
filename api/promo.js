@@ -11,6 +11,7 @@
  * Chegirma kodlari admin panelda yaratiladi; to'lov endi admin orqali.
  */
 import { codeState, dbLastError, normalizeCode, redeemProCode, stateMessage } from './_codes.js';
+import { grantPremium, premiumKey } from './_premium.js';
 import { verifyInitData } from './_tg.js';
 import { clientIp, ensureSchema, rateLimit, readJson, sql, storeReady } from './_store.js';
 
@@ -36,11 +37,12 @@ export default async function handler(req, res) {
     ? verified.user.username
       ? `@${verified.user.username}`
       : `id:${verified.user.id}`
-    : null;
+    : (premiumKey(body)?.who ?? null);
 
   // 1. Admin panelda yaratilgan kod.
   const own = await redeemProCode(code);
   if (own.ok) {
+    await grantPremium(body, own.days);
     await logUse(code, who);
     return res.status(200).json({ ok: true, code, days: own.days, left: own.left ?? null, source: 'panel' });
   }
@@ -72,6 +74,7 @@ export default async function handler(req, res) {
     }
   }
 
+  await grantPremium(body, entry.days);
   await logUse(entry.code, who);
   return res.status(200).json({ ok: true, code: entry.code, days: entry.days, left, source: 'env' });
   } catch (err) {

@@ -13,6 +13,7 @@
  * GET /api/coach — chat holati (kalit, model nomi). Kalitning o‘zi qaytmaydi.
  */
 import { checkRate, coachChat, coachStatus } from './_coachCore.js';
+import { premiumStatus } from './_premium.js';
 
 const DEFAULT_ORIGINS = ['https://localhost', 'capacitor://localhost', 'http://localhost', 'http://127.0.0.1'];
 
@@ -88,6 +89,17 @@ export default async function handler(req, res) {
   const payload = readBody(req);
   if (!payload) {
     res.status(400).json({ error: 'JSON tanasi noto‘g‘ri.', code: 'bad-request' });
+    return;
+  }
+
+  // AI Ustoz faqat PREMIUM obunachilar uchun. Bepul so'rov: 403.
+  const premium = await premiumStatus(payload);
+  if (!premium.active) {
+    res.status(403).json({
+      error: 'Bu funksiya PREMIUM obunasiga kiradi.',
+      code: 'premium',
+      isPremium: false,
+    });
     return;
   }
 

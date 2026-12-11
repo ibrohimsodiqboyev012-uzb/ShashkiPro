@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { coachChat, coachStatus } from './api/_coachCore.js';
+import { premiumStatus } from './api/_premium.js';
 import feedbackHandler from './api/feedback.js';
 import promoHandler from './api/promo.js';
 import adminHandler from './api/admin.js';
@@ -54,6 +55,20 @@ function coachApi(env: Record<string, string>): Plugin {
             res.statusCode = 400;
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ error: 'JSON tanasi noto‘g‘ri.', code: 'bad-request' }));
+            return;
+          }
+          // Ishlab chiqarishdagi kabi: AI faqat PREMIUM obunachilarga.
+          const premium = await premiumStatus(payload as { pid?: string; initData?: string });
+          if (!premium.active) {
+            res.statusCode = 403;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(
+              JSON.stringify({
+                error: 'Bu funksiya PREMIUM obunasiga kiradi.',
+                code: 'premium',
+                isPremium: false,
+              }),
+            );
             return;
           }
           const result = await coachChat(payload, merged);

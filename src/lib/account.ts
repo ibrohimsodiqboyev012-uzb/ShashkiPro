@@ -285,7 +285,8 @@ export async function redeemCode(rawCode: string): Promise<RedeemResult> {
     const res = await fetch(`${API_BASE}/api/promo`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, initData: telegramInitData() }),
+      // `pid` — brauzerda PREMIUM holatini serverga bog'lash uchun.
+      body: JSON.stringify({ code, initData: telegramInitData(), pid: deviceId() }),
     });
     const data = (await res.json().catch(() => null)) as { ok?: boolean; days?: number; message?: string } | null;
     if (!res.ok || !data?.ok) {
@@ -386,6 +387,20 @@ const API_BASE = REMOTE && !LOCAL_DEV ? REMOTE.replace(/\/coach$/, '') : '';
 function telegramInitData(): string {
   try {
     return (window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp?.initData ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** PVP va AI bilan bir xil qurilma belgisi. */
+function deviceId(): string {
+  try {
+    const key = 'shashki.pvp.pid';
+    const saved = localStorage.getItem(key);
+    if (saved) return saved;
+    const id = Math.random().toString(36).slice(2, 12);
+    localStorage.setItem(key, id);
+    return id;
   } catch {
     return '';
   }
