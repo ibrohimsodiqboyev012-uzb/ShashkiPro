@@ -53,10 +53,16 @@ export default function App() {
   const [panel, setPanel] = useState<PanelId | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [scale, setScale] = useState(1);
+  const [width, setWidth] = useState(390);
   const arrowTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    const calc = () => setScale(Math.min(window.innerWidth / 390, window.innerHeight / 780));
+    const calc = () => {
+      const s = window.innerHeight / 780;
+      setScale(s);
+      const w = Math.max(360, window.innerWidth / s);
+      setWidth(Math.min(480, w));
+    };
     calc();
     window.addEventListener('resize', calc);
     const tg = (window as any).Telegram?.WebApp;
@@ -124,7 +130,7 @@ export default function App() {
       <div
         className={`app tab-${tab}`}
         style={{
-          width: 390,
+          width,
           height: 780,
           transform: `scale(${scale})`,
           transformOrigin: 'center center',
