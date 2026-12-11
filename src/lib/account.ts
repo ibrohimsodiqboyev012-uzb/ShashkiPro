@@ -469,7 +469,7 @@ export const PLANS: Plan[] = [
 const REMOTE = typeof __COACH_API__ === 'string' && __COACH_API__ ? __COACH_API__.replace(/\/+$/, '') : null;
 /** Dev serverda (5173) proksi shu domenida — uzoq serverga yubormaymiz. */
 const LOCAL_DEV = typeof location !== 'undefined' && location.port === '5173';
-const API_BASE = REMOTE && !LOCAL_DEV ? REMOTE.replace(/\/coach$/, '') : '';
+const API_BASE = REMOTE && !LOCAL_DEV ? REMOTE.replace(/\/(api\/coach|coach|api)\/?$/, '') : '';
 
 function telegramInitData(): string {
   try {
