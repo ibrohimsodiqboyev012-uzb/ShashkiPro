@@ -66,22 +66,37 @@ export default async function handler(req, res) {
     `🕒 Vaqt: ${new Date().toISOString()}`,
   ].filter((line) => line !== null);
 
-  const chatId = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim() || ADMIN_CHAT_ID;
-  const sent = await tgCall('sendMessage', {
-    chat_id: chatId,
-    text: lines.join('\n'),
-    disable_web_page_preview: true,
-  });
-  const delivered = Boolean(sent.ok);
-
+  // 1. Avval bazaga saqlaymiz — bot xato bersa ham izoh yo'qolmasin.
   let saved = false;
+  let storeError = null;
   if (storeReady()) {
-    await ensureSchema();
-    const stored = await sql(
-      'INSERT INTO feedback (created_at, text, contact, app, tg_user, ip) VALUES (?, ?, ?, ?, ?, ?)',
-      [new Date().toISOString(), text, contact, app, who, ip],
-    );
-    saved = stored.ok;
+    try {
+      await ensureSchema();
+      const stored = await sql(
+        'INSERT INTO feedback (created_at, text, contact, app, tg_user, ip) VALUES (?, ?, ?, ?, ?, ?)',
+        [new Date().toISOString(), text, contact, app, who, ip],
+      );
+      saved = stored.ok;
+      if (!stored.ok) storeError = stored.error ?? null;
+    } catch (err) {
+      storeError = err && err.message ? err.message : String(err);
+    }
+  }
+
+  // 2. Telegram'ga yuboramiz; xato bo'lsa ham davom etamiz.
+  let delivered = false;
+  let tgError = null;
+  try {
+    const chatId = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim() || ADMIN_CHAT_ID;
+    const sent = await tgCall('sendMessage', {
+      chat_id: chatId,
+      text: lines.join('\n'),
+      disable_web_page_preview: true,
+    });
+    delivered = Boolean(sent.ok);
+    if (!sent.ok) tgError = sent.error ?? null;
+  } catch (err) {
+    tgError = err && err.message ? err.message : String(err);
   }
 
   // Hech qayerga bormasa, foydalanuvchiga yolg'on aytmaymiz.
@@ -90,7 +105,7 @@ export default async function handler(req, res) {
       ok: false,
       error: 'no-sink',
       message: 'Izoh yuborilmadi: serverda qabul qilish joyi sozlanmagan.',
-      detail: sent.error ?? null,
+      detail: tgError ?? storeError ?? null,
     });
   }
 

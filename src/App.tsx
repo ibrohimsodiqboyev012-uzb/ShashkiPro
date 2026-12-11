@@ -200,6 +200,7 @@ export default function App() {
                 onLive={onLive}
                 externalArrow={arrow}
                 onCoach={() => setChatOpen(true)}
+                onPremium={() => setPanel('premium')}
               />
             ) : null}
             {tab === 'free' ? <FreeBoard engine={engine} onLive={onLive} /> : null}

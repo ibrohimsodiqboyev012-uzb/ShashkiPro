@@ -4,10 +4,13 @@ import { useAccount } from '../lib/account';
 import {
   CONTROLS,
   KIND_UZ,
+  acceptDraw,
   clockText,
   createRoom,
+  declineDraw,
   joinRoom,
   leaveRoom,
+  offerDraw,
   resignRoom,
   roomState,
   sendMove,
@@ -16,11 +19,12 @@ import {
 } from '../lib/pvp';
 import { applyMove, parseFen, toFen, type Move } from '../engine/rules';
 
-const POLL_MS = 1500;
+const POLL_MS = 800;
 
 /** Vaqt tugagach qaysi tomon yutganini yozadi. */
 function resultText(room: PvpRoom): string {
   if (room.status !== 'finished') return '';
+  if (room.result === 'draw') return 'Durrang — kelishildi.';
   if (!room.result) return 'O‘yin tugadi.';
   const winner = room.result === 'white' ? room.white ?? 'Oq' : room.black ?? 'Qora';
   if (room.you && room.result === room.you) return `Siz yutdingiz (${winner}).`;
@@ -30,8 +34,9 @@ function resultText(room: PvpRoom): string {
 export function Pvp() {
   const wallet = useAccount();
   const [room, setRoom] = useState<PvpRoom | null>(null);
-  const [syncedAt, setSyncedAt] = useState(Date.now());
   const [now, setNow] = useState(Date.now());
+  const [submitting, setSubmitting] = useState(false);
+  const [drawNote, setDrawNote] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [minutes, setMinutes] = useState('5');
@@ -40,10 +45,20 @@ export function Pvp() {
   const [copied, setCopied] = useState(false);
   const sending = useRef(false);
   const pulling = useRef(false);
+  const versionRef = useRef(0);
+  const pendingRef = useRef(false);
+  const preVersionRef = useRef(0);
+  const serverOffsetRef = useRef(0);
 
   const apply = useCallback((next: PvpRoom) => {
+    // Eski (kechikkan) javob yangi holat ustiga yozilmasin.
+    if (next.moveVersion < versionRef.current) return;
+    if (pendingRef.current && next.moveVersion <= preVersionRef.current) return;
+    versionRef.current = next.moveVersion;
+    pendingRef.current = false;
+    const offset = Number(next.serverNow ?? Date.now()) - Date.now();
+    serverOffsetRef.current = offset;
     setRoom(next);
-    setSyncedAt(Date.now());
   }, []);
 
   // Soatni ko'rsatish uchun mayda qadam.
@@ -134,22 +149,56 @@ export function Pvp() {
   };
 
   const onMove = async (move: Move) => {
-    if (!room || !pos || sending.current) return;
+    if (!room || !pos || sending.current || submitting) return;
     if (room.status !== 'playing' || room.you !== room.turn) return;
     sending.current = true;
+    setSubmitting(true);
+    const prev = room;
+    preVersionRef.current = room.moveVersion;
+    const nextFen = toFen(applyMove(pos, move));
+    // Optimistic UI: tosh darhol siljiydi, navbat raqibga o'tadi.
+    pendingRef.current = true;
+    setRoom({ ...room, fen: nextFen, turn: room.turn === 'white' ? 'black' : 'white' });
     try {
-      const nextFen = toFen(applyMove(pos, move));
-      apply({ ...room, fen: nextFen, turn: room.turn === 'white' ? 'black' : 'white' });
       const res = await sendMove(room.id, nextFen, `${move.from}-${move.to}`);
-      if (res.ok && res.room) apply(res.room);
-      else if (res.message) {
-        setNote(res.message);
+      if (res.ok && res.room) {
+        apply(res.room);
+      } else {
+        // Xatolik: holatni ortga qaytaramiz (rollback).
+        pendingRef.current = false;
+        setRoom(prev);
+        if (res.message) setNote(res.message);
         const fresh = await roomState(room.id);
         if (fresh.ok && fresh.room) apply(fresh.room);
       }
+    } catch {
+      pendingRef.current = false;
+      setRoom(prev);
+      setNote('Yurish yuborilmadi. Qayta urinib ko‘ring.');
     } finally {
       sending.current = false;
+      setSubmitting(false);
     }
+  };
+
+  const askDraw = async () => {
+    if (!room || submitting) return;
+    setDrawNote('Yuborilmoqda…');
+    const res = await offerDraw(room.id);
+    if (res.ok && res.room) {
+      apply(res.room);
+      setDrawNote(null);
+    } else {
+      setDrawNote(res.message ?? 'Taklif yuborilmadi.');
+    }
+  };
+
+  const answerDraw = async (accept: boolean) => {
+    if (!room) return;
+    setDrawNote(accept ? 'Qabul qilinmoqda…' : 'Rad etilmoqda…');
+    const res = accept ? await acceptDraw(room.id) : await declineDraw(room.id);
+    if (res.ok && res.room) apply(res.room);
+    setDrawNote(null);
   };
 
   const copyCode = async () => {
@@ -236,11 +285,12 @@ export function Pvp() {
     );
   }
 
-  const drift = Math.max(0, now - syncedAt);
   const running = room.status === 'playing';
+  const turnAtMs = Date.parse(room.turnAt);
+  const drift = running && Number.isFinite(turnAtMs) ? Math.max(0, now + serverOffsetRef.current - turnAtMs) : 0;
   const whiteLeft = room.whiteLeft - (running && room.turn === 'white' ? drift : 0);
   const blackLeft = room.blackLeft - (running && room.turn === 'black' ? drift : 0);
-  const myTurn = running && room.you === room.turn;
+  const myTurn = running && room.you === room.turn && !submitting;
 
   const topLeft = room.you === 'black' ? whiteLeft : blackLeft;
   const topName = room.you === 'black' ? room.white : room.black;
@@ -251,6 +301,19 @@ export function Pvp() {
 
   return (
     <div className="pvp-game">
+      {room.status === 'playing' && room.drawOffer === 'them' ? (
+        <div className="card draw-banner">
+          <b>Raqibingiz durrang taklif qildi. Qabul qilasizmi?</b>
+          <div className="row" style={{ marginTop: 8 }}>
+            <button className="btn btn-primary" onClick={() => void answerDraw(true)}>
+              ✅ Qabul qilish
+            </button>
+            <button className="btn" onClick={() => void answerDraw(false)}>
+              ❌ Rad etish
+            </button>
+          </div>
+        </div>
+      ) : null}
       <div className="pvp-bar">
         <div className="pvp-code">
           <span className="tiny muted">Xona</span>
@@ -312,6 +375,16 @@ export function Pvp() {
           <div className="card">
             <button
               className="btn btn-mini"
+              style={{ width: '100%' }}
+              disabled={room.drawOffer !== null || submitting}
+              onClick={() => void askDraw()}
+            >
+              {room.drawOffer === 'you' ? 'Taklif yuborildi…' : '🤝 Durrang taklif qilish'}
+            </button>
+            {drawNote ? <span className="acct-msg muted">{drawNote}</span> : null}
+            <button
+              className="btn btn-mini"
+              style={{ width: '100%', marginTop: 8 }}
               onClick={() => void resignRoom(room.id).then((r) => r.room && apply(r.room))}
             >
               Taslim bo‘lish

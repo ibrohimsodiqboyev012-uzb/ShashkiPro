@@ -15,11 +15,14 @@ export interface PvpRoom {
   minutes: number;
   inc: number;
   status: 'waiting' | 'playing' | 'finished';
-  result: 'white' | 'black' | null;
+  result: 'white' | 'black' | 'draw' | null;
   you: 'white' | 'black' | null;
   whiteLeft: number;
   blackLeft: number;
   turnAt: string;
+  lastMoveAt: string | null;
+  moveVersion: number;
+  drawOffer: 'you' | 'them' | null;
   serverNow: number;
 }
 
@@ -89,8 +92,10 @@ export const sendMove = (room: string, fen: string, uci: string) =>
   call({ action: 'move', room, fen, uci });
 
 export const resignRoom = (room: string) => call({ action: 'resign', room });
-
 export const leaveRoom = (room: string) => call({ action: 'leave', room });
+export const offerDraw = (room: string) => call({ action: 'draw', room });
+export const acceptDraw = (room: string) => call({ action: 'draw-accept', room });
+export const declineDraw = (room: string) => call({ action: 'draw-decline', room });
 
 export interface TimeControl {
   label: string;

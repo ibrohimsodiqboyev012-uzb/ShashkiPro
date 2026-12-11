@@ -13,7 +13,7 @@
  */
 import { isAdmin } from './_codes.js';
 import { createCode, dbLastError, deleteCode, listCodes, normalizeCode, setCodeActive } from './_codes.js';
-import { clientIp, rateLimit, readJson, sql, storeReady } from './_store.js';
+import { clientIp, ensureSchema, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { verifyInitData } from './_tg.js';
 
 export default async function handler(req, res) {
@@ -92,6 +92,26 @@ async function handleAction(req, res, body, user) {
     const done = await deleteCode(body.code);
     if (!done) return res.status(404).json({ ok: false, error: 'not-found' });
     return res.status(200).json({ ok: true });
+  }
+
+  if (action === 'feedback') {
+    if (!storeReady()) return res.status(200).json({ ok: true, items: [], dbError: 'TURSO ulanmagan' });
+    await ensureSchema();
+    const result = await sql(
+      'SELECT id, created_at, text, contact, app, tg_user FROM feedback ORDER BY id DESC LIMIT 50',
+    );
+    if (!result.ok) {
+      return res.status(200).json({ ok: true, items: [], dbError: result.error ?? 'so‘rov xato' });
+    }
+    const items = result.rows.map(([id, createdAt, text, contact, app, tgUser]) => ({
+      id,
+      createdAt,
+      text,
+      contact,
+      app,
+      tgUser,
+    }));
+    return res.status(200).json({ ok: true, items });
   }
 
   return res.status(400).json({ ok: false, error: 'action' });

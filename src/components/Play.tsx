@@ -5,7 +5,7 @@ import { LEVELS } from '../engine/ai';
 import { fmtScore } from '../lib/format';
 import { explainMistake, judgeNote, LIMITS, lossBetween, moveIdea } from '../lib/judge';
 import { loadGames, pushGame, removeGame, LIMIT, type SavedGame } from '../lib/saved';
-import { REWARD, earnCoins } from '../lib/account';
+import { REWARD, earnCoins, useAccount } from '../lib/account';
 import {
   type Move,
   BLACK,
@@ -71,13 +71,17 @@ export function Play({
   onLive,
   externalArrow = null,
   onCoach,
+  onPremium,
 }: {
   engine: Engine;
   onLive?: (state: { fen: string; moves: string[]; side: 'white' | 'black' }) => void;
   externalArrow?: { from: number; to: number } | null;
   onCoach?: () => void;
+  onPremium?: () => void;
 }) {
+  const account = useAccount();
   const [level, setLevel] = useState(3);
+  const [lockNote, setLockNote] = useState<string | null>(null);
   const [twoPlayer, setTwoPlayer] = useState(false);
   const [side, setSide] = useState<'white' | 'black'>('white');
   const [fen, setFen] = useState(START_FEN);
@@ -518,16 +522,39 @@ export function Play({
                 <div className="field">
                   <label className="field-label">Daraja</label>
                   <div className="levels">
-                    {LEVELS.map((l) => (
-                      <button key={l.id} className={l.id === level ? 'active' : ''} onClick={() => setLevel(l.id)}>
-                        <b>{l.id}</b>
-                        {l.elo.replace('~', '')}
-                      </button>
-                    ))}
+                    {LEVELS.map((l) => {
+                      const locked = l.id >= 4 && !account.pro;
+                      return (
+                        <button
+                          key={l.id}
+                          className={l.id === level ? 'active' : ''}
+                          onClick={() => {
+                            if (locked) {
+                              setLockNote('Usta va Grossmeyster darajalari PREMIUM tarifida ochiladi.');
+                              return;
+                            }
+                            setLockNote(null);
+                            setLevel(l.id);
+                          }}
+                          title={locked ? 'PREMIUM kerak' : undefined}
+                        >
+                          <b>{locked ? '🔒' : l.id}</b>
+                          {l.elo.replace('~', '')}
+                        </button>
+                      );
+                    })}
                   </div>
                   <div className="tiny muted" style={{ marginTop: 6 }}>
                     {levelInfo.name} · {levelInfo.elo} Elo
                   </div>
+                  {lockNote ? (
+                    <div className="card" style={{ marginTop: 10, padding: 12 }}>
+                      <div className="small" style={{ marginBottom: 8 }}>{lockNote}</div>
+                      <button className="btn btn-primary btn-mini" onClick={() => onPremium?.()}>
+                        💎 PREMIUM sotib olish
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
 

@@ -17,6 +17,15 @@ interface CodeRow {
 
 type Note = { ok: boolean; text: string } | null;
 
+export interface FeedbackRow {
+  id: number;
+  createdAt: string;
+  text: string;
+  contact: string | null;
+  app: string | null;
+  tgUser: string | null;
+}
+
 function initData(): string {
   try {
     return (window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp
@@ -36,6 +45,7 @@ async function adminCall(payload: Record<string, unknown>): Promise<{
   envInfo?: { url: boolean; token: boolean };
   tursoKeys?: string[];
   v?: string;
+  items?: FeedbackRow[];
 }> {
   try {
     const res = await fetch('/api/admin', {
@@ -44,12 +54,31 @@ async function adminCall(payload: Record<string, unknown>): Promise<{
       body: JSON.stringify({ ...payload, initData: initData() }),
     });
     const data = (await res.json().catch(() => null)) as
-      | { ok?: boolean; codes?: CodeRow[]; code?: CodeRow; message?: string }
+      | {
+          ok?: boolean;
+          codes?: CodeRow[];
+          code?: CodeRow;
+          message?: string;
+          storeReady?: boolean;
+          dbError?: string | null;
+          envInfo?: { url: boolean; token: boolean };
+          tursoKeys?: string[];
+          items?: FeedbackRow[];
+        }
       | null;
     if (!res.ok || !data?.ok) {
       return { ok: false, message: data?.message ?? 'Panel javob bermadi. Admin hisobida oching.' };
     }
-    return { ok: true, codes: data.codes, code: data.code };
+    return {
+      ok: true,
+      codes: data.codes,
+      code: data.code,
+      storeReady: data.storeReady,
+      dbError: data.dbError,
+      envInfo: data.envInfo,
+      tursoKeys: data.tursoKeys,
+      items: data.items,
+    };
   } catch {
     return { ok: false, message: 'Serverga ulanib bo‘lmadi.' };
   }
@@ -74,6 +103,7 @@ export function Admin({ onClose }: { onClose: () => void }) {
   const [dbError, setDbError] = useState<string | null>(null);
   const [envInfo, setEnvInfo] = useState<{ url: boolean; token: boolean } | null>(null);
   const [tursoKeys, setTursoKeys] = useState<string[]>([]);
+  const [feedbacks, setFeedbacks] = useState<FeedbackRow[]>([]);
 
   const [kind, setKind] = useState<'pro' | 'discount'>('pro');
   const [days, setDays] = useState('30');
@@ -98,6 +128,15 @@ export function Admin({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  const loadFeedback = useCallback(async () => {
+    const res = await adminCall({ action: 'feedback' });
+    if (res.ok && res.items) setFeedbacks(res.items);
+  }, []);
+
+  useEffect(() => {
+    void loadFeedback();
+  }, [loadFeedback]);
 
   const create = async () => {
     if (busy) return;
@@ -231,6 +270,30 @@ export function Admin({ onClose }: { onClose: () => void }) {
                 <button className="btn btn-mini danger" onClick={() => void remove(row)}>
                   O‘chirish
                 </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="acct-sec">
+        <h4>Izohlar ({feedbacks.length})</h4>
+        <div className="row" style={{ marginBottom: 8 }}>
+          <button className="btn btn-mini" onClick={() => void loadFeedback()}>
+            Yangilash
+          </button>
+        </div>
+        {feedbacks.length === 0 ? <span className="tiny muted">Hozircha izoh yo‘q.</span> : null}
+        <div className="admin-list">
+          {feedbacks.map((f) => (
+            <div className="admin-row" key={f.id}>
+              <div className="admin-row-main">
+                <b>{f.text}</b>
+                <span className="tiny muted">
+                  {f.tgUser ?? 'Mehmon'} · {fmtDate(f.createdAt)}
+                  {f.contact ? ` · ${f.contact}` : ''}
+                  {f.app ? ` · ${f.app}` : ''}
+                </span>
               </div>
             </div>
           ))}

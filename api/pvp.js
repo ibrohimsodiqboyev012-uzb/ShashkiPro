@@ -26,7 +26,7 @@ const START_FEN =
   'W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,Wc3,We3,Wg3:Bb6,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8';
 
 const COLS =
-  'id, fen, turn, moves, white, white_name, black, black_name, minutes, inc_ms, status, result, white_ms, black_ms, turn_at, created_at';
+  'id, fen, turn, moves, white, white_name, black, black_name, minutes, inc_ms, status, result, white_ms, black_ms, turn_at, created_at, draw_offered_by, last_move_at';
 
 const mem = new Map();
 let schemaDone = false;
@@ -53,9 +53,16 @@ async function db() {
        white_ms INTEGER NOT NULL,
        black_ms INTEGER NOT NULL,
        turn_at TEXT NOT NULL,
-       created_at TEXT NOT NULL
+       created_at TEXT NOT NULL,
+       draw_offered_by TEXT,
+       last_move_at TEXT
      )`,
   );
+  if (res.ok) {
+    // Eski jadvallarga yangi ustunlarni qo'shamiz (xato bo'lsa e'tiborsiz).
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN draw_offered_by TEXT');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN last_move_at TEXT');
+  }
   schemaDone = res.ok;
   return schemaDone;
 }
@@ -77,6 +84,8 @@ const fromRow = ([
   blackMs,
   turnAt,
   createdAt,
+  drawOfferedBy,
+  lastMoveAt,
 ]) => ({
   id,
   fen,
@@ -94,6 +103,8 @@ const fromRow = ([
   black_ms: Number(blackMs ?? 0),
   turn_at: turnAt,
   created_at: createdAt,
+  draw_offered_by: drawOfferedBy ?? null,
+  last_move_at: lastMoveAt ?? null,
 });
 
 function safeMoves(raw) {
@@ -119,7 +130,7 @@ async function saveRoom(room) {
     const exists = await loadRoom(room.id);
     if (exists) {
       return sql(
-        `UPDATE pvp_rooms SET fen = ?, turn = ?, moves = ?, white = ?, white_name = ?, black = ?, black_name = ?, status = ?, result = ?, white_ms = ?, black_ms = ?, turn_at = ? WHERE id = ?`,
+        `UPDATE pvp_rooms SET fen = ?, turn = ?, moves = ?, white = ?, white_name = ?, black = ?, black_name = ?, status = ?, result = ?, white_ms = ?, black_ms = ?, turn_at = ?, draw_offered_by = ?, last_move_at = ? WHERE id = ?`,
         [
           room.fen,
           room.turn,
@@ -133,11 +144,13 @@ async function saveRoom(room) {
           room.white_ms,
           room.black_ms,
           room.turn_at,
+          room.draw_offered_by ?? null,
+          room.last_move_at ?? null,
           room.id,
         ],
       );
     }
-    return sql(`INSERT INTO pvp_rooms (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+    return sql(`INSERT INTO pvp_rooms (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
       room.id,
       room.fen,
       room.turn,
@@ -154,6 +167,8 @@ async function saveRoom(room) {
       room.black_ms,
       room.turn_at,
       room.created_at,
+      room.draw_offered_by ?? null,
+      room.last_move_at ?? null,
     ]);
   }
   mem.set(room.id, room);
@@ -203,6 +218,9 @@ function view(room, pid) {
     whiteLeft: live.white_ms,
     blackLeft: live.black_ms,
     turnAt: live.turn_at,
+    lastMoveAt: live.last_move_at ?? null,
+    moveVersion: live.moves.length,
+    drawOffer: live.draw_offered_by ? (live.draw_offered_by === pid ? 'you' : 'them') : null,
     serverNow: Date.now(),
   };
 }
@@ -283,6 +301,8 @@ export default async function handler(req, res) {
       black_ms: minutes * 60_000,
       turn_at: now,
       created_at: now,
+      draw_offered_by: null,
+      last_move_at: now,
     };
     await saveRoom(room);
     sweep();
@@ -312,7 +332,9 @@ export default async function handler(req, res) {
 
   if (action === 'state') {
     const live = tick(room);
-    if (live.status !== room.status || live.white_ms !== room.white_ms || live.black_ms !== room.black_ms) {
+    // Soatni har so'rovda bazaga yozmaymiz: parallel so'rov eski yurishni
+    // ustiga yozib yuborishi mumkin. Faqat vaqt tugab o'yin yakunlanganda yozamiz.
+    if (live.status !== room.status) {
       await saveRoom(live);
     }
     return res.status(200).json({ ok: true, room: view(live, me.pid) });
@@ -340,16 +362,46 @@ export default async function handler(req, res) {
     }
 
     const uci = String(body.uci ?? '').slice(0, 40);
+    const now = new Date().toISOString();
     const next = {
       ...room,
       fen,
       [key]: left + room.inc_ms,
       turn: other(side),
-      turn_at: new Date().toISOString(),
+      turn_at: now,
+      last_move_at: now,
+      draw_offered_by: null,
       moves: [...room.moves, uci].slice(0, 400),
     };
     await saveRoom(next);
     return res.status(200).json({ ok: true, room: view(next, me.pid) });
+  }
+
+  if (action === 'draw') {
+    if (room.status !== 'playing') {
+      return res.status(409).json({ ok: false, error: 'not-playing', message: 'O‘yin boshlanmagan.' });
+    }
+    if (room.draw_offered_by && room.draw_offered_by !== me.pid) {
+      return res.status(409).json({ ok: false, error: 'pending', message: 'Raqib allaqachon taklif yuborgan.' });
+    }
+    const asked = { ...room, draw_offered_by: me.pid };
+    await saveRoom(asked);
+    return res.status(200).json({ ok: true, room: view(asked, me.pid) });
+  }
+
+  if (action === 'draw-accept') {
+    if (room.status !== 'playing' || !room.draw_offered_by || room.draw_offered_by === me.pid) {
+      return res.status(409).json({ ok: false, error: 'no-offer', message: 'Durrang taklifi yo‘q.' });
+    }
+    const done = { ...room, status: 'finished', result: 'draw', draw_offered_by: null };
+    await saveRoom(done);
+    return res.status(200).json({ ok: true, room: view(done, me.pid) });
+  }
+
+  if (action === 'draw-decline') {
+    const cleared = { ...room, draw_offered_by: null };
+    await saveRoom(cleared);
+    return res.status(200).json({ ok: true, room: view(cleared, me.pid) });
   }
 
   if (action === 'resign') {
