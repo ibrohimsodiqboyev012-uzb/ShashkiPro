@@ -68,7 +68,8 @@ export function Premium({ onClose }: { onClose: () => void }) {
       <div className="acct-sec">
         <h4>PREMIUM nima beradi</h4>
         <ul className="acct-rules">
-          <li>Ustoz AI savollari cheksiz — tanga ketmaydi.</li>
+          <li>AI Ustoz chati — cheksiz savol, tanga ketmaydi.</li>
+          <li>Ustoz rejimi: har yurishdagi xato va eng kuchli davom ko‘rsatiladi.</li>
           <li>Masala yechimi bepul.</li>
           <li>PVP o‘yinlarida «PREMIUM» belgisi.</li>
           <li>Sarlavhada oltin PREMIUM belgisi.</li>

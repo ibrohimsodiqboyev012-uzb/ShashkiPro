@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
-import { useAccount } from '../lib/account';
+import { setElo, useAccount } from '../lib/account';
 import {
   CONTROLS,
   KIND_UZ,
@@ -8,9 +8,11 @@ import {
   clockText,
   createRoom,
   declineDraw,
+  fetchRating,
   joinRoom,
   leaveRoom,
   offerDraw,
+  quickMatch,
   resignRoom,
   roomState,
   sendMove,
@@ -58,7 +60,16 @@ export function Pvp() {
     pendingRef.current = false;
     const offset = Number(next.serverNow ?? Date.now()) - Date.now();
     serverOffsetRef.current = offset;
+    // Reyting serverda saqlanadi: lokal nusxani shu yerda tenglashtiramiz.
+    if (Number.isFinite(next.yourElo)) setElo(next.yourElo);
     setRoom(next);
+  }, []);
+
+  // Lobbyda serverdagi reyting ko'rinsin.
+  useEffect(() => {
+    void fetchRating().then((elo) => {
+      if (elo !== null) setElo(elo);
+    });
   }, []);
 
   // Soatni ko'rsatish uchun mayda qadam.
@@ -119,6 +130,16 @@ export function Pvp() {
     setBusy(false);
     if (res.ok && res.room) apply(res.room);
     else setNote(res.message ?? 'Xona yaratilmadi.');
+  };
+
+  const quick = async (control: TimeControl) => {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    const res = await quickMatch(control.minutes, control.inc, wallet.name);
+    setBusy(false);
+    if (res.ok && res.room) apply(res.room);
+    else setNote(res.message ?? 'Raqib topilmadi.');
   };
 
   const startCustom = () => {
@@ -218,21 +239,32 @@ export function Pvp() {
         <div className="card pvp-hero">
           <h3>PVP — odam bilan o‘yin</h3>
           <p className="small muted" style={{ margin: '6px 0 0' }}>
-            Vaqtni tanlang, xona kodi chiqadi. Kodni do‘stingizga yuboring — u shu kod bilan kiradi.
+            «Tez o‘yin» reytingi yaqin raqibni topadi. Kod bilan do‘stingizni ham chaqirsangiz bo‘ladi.
           </p>
         </div>
 
         <div className="card">
-          <h3>Vaqt nazorati</h3>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <h3 style={{ margin: 0 }}>Reyting</h3>
+            <span className="chip">ELO {wallet.elo}</span>
+          </div>
+          <p className="small muted" style={{ margin: '6px 0 0' }}>
+            Raqib ELO farqi ±200 dan oshmaydigan xonadan olinadi. Yangi hisob 1000 ELO bilan boshlanadi.
+          </p>
+          {note ? <span className="acct-msg bad">{note}</span> : null}
+        </div>
+
+        <div className="card">
+          <h3>Tez o‘yin — ELO bo‘yicha raqib</h3>
           <div className="pvp-grid">
             {CONTROLS.map((c) => (
-              <button key={c.label} className="pvp-tc" onClick={() => void start(c)} disabled={busy}>
+              <button key={c.label} className="pvp-tc" onClick={() => void quick(c)} disabled={busy}>
                 <b>{c.label}</b>
                 <span className="tiny muted">{KIND_UZ[c.kind]}</span>
               </button>
             ))}
           </div>
-          {busy ? <span className="acct-msg muted">Xona yaratilmoqda…</span> : null}
+          {busy ? <span className="acct-msg muted">Raqib qidirilmoqda…</span> : null}
         </div>
 
         <div className="card">
@@ -279,7 +311,6 @@ export function Pvp() {
               Kirish
             </button>
           </div>
-          {note ? <span className="acct-msg bad">{note}</span> : null}
         </div>
       </div>
     );
@@ -294,8 +325,10 @@ export function Pvp() {
 
   const topLeft = room.you === 'black' ? whiteLeft : blackLeft;
   const topName = room.you === 'black' ? room.white : room.black;
+  const topElo = room.you === 'black' ? room.whiteElo : room.blackElo;
   const bottomLeft = room.you === 'black' ? blackLeft : whiteLeft;
   const bottomName = room.you === 'black' ? room.black : room.white;
+  const bottomElo = room.you === 'black' ? room.blackElo : room.whiteElo;
   const topActive = running && ((room.you === 'black' && room.turn === 'white') || (room.you !== 'black' && room.turn === 'black'));
   const bottomActive = running && !topActive;
 
@@ -332,14 +365,20 @@ export function Pvp() {
 
       <div className="board-col">
         <div className={`pvp-player ${topActive ? 'active' : ''}`}>
-          <span>{topName ?? 'Kutilmoqda…'}</span>
+          <span>
+            {topName ?? 'Kutilmoqda…'}
+            <span className="tiny muted"> · ELO {topElo}</span>
+          </span>
           <b className="pvp-clock">{clockText(topLeft)}</b>
         </div>
 
         <Board fen={room.fen} onMove={myTurn ? (m) => void onMove(m) : undefined} interactive={myTurn} flipped={room.you === 'black'} />
 
         <div className={`pvp-player ${bottomActive ? 'active' : ''}`}>
-          <span>{bottomName ?? 'Siz'}</span>
+          <span>
+            {bottomName ?? 'Siz'}
+            <span className="tiny muted"> · ELO {bottomElo}</span>
+          </span>
           <b className="pvp-clock">{clockText(bottomLeft)}</b>
         </div>
       </div>
@@ -350,7 +389,7 @@ export function Pvp() {
           {room.status === 'waiting' ? (
             <>
               <p className="small muted" style={{ marginTop: 0 }}>
-                Kodni do‘stingizga yuboring. U «Kod bilan kirish» bo‘limida kiritadi va o‘yin boshlanadi.
+                ELO bo‘yicha raqib qidirilmoqda. Kodni do‘stingizga ham yuborishingiz mumkin — u shu kod bilan kiradi.
               </p>
               <div className="pvp-big-code">{room.id}</div>
             </>
@@ -363,6 +402,10 @@ export function Pvp() {
           {room.status === 'finished' ? (
             <>
               <p className="small" style={{ marginTop: 0 }}>{resultText(room)}</p>
+              <p className="small" style={{ margin: '0 0 8px' }}>
+                Reyting: <b>{room.yourElo}</b>
+                {room.eloDelta ? ` (${room.eloDelta > 0 ? '+' : ''}${room.eloDelta})` : ''}
+              </p>
               <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => void quit()}>
                 Yangi o‘yin
               </button>

@@ -23,6 +23,14 @@ export interface PvpRoom {
   lastMoveAt: string | null;
   moveVersion: number;
   drawOffer: 'you' | 'them' | null;
+  /** Ikkala tomonning reytingi (partiya boshida). */
+  whiteElo: number;
+  blackElo: number;
+  /** Sizning reytingingiz (o'yin tugagan bo'lsa — yangi qiymat). */
+  yourElo: number;
+  oppElo: number;
+  /** Tugagan partiyada reyting o'zgarishi. */
+  eloDelta: number;
   serverNow: number;
 }
 
@@ -83,6 +91,25 @@ async function call(payload: Record<string, unknown>): Promise<PvpResult> {
 
 export const createRoom = (minutes: number, inc: number, name: string) =>
   call({ action: 'create', minutes, inc, name });
+
+/** Tez o'yin: server reytingi yaqin raqibni qidiradi. */
+export const quickMatch = (minutes: number, inc: number, name: string) =>
+  call({ action: 'quick', minutes, inc, name });
+
+/** Serverdagi reytingni oladi (lokal nusxa eskirgan bo'lishi mumkin). */
+export async function fetchRating(): Promise<number | null> {
+  try {
+    const res = await fetch('/api/pvp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'rating', pid: playerId(), initData: initData() }),
+    });
+    const data = (await res.json().catch(() => null)) as { ok?: boolean; elo?: number } | null;
+    return data?.ok && Number.isFinite(data.elo) ? Number(data.elo) : null;
+  } catch {
+    return null;
+  }
+}
 
 export const joinRoom = (room: string, name: string) => call({ action: 'join', room, name });
 

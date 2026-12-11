@@ -80,6 +80,8 @@ export function Play({
   onPremium?: () => void;
 }) {
   const account = useAccount();
+  /** AI Ustoz chati va xato tahlili faqat PREMIUM'da ochiq. */
+  const premium = account.pro;
   const [level, setLevel] = useState(3);
   const [lockNote, setLockNote] = useState<string | null>(null);
   const [twoPlayer, setTwoPlayer] = useState(false);
@@ -231,6 +233,8 @@ export function Play({
         const turnAfter = parseFen(afterFen).turn;
         setEvalScore(turnAfter === WHITE ? post.score : -post.score);
         setEvalDepth(post.depth);
+        // Bepul rejim: baho ko'rinadi, ustoz izohi va belgilari yopiq.
+        if (!premium) return;
         setHistory((h) => h.map((e, i) => (i === h.length - 1 ? { ...e, note } : e)));
         if (twoPlayer) return; // hotseat: marks stay, but no coach pop-ups
         if (!coach) return;
@@ -403,9 +407,13 @@ export function Play({
             <svg viewBox="0 0 24 24"><path d={ICONS.flip} /></svg>
             <span>Aylantirish</span>
           </button>
-          <button className="act act-coach" onClick={onCoach} title="Ustoz AI bilan suhbat">
+          <button
+            className={`act act-coach ${premium ? '' : 'act-locked'}`}
+            onClick={() => (premium ? onCoach?.() : onPremium?.())}
+            title={premium ? 'Ustoz AI bilan suhbat' : 'AI Ustoz — PREMIUM tarifida'}
+          >
             <svg viewBox="0 0 24 24"><path d={ICONS.coach} /></svg>
-            <span>AI Ustoz</span>
+            <span>{premium ? 'AI Ustoz' : '🔒 AI Ustoz'}</span>
           </button>
         </div>
 
@@ -458,18 +466,32 @@ export function Play({
           </div>
           <div className="scroll-area note-body">
             {result ? <div className="result">{result}</div> : null}
-            {tip ? <div className="tip">{tip.text}</div> : null}
-            {!tip && !result && lastNote?.note ? (
+            {!premium ? (
               <div className="tip soft">
-                <b className={NOTE_CLASS[lastNote.note] ?? ''}>{NOTE_WORD[lastNote.note] ?? lastNote.note}</b> —{' '}
-                {lastNote.uci}
+                <b>🔒 Ustoz izohi — PREMIUM tarifida</b>
+                <div className="small" style={{ marginTop: 6 }}>
+                  Bepul rejimda Ustoz xatoni ko‘rsatmaydi va AI Ustoz chati yopiq.
+                </div>
+                <button className="btn btn-primary btn-mini" style={{ marginTop: 8 }} onClick={() => onPremium?.()}>
+                  💎 PREMIUM sotib olish
+                </button>
               </div>
-            ) : null}
-            {!tip && !result && !lastNote ? (
-              <p className="small muted pad">
-                Har yurishdan keyin Ustoz xatoni, eng kuchli davomni va kombinatsiyani shu yerda tushuntiradi.
-              </p>
-            ) : null}
+            ) : (
+              <>
+                {tip ? <div className="tip">{tip.text}</div> : null}
+                {!tip && !result && lastNote?.note ? (
+                  <div className="tip soft">
+                    <b className={NOTE_CLASS[lastNote.note] ?? ''}>{NOTE_WORD[lastNote.note] ?? lastNote.note}</b> —{' '}
+                    {lastNote.uci}
+                  </div>
+                ) : null}
+                {!tip && !result && !lastNote ? (
+                  <p className="small muted pad">
+                    Har yurishdan keyin Ustoz xatoni, eng kuchli davomni va kombinatsiyani shu yerda tushuntiradi.
+                  </p>
+                ) : null}
+              </>
+            )}
           </div>
         </div>
       </section>
@@ -582,10 +604,22 @@ export function Play({
                 </div>
               </div>
 
-              <label className="switch">
-                <input type="checkbox" checked={coach} onChange={(e) => setCoach(e.target.checked)} />
-                <span>Ustoz rejimi — xatoni ko‘rsatadi</span>
+              <label className={`switch ${premium ? '' : 'is-locked'}`}>
+                <input
+                  type="checkbox"
+                  checked={premium && coach}
+                  disabled={!premium}
+                  onChange={(e) => setCoach(e.target.checked)}
+                />
+                <span>
+                  {premium ? 'Ustoz rejimi — xatoni ko‘rsatadi' : '🔒 Ustoz rejimi — xatoni ko‘rsatadi (PREMIUM)'}
+                </span>
               </label>
+              {!premium ? (
+                <button className="btn btn-primary btn-mini" onClick={() => onPremium?.()}>
+                  💎 PREMIUM sotib olish
+                </button>
+              ) : null}
             </>
           ) : null}
 

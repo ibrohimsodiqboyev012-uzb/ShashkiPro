@@ -2031,6 +2031,13 @@ body {
   background: linear-gradient(160deg, #a1efe2, #58cbb9);
 }
 
+/* PREMIUM qulfi: tugma ko'rinadi, lekin boshqacha rangda. */
+.act-locked {
+  color: #cbb27f;
+  background: rgba(226, 192, 128, 0.09);
+  border-color: rgba(226, 192, 128, 0.28);
+}
+
 /* ----------------------------------------------------------- middle col */
 
 .play-mid {
@@ -2141,6 +2148,11 @@ body {
   accent-color: var(--accent);
   width: 15px;
   height: 15px;
+}
+
+.switch.is-locked {
+  color: #cbb27f;
+  cursor: not-allowed;
 }
 
 .rules {

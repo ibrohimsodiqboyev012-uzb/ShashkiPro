@@ -42,7 +42,7 @@ export function Account({ onClose, onPremium, onPromo }: Props) {
           />
           <span className="tiny muted">
             {tg?.username ? `@${tg.username} · ` : ''}
-            {wallet.pro ? `PREMIUM · ${wallet.proDays} kun qoldi` : 'Bepul profil'}
+            {wallet.pro ? `PREMIUM · ${wallet.proDays} kun qoldi` : 'Bepul profil'} · ELO {wallet.elo}
           </span>
         </div>
       </div>
@@ -70,6 +70,15 @@ export function Account({ onClose, onPremium, onPromo }: Props) {
             {wallet.earned.toLocaleString()} / {wallet.spent.toLocaleString()}
           </b>
         </div>
+      </div>
+
+      <div className="acct-sec">
+        <h4>Reyting (ELO)</h4>
+        <ul className="acct-rules">
+          <li>Har bir hisob 1000 ELO bilan boshlanadi.</li>
+          <li>PVP da raqib ELO farqi ±200 dan oshmaydigan xonadan olinadi.</li>
+          <li>G‘alaba ELO qo‘shadi, durang ozgina o‘zgartiradi, mag‘lubiyat kamaytiradi.</li>
+        </ul>
       </div>
 
       <div className="acct-sec">

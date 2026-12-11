@@ -18,7 +18,8 @@
  * uchun ishlab chiqarishda baza kerak.
  */
 import crypto from 'node:crypto';
-import { clientIp, ensureSchema, rateLimit, readJson, sql, storeReady } from './_store.js';
+import { START_ELO, nextElo, outcomeOf, pickWaiting } from './_elo.js';
+import { ensureSchema, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { verifyInitData } from './_tg.js';
 
 /** Rus shashkasi boshlang'ich holati (src/engine/rules.ts bilan bir xil). */
@@ -26,9 +27,11 @@ const START_FEN =
   'W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,Wc3,We3,Wg3:Bb6,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8';
 
 const COLS =
-  'id, fen, turn, moves, white, white_name, black, black_name, minutes, inc_ms, status, result, white_ms, black_ms, turn_at, created_at, draw_offered_by, last_move_at';
+  'id, fen, turn, moves, white, white_name, black, black_name, minutes, inc_ms, status, result, white_ms, black_ms, turn_at, created_at, draw_offered_by, last_move_at, white_elo, black_elo, rated';
 
 const mem = new Map();
+/** Reytinglar: baza bo'lmasa shu yerda saqlanadi. */
+const memRatings = new Map();
 let schemaDone = false;
 const ROOM_TTL = 3 * 60 * 60 * 1000;
 
@@ -55,16 +58,94 @@ async function db() {
        turn_at TEXT NOT NULL,
        created_at TEXT NOT NULL,
        draw_offered_by TEXT,
-       last_move_at TEXT
+       last_move_at TEXT,
+       white_elo INTEGER NOT NULL DEFAULT 1000,
+       black_elo INTEGER NOT NULL DEFAULT 1000,
+       rated INTEGER NOT NULL DEFAULT 0
+     )`,
+  );
+  const ratings = await sql(
+    `CREATE TABLE IF NOT EXISTS pvp_ratings (
+       pid TEXT PRIMARY KEY,
+       elo INTEGER NOT NULL,
+       games INTEGER NOT NULL,
+       wins INTEGER NOT NULL,
+       losses INTEGER NOT NULL,
+       draws INTEGER NOT NULL,
+       updated_at TEXT NOT NULL
      )`,
   );
   if (res.ok) {
     // Eski jadvallarga yangi ustunlarni qo'shamiz (xato bo'lsa e'tiborsiz).
     await sql('ALTER TABLE pvp_rooms ADD COLUMN draw_offered_by TEXT');
     await sql('ALTER TABLE pvp_rooms ADD COLUMN last_move_at TEXT');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN white_elo INTEGER NOT NULL DEFAULT 1000');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN black_elo INTEGER NOT NULL DEFAULT 1000');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN rated INTEGER NOT NULL DEFAULT 0');
   }
-  schemaDone = res.ok;
+  schemaDone = res.ok && ratings.ok;
   return schemaDone;
+}
+
+/** O'yinchining joriy reytingi (yangi hisob — 1000). */
+async function ratingOf(pid) {
+  if (!pid) return START_ELO;
+  if (await db()) {
+    const res = await sql('SELECT elo FROM pvp_ratings WHERE pid = ?', [pid]);
+    const value = res.ok && res.rows[0] ? Number(res.rows[0][0]) : NaN;
+    return Number.isFinite(value) && value > 0 ? value : START_ELO;
+  }
+  return memRatings.get(pid)?.elo ?? START_ELO;
+}
+
+/** Bitta partiya natijasini reytingga yozadi. */
+async function saveRating(pid, elo, outcome) {
+  if (!pid) return;
+  const win = outcome === 'win' ? 1 : 0;
+  const loss = outcome === 'loss' ? 1 : 0;
+  const draw = outcome === 'draw' ? 1 : 0;
+  const now = new Date().toISOString();
+  if (await db()) {
+    await sql(
+      `INSERT INTO pvp_ratings (pid, elo, games, wins, losses, draws, updated_at)
+       VALUES (?, ?, 1, ?, ?, ?, ?)
+       ON CONFLICT(pid) DO UPDATE SET
+         elo = excluded.elo,
+         games = pvp_ratings.games + 1,
+         wins = pvp_ratings.wins + ?,
+         losses = pvp_ratings.losses + ?,
+         draws = pvp_ratings.draws + ?,
+         updated_at = excluded.updated_at`,
+      [pid, elo, win, loss, draw, now, win, loss, draw],
+    );
+    return;
+  }
+  const prev = memRatings.get(pid) ?? { elo: START_ELO, games: 0, wins: 0, losses: 0, draws: 0 };
+  memRatings.set(pid, {
+    elo,
+    games: prev.games + 1,
+    wins: prev.wins + win,
+    losses: prev.losses + loss,
+    draws: prev.draws + draw,
+  });
+}
+
+/** Tugagan xonani bir marta reytingga yozadi. */
+async function settleRating(room) {
+  if (room.rated || room.status !== 'finished' || !room.result) return room;
+  const score = room.result === 'draw' ? 0.5 : room.result === 'white' ? 1 : 0;
+  const whiteElo = Number(room.white_elo ?? START_ELO) || START_ELO;
+  const blackElo = Number(room.black_elo ?? START_ELO) || START_ELO;
+  await saveRating(room.white, nextElo(whiteElo, blackElo, score), outcomeOf(score));
+  await saveRating(room.black, nextElo(blackElo, whiteElo, 1 - score), outcomeOf(1 - score));
+  return { ...room, rated: 1 };
+}
+
+/** O'yinni yakunlaydi: natija, reyting va saqlash. */
+async function finishRoom(room, result) {
+  const settled = await settleRating({ ...room, status: 'finished', result, draw_offered_by: null });
+  await saveRoom(settled);
+  return settled;
 }
 
 const fromRow = ([
@@ -86,6 +167,9 @@ const fromRow = ([
   createdAt,
   drawOfferedBy,
   lastMoveAt,
+  whiteElo,
+  blackElo,
+  rated,
 ]) => ({
   id,
   fen,
@@ -105,6 +189,9 @@ const fromRow = ([
   created_at: createdAt,
   draw_offered_by: drawOfferedBy ?? null,
   last_move_at: lastMoveAt ?? null,
+  white_elo: Number(whiteElo ?? START_ELO) || START_ELO,
+  black_elo: Number(blackElo ?? START_ELO) || START_ELO,
+  rated: Number(rated ?? 0) || 0,
 });
 
 function safeMoves(raw) {
@@ -130,7 +217,7 @@ async function saveRoom(room) {
     const exists = await loadRoom(room.id);
     if (exists) {
       return sql(
-        `UPDATE pvp_rooms SET fen = ?, turn = ?, moves = ?, white = ?, white_name = ?, black = ?, black_name = ?, status = ?, result = ?, white_ms = ?, black_ms = ?, turn_at = ?, draw_offered_by = ?, last_move_at = ? WHERE id = ?`,
+        `UPDATE pvp_rooms SET fen = ?, turn = ?, moves = ?, white = ?, white_name = ?, black = ?, black_name = ?, status = ?, result = ?, white_ms = ?, black_ms = ?, turn_at = ?, draw_offered_by = ?, last_move_at = ?, white_elo = ?, black_elo = ?, rated = ? WHERE id = ?`,
         [
           room.fen,
           room.turn,
@@ -146,11 +233,14 @@ async function saveRoom(room) {
           room.turn_at,
           room.draw_offered_by ?? null,
           room.last_move_at ?? null,
+          room.white_elo ?? START_ELO,
+          room.black_elo ?? START_ELO,
+          room.rated ?? 0,
           room.id,
         ],
       );
     }
-    return sql(`INSERT INTO pvp_rooms (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+    return sql(`INSERT INTO pvp_rooms (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
       room.id,
       room.fen,
       room.turn,
@@ -169,6 +259,9 @@ async function saveRoom(room) {
       room.created_at,
       room.draw_offered_by ?? null,
       room.last_move_at ?? null,
+      room.white_elo ?? START_ELO,
+      room.black_elo ?? START_ELO,
+      room.rated ?? 0,
     ]);
   }
   mem.set(room.id, room);
@@ -203,6 +296,18 @@ function tick(room) {
 
 function view(room, pid) {
   const live = tick(room);
+  const side = sideOf(live, pid);
+  const whiteElo = Number(live.white_elo ?? START_ELO) || START_ELO;
+  const blackElo = Number(live.black_elo ?? START_ELO) || START_ELO;
+  const done = live.status === 'finished' && Boolean(live.result);
+  const scoreOf = (s) => (live.result === 'draw' ? 0.5 : live.result === s ? 1 : 0);
+  const eloOfSide = (s) => {
+    const mine = s === 'white' ? whiteElo : blackElo;
+    if (!done) return mine;
+    return nextElo(mine, s === 'white' ? blackElo : whiteElo, scoreOf(s));
+  };
+  const yourElo = side ? eloOfSide(side) : whiteElo;
+  const oppElo = side ? eloOfSide(other(side)) : blackElo;
   return {
     id: live.id,
     fen: live.fen,
@@ -221,8 +326,57 @@ function view(room, pid) {
     lastMoveAt: live.last_move_at ?? null,
     moveVersion: live.moves.length,
     drawOffer: live.draw_offered_by ? (live.draw_offered_by === pid ? 'you' : 'them') : null,
+    whiteElo,
+    blackElo,
+    yourElo,
+    oppElo,
+    eloDelta: side && done ? yourElo - (side === 'white' ? whiteElo : blackElo) : 0,
     serverNow: Date.now(),
   };
+}
+
+/** Yangi kutayotgan xona quradi. */
+function newRoom(id, me, minutes, incMs, myElo) {
+  const now = new Date().toISOString();
+  return {
+    id,
+    fen: START_FEN,
+    turn: 'white',
+    moves: [],
+    white: me.pid,
+    white_name: me.name,
+    white_elo: myElo,
+    black: null,
+    black_name: null,
+    black_elo: START_ELO,
+    minutes,
+    inc_ms: incMs,
+    status: 'waiting',
+    result: null,
+    white_ms: minutes * 60_000,
+    black_ms: minutes * 60_000,
+    turn_at: now,
+    created_at: now,
+    draw_offered_by: null,
+    last_move_at: now,
+    rated: 0,
+  };
+}
+
+/** Reytingi yaqin kutayotgan xonani topadi. */
+async function findWaiting(minutes, incMs, myElo, myPid) {
+  let rooms = [];
+  if (await db()) {
+    const res = await sql(
+      `SELECT ${COLS} FROM pvp_rooms WHERE status = 'waiting' AND minutes = ? AND inc_ms = ? ORDER BY created_at ASC LIMIT 30`,
+      [minutes, incMs],
+    );
+    if (!res.ok) return null;
+    rooms = res.rows.map(fromRow);
+  } else {
+    rooms = [...mem.values()];
+  }
+  return pickWaiting(rooms, myElo, myPid, minutes, incMs);
 }
 
 function roomCode() {
@@ -275,38 +429,42 @@ export default async function handler(req, res) {
 
   const action = String(body.action ?? 'state').trim();
 
-  if (action === 'create') {
+  if (action === 'create' || action === 'quick') {
     const minutes = Math.max(1, Math.min(60, Math.round(Number(body.minutes) || 5)));
     const inc = Math.max(0, Math.min(60, Math.round(Number(body.inc) || 0)));
-    const now = new Date().toISOString();
+    const myElo = await ratingOf(me.pid);
+
+    // Tez o'yin: avval reytingi yaqin raqib qidiriladi, keyin o'zimiz kutamiz.
+    if (action === 'quick') {
+      const found = await findWaiting(minutes, inc * 1000, myElo, me.pid);
+      if (found) {
+        const joined = {
+          ...found,
+          black: me.pid,
+          black_name: me.name,
+          black_elo: myElo,
+          status: 'playing',
+          turn_at: new Date().toISOString(),
+        };
+        await saveRoom(joined);
+        return res.status(200).json({ ok: true, matched: true, room: view(joined, me.pid) });
+      }
+    }
+
     let id = roomCode();
     for (let i = 0; i < 5; i++) {
       if (!(await loadRoom(id))) break;
       id = roomCode();
     }
-    const room = {
-      id,
-      fen: START_FEN,
-      turn: 'white',
-      moves: [],
-      white: me.pid,
-      white_name: me.name,
-      black: null,
-      black_name: null,
-      minutes,
-      inc_ms: inc * 1000,
-      status: 'waiting',
-      result: null,
-      white_ms: minutes * 60_000,
-      black_ms: minutes * 60_000,
-      turn_at: now,
-      created_at: now,
-      draw_offered_by: null,
-      last_move_at: now,
-    };
+    const room = newRoom(id, me, minutes, inc * 1000, myElo);
     await saveRoom(room);
     sweep();
-    return res.status(200).json({ ok: true, room: view(room, me.pid) });
+    return res.status(200).json({ ok: true, matched: false, room: view(room, me.pid) });
+  }
+
+  if (action === 'rating') {
+    const elo = await ratingOf(me.pid);
+    return res.status(200).json({ ok: true, elo });
   }
 
   const id = String(body.room ?? '').toUpperCase().slice(0, 8);
@@ -318,6 +476,7 @@ export default async function handler(req, res) {
     if (!room.black && room.status === 'waiting') {
       room.black = me.pid;
       room.black_name = me.name;
+      room.black_elo = await ratingOf(me.pid);
       room.status = 'playing';
       room.turn_at = new Date().toISOString();
       await saveRoom(room);
@@ -335,7 +494,9 @@ export default async function handler(req, res) {
     // Soatni har so'rovda bazaga yozmaymiz: parallel so'rov eski yurishni
     // ustiga yozib yuborishi mumkin. Faqat vaqt tugab o'yin yakunlanganda yozamiz.
     if (live.status !== room.status) {
-      await saveRoom(live);
+      const settled = live.status === 'finished' ? await settleRating(live) : live;
+      await saveRoom(settled);
+      return res.status(200).json({ ok: true, room: view(settled, me.pid) });
     }
     return res.status(200).json({ ok: true, room: view(live, me.pid) });
   }
@@ -356,8 +517,7 @@ export default async function handler(req, res) {
     const key = side === 'white' ? 'white_ms' : 'black_ms';
     const left = room[key] - elapsed;
     if (left <= 0) {
-      const dead = { ...room, [key]: 0, status: 'finished', result: other(side) };
-      await saveRoom(dead);
+      const dead = await finishRoom({ ...room, [key]: 0 }, other(side));
       return res.status(200).json({ ok: true, room: view(dead, me.pid) });
     }
 
@@ -393,8 +553,7 @@ export default async function handler(req, res) {
     if (room.status !== 'playing' || !room.draw_offered_by || room.draw_offered_by === me.pid) {
       return res.status(409).json({ ok: false, error: 'no-offer', message: 'Durrang taklifi yo‘q.' });
     }
-    const done = { ...room, status: 'finished', result: 'draw', draw_offered_by: null };
-    await saveRoom(done);
+    const done = await finishRoom(room, 'draw');
     return res.status(200).json({ ok: true, room: view(done, me.pid) });
   }
 
@@ -405,8 +564,7 @@ export default async function handler(req, res) {
   }
 
   if (action === 'resign') {
-    const done = { ...room, status: 'finished', result: other(side) };
-    await saveRoom(done);
+    const done = await finishRoom(room, other(side));
     return res.status(200).json({ ok: true, room: view(done, me.pid) });
   }
 
@@ -417,8 +575,7 @@ export default async function handler(req, res) {
     }
     const opponent = sideOf(room, room.white === me.pid ? room.black : room.white);
     if (opponent && room.status === 'playing') {
-      const done = { ...room, status: 'finished', result: opponent };
-      await saveRoom(done);
+      await finishRoom(room, opponent);
       return res.status(200).json({ ok: true });
     }
     return res.status(200).json({ ok: true });

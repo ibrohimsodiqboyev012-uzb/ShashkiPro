@@ -11,6 +11,8 @@ export interface Wallet {
   /** Profil ismi (ixtiyoriy). Izohda va sarlavhada ko'rinadi. */
   name: string;
   coins: number;
+  /** PVP reytingi (ELO). Yangi hisob 1000 dan boshlanadi. */
+  elo: number;
   /** Pro tugash vaqti (ms). `null` — Pro yo'q. */
   proUntil: number | null;
   /** Ishlatilgan promokodlar (takroriy kiritishning oldini oladi). */
@@ -24,12 +26,15 @@ export const PRICE = { coach: 5, solution: 10 } as const;
 export const REWARD = { win: 15, draw: 8, loss: 3, puzzle: 10 } as const;
 /** Yangi hisob nechta tanga bilan boshlanadi. */
 export const START_COINS = 40;
+/** Yangi hisobning PVP reytingi. */
+export const ELO_START = 1000;
 
 const KEY = 'shashki.account.v1';
 
 const empty = (): Wallet => ({
   name: '',
   coins: START_COINS,
+  elo: ELO_START,
   proUntil: null,
   codes: [],
   earned: 0,
@@ -43,6 +48,7 @@ function sanitize(raw: unknown): Wallet {
   return {
     name: typeof data.name === 'string' ? data.name.slice(0, 40) : '',
     coins: Number.isFinite(data.coins) ? Math.max(0, Math.floor(Number(data.coins))) : base.coins,
+    elo: Number.isFinite(data.elo) ? Math.min(4000, Math.max(100, Math.round(Number(data.elo)))) : base.elo,
     proUntil: Number.isFinite(data.proUntil) ? Number(data.proUntil) : null,
     codes: Array.isArray(data.codes) ? data.codes.filter((c): c is string => typeof c === 'string') : [],
     earned: Number.isFinite(data.earned) ? Number(data.earned) : 0,
@@ -93,6 +99,19 @@ export function useAccount(): Wallet & { pro: boolean; proDays: number } {
 
 export function coins(): number {
   return getWallet().coins;
+}
+
+/** Joriy PVP reytingi. */
+export function eloOf(): number {
+  return getWallet().elo;
+}
+
+/** Reytingni serverdagi qiymat bilan tenglashtiradi. */
+export function setElo(value: number): Wallet {
+  const next = Math.round(Number(value));
+  if (!Number.isFinite(next)) return getWallet();
+  const safe = Math.min(4000, Math.max(100, next));
+  return update((wallet) => (wallet.elo === safe ? wallet : { ...wallet, elo: safe }));
 }
 
 export function isPro(): boolean {
