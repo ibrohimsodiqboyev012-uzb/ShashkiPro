@@ -677,6 +677,27 @@ input[type='search'] {
   align-items: start;
 }
 
+.puzzle-actions {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .puzzle-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+  }
+  .puzzle-actions .btn {
+    flex: 1 1 0;
+    min-width: 130px;
+  }
+  .puzzle-actions .puzzle-total {
+    flex: 0 0 100%;
+  }
+}
+
 .puzzle-meta {
   display: flex;
   gap: 8px;
@@ -2548,7 +2569,21 @@ body {
     aspect-ratio: 1 / 1;
   }
   .stage-fixed .puzzle-wrap > .side {
-    display: none;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  /* Telefonda masalalar sahifasi pastga aylanadi: darajalar va tugmalar ko'rinadi. */
+  .app.tab-puzzles .stage-fixed {
+    display: block;
+    overflow: auto;
+  }
+  .app.tab-puzzles .stage-fixed .puzzle-wrap > * {
+    overflow: visible;
+  }
+  .app.tab-puzzles .stage-fixed .puzzle-wrap .board-wrap {
+    width: 100%;
+    max-width: 100%;
   }
 }
 

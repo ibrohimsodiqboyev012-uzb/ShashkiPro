@@ -91,6 +91,18 @@ export function Puzzles({ counts }: { counts: number[] }) {
     return Math.min(100, Math.round((solvedIds.length / total) * 100));
   }, [counts, level, solvedIds.length, pool.length]);
 
+  const totalAll = useMemo(() => counts.reduce((sum, n) => sum + n, 0), [counts]);
+
+  const nextPuzzle = useCallback(() => setIdx((i) => Math.min(pool.length - 1, i + 1)), [pool.length]);
+  const randomPuzzle = useCallback(() => {
+    if (pool.length < 2) return;
+    setIdx((i) => {
+      let next = i;
+      while (next === i) next = Math.floor(Math.random() * pool.length);
+      return next;
+    });
+  }, [pool.length]);
+
   return (
     <div className="puzzle-wrap">
       <div className="board-col">
@@ -127,11 +139,33 @@ export function Puzzles({ counts }: { counts: number[] }) {
             }
           />
         )}
+
+        <div className="puzzle-actions">
+          <div className="difficulty puzzle-total">
+            {LEVELS.map((l) => (
+              <button key={l.id} className={level === l.id ? 'active' : ''} onClick={() => setLevel(l.id)}>
+                {l.name} <b>{(counts[l.id - 1] ?? 0).toLocaleString()}</b>
+              </button>
+            ))}
+          </div>
+          <button className="btn btn-primary" onClick={nextPuzzle} disabled={!pool.length}>
+            Keyingi masala
+          </button>
+          <button className="btn" onClick={randomPuzzle} disabled={pool.length < 2}>
+            Tasodifiy masala
+          </button>
+          <span className="tiny muted puzzle-total">
+            Jami {(totalAll || 0).toLocaleString()} masala · #{idx + 1} / {pool.length}
+          </span>
+        </div>
       </div>
 
       <div className="side">
         <div className="card">
           <h3>Qiyinlik darajasi</h3>
+          <div className="tiny muted" style={{ marginTop: -4, marginBottom: 10 }}>
+            Jami {(totalAll || 0).toLocaleString()} masala
+          </div>
           <div className="difficulty">
             {LEVELS.map((l) => {
               const done = (solved[String(l.id)] ?? []).length;
@@ -163,11 +197,11 @@ export function Puzzles({ counts }: { counts: number[] }) {
             <i style={{ width: `${progress}%` }} />
           </div>
           <div className="row" style={{ marginTop: 14 }}>
-            <button className="btn btn-primary" onClick={() => setIdx((i) => Math.min(pool.length - 1, i + 1))}>
+            <button className="btn btn-primary" onClick={nextPuzzle}>
               Keyingi masala
             </button>
-            <button className="btn" onClick={() => setIdx((i) => (i + 1) % Math.max(1, pool.length))}>
-              Tasodifiy
+            <button className="btn" onClick={randomPuzzle}>
+              Tasodifiy masala
             </button>
           </div>
           <p className="tiny muted" style={{ marginBottom: 0, marginTop: 12 }}>
