@@ -6,10 +6,11 @@ interface Props {
   onClose: () => void;
   onPremium: () => void;
   onPromo: () => void;
+  onHistory: () => void;
 }
 
 /** Profil paneli: ism, avatar, tangalar va PREMIUM holati. */
-export function Account({ onClose, onPremium, onPromo }: Props) {
+export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
   const wallet = useAccount();
   const tg = telegramUser();
   const [name, setName] = useState(wallet.name);
@@ -56,6 +57,9 @@ export function Account({ onClose, onPremium, onPromo }: Props) {
         </button>
         <button className="btn btn-mini" onClick={onPromo}>
           PROMOKOD
+        </button>
+        <button className="btn btn-mini" onClick={onHistory}>
+          📜 O‘yinlar tarixi
         </button>
       </div>
 

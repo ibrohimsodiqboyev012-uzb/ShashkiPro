@@ -27,11 +27,13 @@ const START_FEN =
   'W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wh2,Wa3,Wc3,We3,Wg3:Bb6,Bd6,Bf6,Bh6,Ba7,Bc7,Be7,Bg7,Bb8,Bd8,Bf8,Bh8';
 
 const COLS =
-  'id, fen, turn, moves, white, white_name, black, black_name, minutes, inc_ms, status, result, white_ms, black_ms, turn_at, created_at, draw_offered_by, last_move_at, white_elo, black_elo, rated';
+  'id, fen, turn, moves, white, white_name, black, black_name, minutes, inc_ms, status, result, white_ms, black_ms, turn_at, created_at, draw_offered_by, last_move_at, white_elo, black_elo, rated, move_log';
 
 const mem = new Map();
 /** Reytinglar: baza bo'lmasa shu yerda saqlanadi. */
 const memRatings = new Map();
+/** Tugagan o'yinlar: baza bo'lmasa shu yerda saqlanadi. */
+const memHistory = new Map();
 let schemaDone = false;
 const ROOM_TTL = 3 * 60 * 60 * 1000;
 
@@ -75,6 +77,20 @@ async function db() {
        updated_at TEXT NOT NULL
      )`,
   );
+  const history = await sql(
+    `CREATE TABLE IF NOT EXISTS game_history (
+       id TEXT PRIMARY KEY,
+       white_id TEXT,
+       white_name TEXT,
+       black_id TEXT,
+       black_name TEXT,
+       winner TEXT,
+       result_reason TEXT,
+       moves_json TEXT NOT NULL,
+       time_control TEXT,
+       played_at DATETIME DEFAULT CURRENT_TIMESTAMP
+     )`,
+  );
   if (res.ok) {
     // Eski jadvallarga yangi ustunlarni qo'shamiz (xato bo'lsa e'tiborsiz).
     await sql('ALTER TABLE pvp_rooms ADD COLUMN draw_offered_by TEXT');
@@ -82,8 +98,9 @@ async function db() {
     await sql('ALTER TABLE pvp_rooms ADD COLUMN white_elo INTEGER NOT NULL DEFAULT 1000');
     await sql('ALTER TABLE pvp_rooms ADD COLUMN black_elo INTEGER NOT NULL DEFAULT 1000');
     await sql('ALTER TABLE pvp_rooms ADD COLUMN rated INTEGER NOT NULL DEFAULT 0');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN move_log TEXT');
   }
-  schemaDone = res.ok && ratings.ok;
+  schemaDone = res.ok && ratings.ok && history.ok;
   return schemaDone;
 }
 
@@ -141,11 +158,65 @@ async function settleRating(room) {
   return { ...room, rated: 1 };
 }
 
-/** O'yinni yakunlaydi: natija, reyting va saqlash. */
-async function finishRoom(room, result) {
+/** Yurishlarni "from/to/captured/isKing" ko'rinishida saqlaydi. */
+async function saveHistory(room, reason) {
+  if (room.status !== 'finished' || !room.result) return;
+  const log = (room.move_log ?? []).length
+    ? room.move_log
+    : (room.moves ?? []).map((uci) => {
+        const parts = String(uci).match(/\d+/g) ?? [];
+        const from = Number(parts[0]);
+        const to = Number(parts[1]);
+        if (!Number.isInteger(from) || !Number.isInteger(to)) return null;
+        return { from, to, path: [from, to], captured: [], isKing: false };
+      });
+  const moves = log.filter(Boolean);
+  if (!moves.length) return;
+  const timeControl = `${room.minutes}+${Math.round(Number(room.inc_ms ?? 0) / 1000)}`;
+  const playedAt = new Date().toISOString();
+  if (await db()) {
+    // Bitta o'yin ikki marta yozilmasin.
+    await sql(
+      `INSERT OR IGNORE INTO game_history
+         (id, white_id, white_name, black_id, black_name, winner, result_reason, moves_json, time_control, played_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        room.id,
+        room.white,
+        room.white_name ?? 'Oq',
+        room.black,
+        room.black_name ?? 'Qora',
+        room.result,
+        reason ?? 'finish',
+        JSON.stringify(moves),
+        timeControl,
+        playedAt,
+      ],
+    );
+    return;
+  }
+  if (memHistory.has(room.id)) return;
+  memHistory.set(room.id, {
+    id: room.id,
+    white: room.white,
+    whiteName: room.white_name ?? 'Oq',
+    black: room.black,
+    blackName: room.black_name ?? 'Qora',
+    winner: room.result,
+    reason: reason ?? 'finish',
+    moves,
+    timeControl,
+    playedAt,
+  });
+}
+
+/** O'yinni yakunlaydi: natija, reyting, tarix va saqlash. */
+async function finishRoom(room, result, reason) {
   const settled = await settleRating({ ...room, status: 'finished', result, draw_offered_by: null });
-  await saveRoom(settled);
-  return settled;
+  const ranked = settled.rated ? settled : { ...settled, rated: 1 };
+  await saveHistory(ranked, reason);
+  await saveRoom(ranked);
+  return ranked;
 }
 
 const fromRow = ([
@@ -170,6 +241,7 @@ const fromRow = ([
   whiteElo,
   blackElo,
   rated,
+  moveLog,
 ]) => ({
   id,
   fen,
@@ -192,7 +264,57 @@ const fromRow = ([
   white_elo: Number(whiteElo ?? START_ELO) || START_ELO,
   black_elo: Number(blackElo ?? START_ELO) || START_ELO,
   rated: Number(rated ?? 0) || 0,
+  move_log: safeLog(moveLog),
 });
+
+/** Yurish tafsilotlari (from, to, path, captured, isKing). */
+function safeLog(raw) {
+  try {
+    const parsed = JSON.parse(String(raw ?? '[]'));
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((m) => m && Number.isInteger(Number(m.from)) && Number.isInteger(Number(m.to)))
+      .map((m) => ({
+        from: Number(m.from),
+        to: Number(m.to),
+        path: Array.isArray(m.path) ? m.path.map(Number).filter(isSquare) : [Number(m.from), Number(m.to)],
+        captured: Array.isArray(m.captured) ? m.captured.map(Number).filter(isSquare) : [],
+        isKing: Boolean(m.isKing),
+      }))
+      .slice(0, 400);
+  } catch {
+    return [];
+  }
+}
+
+function isSquare(n) {
+  return Number.isInteger(n) && n >= 0 && n < 64;
+}
+
+/**
+ * Mijoz yuborgan yurish tafsiloti. Eski mijoz faqat "12-28" yuborsa,
+ * tosh ma'lumotisiz yoziladi (tahlilda dvigatel yurishni topib oladi).
+ */
+function moveDetail(raw, uci) {
+  const m = raw && typeof raw === 'object' ? raw : null;
+  const from = Number(m?.from);
+  const to = Number(m?.to);
+  if (!isSquare(from) || !isSquare(to)) {
+    const parts = String(uci).match(/\d+/g) ?? [];
+    const a = Number(parts[0]);
+    const b = Number(parts[1]);
+    if (!isSquare(a) || !isSquare(b)) return null;
+    return { from: a, to: b, path: [a, b], captured: [], isKing: false };
+  }
+  const path = Array.isArray(m.path) ? m.path.map(Number).filter(isSquare) : [];
+  return {
+    from,
+    to,
+    path: path.length >= 2 ? path : [from, to],
+    captured: Array.isArray(m.captured) ? m.captured.map(Number).filter(isSquare) : [],
+    isKing: Boolean(m.isKing),
+  };
+}
 
 function safeMoves(raw) {
   try {
@@ -217,7 +339,7 @@ async function saveRoom(room) {
     const exists = await loadRoom(room.id);
     if (exists) {
       return sql(
-        `UPDATE pvp_rooms SET fen = ?, turn = ?, moves = ?, white = ?, white_name = ?, black = ?, black_name = ?, status = ?, result = ?, white_ms = ?, black_ms = ?, turn_at = ?, draw_offered_by = ?, last_move_at = ?, white_elo = ?, black_elo = ?, rated = ? WHERE id = ?`,
+        `UPDATE pvp_rooms SET fen = ?, turn = ?, moves = ?, white = ?, white_name = ?, black = ?, black_name = ?, status = ?, result = ?, white_ms = ?, black_ms = ?, turn_at = ?, draw_offered_by = ?, last_move_at = ?, white_elo = ?, black_elo = ?, rated = ?, move_log = ? WHERE id = ?`,
         [
           room.fen,
           room.turn,
@@ -236,11 +358,12 @@ async function saveRoom(room) {
           room.white_elo ?? START_ELO,
           room.black_elo ?? START_ELO,
           room.rated ?? 0,
+          JSON.stringify(room.move_log ?? []),
           room.id,
         ],
       );
     }
-    return sql(`INSERT INTO pvp_rooms (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+    return sql(`INSERT INTO pvp_rooms (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
       room.id,
       room.fen,
       room.turn,
@@ -262,6 +385,7 @@ async function saveRoom(room) {
       room.white_elo ?? START_ELO,
       room.black_elo ?? START_ELO,
       room.rated ?? 0,
+      JSON.stringify(room.move_log ?? []),
     ]);
   }
   mem.set(room.id, room);
@@ -343,6 +467,7 @@ function newRoom(id, me, minutes, incMs, myElo) {
     fen: START_FEN,
     turn: 'white',
     moves: [],
+    move_log: [],
     white: me.pid,
     white_name: me.name,
     white_elo: myElo,
@@ -467,6 +592,17 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, elo });
   }
 
+  if (action === 'history') {
+    return res.status(200).json({ ok: true, games: await listHistory(me.pid) });
+  }
+
+  if (action === 'history-game') {
+    const id = String(body.id ?? '').toUpperCase().slice(0, 8);
+    const game = await loadHistory(id, me.pid);
+    if (!game) return res.status(404).json({ ok: false, error: 'not-found', message: 'O‘yin topilmadi.' });
+    return res.status(200).json({ ok: true, game });
+  }
+
   const id = String(body.room ?? '').toUpperCase().slice(0, 8);
   const room = await loadRoom(id);
   if (!room) return res.status(404).json({ ok: false, error: 'not-found', message: 'Xona topilmadi.' });
@@ -493,8 +629,9 @@ export default async function handler(req, res) {
     const live = tick(room);
     // Soatni har so'rovda bazaga yozmaymiz: parallel so'rov eski yurishni
     // ustiga yozib yuborishi mumkin. Faqat vaqt tugab o'yin yakunlanganda yozamiz.
-    if (live.status !== room.status) {
-      const settled = live.status === 'finished' ? await settleRating(live) : live;
+    const lost = live.status === 'finished' && !live.rated;
+    if (live.status !== room.status || lost) {
+      const settled = live.status === 'finished' ? await finishRoom(live, live.result, 'time') : live;
       await saveRoom(settled);
       return res.status(200).json({ ok: true, room: view(settled, me.pid) });
     }
@@ -517,11 +654,12 @@ export default async function handler(req, res) {
     const key = side === 'white' ? 'white_ms' : 'black_ms';
     const left = room[key] - elapsed;
     if (left <= 0) {
-      const dead = await finishRoom({ ...room, [key]: 0 }, other(side));
+      const dead = await finishRoom({ ...room, [key]: 0 }, other(side), 'time');
       return res.status(200).json({ ok: true, room: view(dead, me.pid) });
     }
 
     const uci = String(body.uci ?? '').slice(0, 40);
+    const detail = moveDetail(body.move, uci);
     const now = new Date().toISOString();
     const next = {
       ...room,
@@ -532,6 +670,7 @@ export default async function handler(req, res) {
       last_move_at: now,
       draw_offered_by: null,
       moves: [...room.moves, uci].slice(0, 400),
+      move_log: [...(room.move_log ?? []), ...(detail ? [detail] : [])].slice(0, 400),
     };
     await saveRoom(next);
     return res.status(200).json({ ok: true, room: view(next, me.pid) });
@@ -553,7 +692,7 @@ export default async function handler(req, res) {
     if (room.status !== 'playing' || !room.draw_offered_by || room.draw_offered_by === me.pid) {
       return res.status(409).json({ ok: false, error: 'no-offer', message: 'Durrang taklifi yo‘q.' });
     }
-    const done = await finishRoom(room, 'draw');
+    const done = await finishRoom(room, 'draw', 'draw');
     return res.status(200).json({ ok: true, room: view(done, me.pid) });
   }
 
@@ -564,7 +703,7 @@ export default async function handler(req, res) {
   }
 
   if (action === 'resign') {
-    const done = await finishRoom(room, other(side));
+    const done = await finishRoom(room, other(side), 'resign');
     return res.status(200).json({ ok: true, room: view(done, me.pid) });
   }
 
@@ -575,13 +714,89 @@ export default async function handler(req, res) {
     }
     const opponent = sideOf(room, room.white === me.pid ? room.black : room.white);
     if (opponent && room.status === 'playing') {
-      await finishRoom(room, opponent);
+      await finishRoom(room, opponent, 'leave');
       return res.status(200).json({ ok: true });
     }
     return res.status(200).json({ ok: true });
   }
 
   return res.status(400).json({ ok: false, error: 'action' });
+}
+
+const HISTORY_COLS =
+  'id, white_id, white_name, black_id, black_name, winner, result_reason, time_control, played_at';
+
+/** Tarix qatorini mijozga o'ng'ay ko'rinishga keltiradi. */
+function viewHistory(row, pid) {
+  const [id, whiteId, whiteName, blackId, blackName, winner, reason, timeControl, playedAt] = row;
+  const you = whiteId === pid ? 'white' : blackId === pid ? 'black' : null;
+  const result = winner === 'draw' ? 'draw' : winner === you ? 'win' : 'loss';
+  return {
+    id,
+    white: whiteName ?? 'Oq',
+    black: blackName ?? 'Qora',
+    whiteId: whiteId ?? null,
+    blackId: blackId ?? null,
+    winner: winner ?? 'draw',
+    you,
+    result,
+    reason: reason ?? 'finish',
+    timeControl: timeControl ?? '5+0',
+    playedAt: playedAt ?? '',
+  };
+}
+
+/** O'yinchining oxirgi 50 ta PVP o'yini (yurishlarsiz). */
+async function listHistory(pid) {
+  if (await db()) {
+    const res = await sql(
+      `SELECT ${HISTORY_COLS} FROM game_history WHERE white_id = ? OR black_id = ? ORDER BY played_at DESC LIMIT 50`,
+      [pid, pid],
+    );
+    return res.ok ? res.rows.map((row) => viewHistory(row, pid)) : [];
+  }
+  return [...memHistory.values()]
+    .filter((g) => g.white === pid || g.black === pid)
+    .sort((a, b) => String(b.playedAt).localeCompare(String(a.playedAt)))
+    .map((g) =>
+      viewHistory(
+        [g.id, g.white, g.whiteName, g.black, g.blackName, g.winner, g.reason, g.timeControl, g.playedAt],
+        pid,
+      ),
+    );
+}
+
+/** Bitta o'yin yurishlari bilan (faqat egasi ko'radi). */
+async function loadHistory(id, pid) {
+  if (!id) return null;
+  if (await db()) {
+    const res = await sql(
+      `SELECT ${HISTORY_COLS}, moves_json FROM game_history WHERE id = ? AND (white_id = ? OR black_id = ?)`,
+      [id, pid, pid],
+    );
+    if (!res.ok || !res.rows[0]) return null;
+    const row = res.rows[0];
+    return { ...viewHistory(row.slice(0, 9), pid), moves: safeLog(row[9]) };
+  }
+  const game = memHistory.get(id);
+  if (!game || (game.white !== pid && game.black !== pid)) return null;
+  return {
+    ...viewHistory(
+      [
+        game.id,
+        game.white,
+        game.whiteName,
+        game.black,
+        game.blackName,
+        game.winner,
+        game.reason,
+        game.timeControl,
+        game.playedAt,
+      ],
+      pid,
+    ),
+    moves: game.moves,
+  };
 }
 
 /** Eski xonalarni tozalaydi (xotira to'lib ketmasin). */

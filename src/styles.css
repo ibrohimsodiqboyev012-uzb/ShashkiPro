@@ -677,6 +677,90 @@ input[type='search'] {
   align-items: start;
 }
 
+/* ------------------------------------------------------ o'yinlar tarixi */
+
+.hist-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hist-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.hist-row:hover {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.hist-row:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.hist-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hist-main .tiny {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hist-res {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+}
+
+.hist-res.win {
+  border-color: rgba(87, 201, 184, 0.5);
+  background: rgba(87, 201, 184, 0.14);
+  color: #a9e6dc;
+}
+
+.hist-res.loss {
+  border-color: rgba(226, 106, 106, 0.5);
+  background: rgba(226, 106, 106, 0.14);
+  color: #f2b3b3;
+}
+
+.hist-res.draw {
+  border-color: rgba(230, 188, 120, 0.5);
+  background: rgba(230, 188, 120, 0.14);
+  color: #ffdfae;
+}
+
+@media (max-width: 640px) {
+  .hist-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hist-row > .tiny.muted {
+    flex: 0 0 100%;
+  }
+}
+
 .puzzle-actions {
   display: none;
 }

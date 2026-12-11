@@ -4,6 +4,7 @@
  * Server: `api/pvp.js`. Soat serverda yuritiladi, shuning uchun ikki
  * qurilmada vaqt bir xil ko'rinadi.
  */
+import type { Move } from '../engine/rules';
 
 export interface PvpRoom {
   id: string;
@@ -115,14 +116,84 @@ export const joinRoom = (room: string, name: string) => call({ action: 'join', r
 
 export const roomState = (room: string) => call({ action: 'state', room });
 
-export const sendMove = (room: string, fen: string, uci: string) =>
-  call({ action: 'move', room, fen, uci });
+export const sendMove = (room: string, fen: string, move: Move) =>
+  call({
+    action: 'move',
+    room,
+    fen,
+    uci: `${move.from}-${move.to}`,
+    move: { from: move.from, to: move.to, path: move.path, captured: move.caps, isKing: move.promoted },
+  });
 
 export const resignRoom = (room: string) => call({ action: 'resign', room });
 export const leaveRoom = (room: string) => call({ action: 'leave', room });
 export const offerDraw = (room: string) => call({ action: 'draw', room });
 export const acceptDraw = (room: string) => call({ action: 'draw-accept', room });
 export const declineDraw = (room: string) => call({ action: 'draw-decline', room });
+
+export interface PvpHistoryMove {
+  from: number;
+  to: number;
+  path?: number[];
+  captured?: number[];
+  isKing?: boolean;
+}
+
+export interface PvpHistoryItem {
+  id: string;
+  white: string;
+  black: string;
+  whiteId: string | null;
+  blackId: string | null;
+  winner: 'white' | 'black' | 'draw';
+  you: 'white' | 'black' | null;
+  result: 'win' | 'loss' | 'draw';
+  reason: string;
+  timeControl: string;
+  playedAt: string;
+}
+
+export interface PvpHistoryGame extends PvpHistoryItem {
+  moves: PvpHistoryMove[];
+}
+
+/** O'yinchining oxirgi PVP o'yinlari (yurishlarsiz). */
+export async function fetchHistory(): Promise<PvpHistoryItem[]> {
+  try {
+    const res = await fetch('/api/pvp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'history', pid: playerId(), initData: initData() }),
+    });
+    const data = (await res.json().catch(() => null)) as { ok?: boolean; games?: PvpHistoryItem[] } | null;
+    return data?.ok && Array.isArray(data.games) ? data.games : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Bitta o'yin: barcha yurishlar bilan. */
+export async function fetchHistoryGame(id: string): Promise<PvpHistoryGame | null> {
+  try {
+    const res = await fetch('/api/pvp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'history-game', id, pid: playerId(), initData: initData() }),
+    });
+    const data = (await res.json().catch(() => null)) as { ok?: boolean; game?: PvpHistoryGame } | null;
+    return data?.ok && data.game ? data.game : null;
+  } catch {
+    return null;
+  }
+}
+
+export const HISTORY_REASON: Record<string, string> = {
+  resign: 'taslim bo‘lish',
+  time: 'vaqt tugadi',
+  draw: 'kelishuv',
+  leave: 'chiqib ketish',
+  finish: 'yakun',
+};
 
 export interface TimeControl {
   label: string;

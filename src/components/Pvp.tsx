@@ -33,7 +33,14 @@ function resultText(room: PvpRoom): string {
   return `${winner} yutdi.`;
 }
 
-export function Pvp() {
+interface Props {
+  /** «O‘yinni tahlil qilish»: tarixni shu o‘yin bilan ochadi. */
+  onAnalyze: (id: string) => void;
+  /** Tarix ro‘yxatini ochadi. */
+  onHistory: () => void;
+}
+
+export function Pvp({ onAnalyze, onHistory }: Props) {
   const wallet = useAccount();
   const [room, setRoom] = useState<PvpRoom | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -181,7 +188,7 @@ export function Pvp() {
     pendingRef.current = true;
     setRoom({ ...room, fen: nextFen, turn: room.turn === 'white' ? 'black' : 'white' });
     try {
-      const res = await sendMove(room.id, nextFen, `${move.from}-${move.to}`);
+      const res = await sendMove(room.id, nextFen, move);
       if (res.ok && res.room) {
         apply(res.room);
       } else {
@@ -251,6 +258,9 @@ export function Pvp() {
           <p className="small muted" style={{ margin: '6px 0 0' }}>
             Raqib ELO farqi ±200 dan oshmaydigan xonadan olinadi. Yangi hisob 1000 ELO bilan boshlanadi.
           </p>
+          <button className="btn btn-mini" style={{ marginTop: 10 }} onClick={onHistory}>
+            📜 O‘yinlar tarixi
+          </button>
           {note ? <span className="acct-msg bad">{note}</span> : null}
         </div>
 
@@ -406,7 +416,14 @@ export function Pvp() {
                 Reyting: <b>{room.yourElo}</b>
                 {room.eloDelta ? ` (${room.eloDelta > 0 ? '+' : ''}${room.eloDelta})` : ''}
               </p>
-              <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => void quit()}>
+              <button
+                className="btn btn-primary"
+                style={{ width: '100%', marginBottom: 8 }}
+                onClick={() => onAnalyze(room.id)}
+              >
+                🔍 O‘yinni tahlil qilish
+              </button>
+              <button className="btn" style={{ width: '100%' }} onClick={() => void quit()}>
                 Yangi o‘yin
               </button>
             </>

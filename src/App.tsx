@@ -11,6 +11,7 @@ import { Promo } from './components/Promo';
 import { Feedback } from './components/Feedback';
 import { Admin } from './components/Admin';
 import { Pvp } from './components/Pvp';
+import { History } from './components/History';
 import { ensureProfile, isAdmin, useAccount } from './lib/account';
 import { useEngine } from './lib/useEngine';
 import type { ArchiveGame, EndgameStudy, Meta, OpeningsData, Puzzle } from './lib/types';
@@ -19,7 +20,7 @@ import { START_FEN } from './engine/rules';
 type Live = { fen: string; moves: string[]; side: 'white' | 'black' };
 
 type Tab = 'play' | 'pvp' | 'free' | 'puzzles' | 'library' | 'data';
-type PanelId = 'profile' | 'premium' | 'promo' | 'feedback' | 'admin';
+type PanelId = 'profile' | 'premium' | 'promo' | 'feedback' | 'admin' | 'history';
 
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'play', label: 'O‘yin', icon: 'M4 5h16v11H4zM9 20h6M12 16v4' },
@@ -49,6 +50,7 @@ export default function App() {
   const [chatOpen, setChatOpen] = useState(false);
   const [arrow, setArrow] = useState<{ from: number; to: number } | null>(null);
   const [panel, setPanel] = useState<PanelId | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
   const arrowTimer = useRef<number | null>(null);
   const engine = useEngine();
   const account = useAccount();
@@ -183,7 +185,18 @@ export default function App() {
           </div>
         ) : null}
 
-        {tab === 'pvp' ? <Pvp /> : null}
+        {tab === 'pvp' ? (
+          <Pvp
+            onAnalyze={(id) => {
+              setHistoryId(id);
+              setPanel('history');
+            }}
+            onHistory={() => {
+              setHistoryId(null);
+              setPanel('history');
+            }}
+          />
+        ) : null}
 
         {!data && !error && tab !== 'pvp' ? (
           <div className="card state-card">
@@ -218,12 +231,19 @@ export default function App() {
           onClose={() => setPanel(null)}
           onPremium={() => setPanel('premium')}
           onPromo={() => setPanel('promo')}
+          onHistory={() => {
+            setHistoryId(null);
+            setPanel('history');
+          }}
         />
       ) : null}
       {panel === 'premium' ? <Premium onClose={() => setPanel(null)} /> : null}
       {panel === 'promo' ? <Promo onClose={() => setPanel(null)} /> : null}
       {panel === 'feedback' ? <Feedback onClose={() => setPanel(null)} /> : null}
       {panel === 'admin' && admin ? <Admin onClose={() => setPanel(null)} /> : null}
+      {panel === 'history' ? (
+        <History engine={engine} initialId={historyId} onClose={() => setPanel(null)} />
+      ) : null}
 
       {chatOpen && data ? (
         <CoachChat
