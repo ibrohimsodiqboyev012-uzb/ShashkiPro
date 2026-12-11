@@ -94,7 +94,7 @@ export default function App() {
   );
 
   return (
-    <div className={`app tab-${tab}`}>
+    <div className={`app tab-${tab} mx-auto w-full max-w-[480px] overflow-hidden`}>
       <header className="topbar">
         <div className="brand">
           <div className="logo" aria-hidden="true">

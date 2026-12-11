@@ -1785,7 +1785,8 @@ body {
 
 .app {
   height: 100dvh;
-  max-width: none;
+  max-width: 480px;
+  margin: 0 auto;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -3360,5 +3361,53 @@ textarea.acct-input {
 @media (max-width: 560px) {
   .admin-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* --------------------------------------------------- responsive viewport */
+@media (max-width: 900px) {
+  .board-wrap,
+  .board-stage .board-wrap {
+    width: min(92vw, 46vh);
+    max-width: min(92vw, 46vh);
+    max-height: min(92vw, 46vh);
+  }
+}
+
+@media (max-width: 375px), (max-height: 700px) {
+  .topbar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .brand-text h1 {
+    font-size: 14px;
+  }
+  .brand-text p {
+    font-size: 10px;
+  }
+  .wallet-btn,
+  .hbtn {
+    padding: 4px 6px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .wallet-label {
+    font-size: 10px;
+  }
+  .playerline {
+    height: 40px;
+    padding: 0 8px;
+  }
+  .act span {
+    font-size: 10px;
+  }
+  .mobile-tabs button {
+    font-size: 10.5px;
+    padding: 0 4px;
+  }
+  .board-ranks span,
+  .board-files span {
+    font-size: 10px;
   }
 }
