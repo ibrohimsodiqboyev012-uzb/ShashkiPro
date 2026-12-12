@@ -1,12 +1,14 @@
-import { useMemo, useState, useEffect, type ReactElement } from 'react';
+import { useMemo, useState, useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
 import {
   type Move,
   isDark,
   legalMoves,
   parseFen,
   sqName,
-  W_KING,
   B_KING,
+  B_MAN,
+  W_KING,
+  W_MAN,
 } from '../engine/rules';
 
 interface BoardProps {
@@ -40,6 +42,74 @@ export function Board({
   useEffect(() => {
     setPending([]);
   }, [fen]);
+
+  // Har yurishda: taxtadagi farqdan dona sirpandirish, urilgan tosh va damka effektlari.
+  interface Fx {
+    seq: number;
+    slide: { sq: number; dx: number; dy: number } | null;
+    ghosts: Array<{ sq: number; piece: number }>;
+    crowns: number[];
+  }
+  const [fx, setFx] = useState<Fx | null>(null);
+  const prevBoard = useRef<Uint8Array | null>(null);
+  const fxSeq = useRef(0);
+
+  useLayoutEffect(() => {
+    const board = pos.board;
+    const prev = prevBoard.current;
+    prevBoard.current = board;
+    if (!prev) return;
+
+    const removed: number[] = [];
+    const added: number[] = [];
+    const crowns: number[] = [];
+    for (let sq = 0; sq < 64; sq++) {
+      const a = prev[sq];
+      const b = board[sq];
+      if (a === b) continue;
+      if (a !== 0 && b === 0) removed.push(sq);
+      else if (a === 0 && b !== 0) added.push(sq);
+      else if ((a === W_MAN && b === W_KING) || (a === B_MAN && b === B_KING)) crowns.push(sq);
+    }
+    if (!removed.length && !added.length && !crowns.length) {
+      setFx(null);
+      return;
+    }
+
+    const col = (sq: number) => (flipped ? 7 - (sq & 7) : sq & 7);
+    const row = (sq: number) => (flipped ? sq >> 3 : 7 - (sq >> 3));
+    const isWhite = (p: number) => p === W_MAN || p === W_KING;
+
+    let slide: Fx['slide'] = null;
+    let ghosts = removed;
+    if (added.length === 1) {
+      const to = added[0];
+      const mover = board[to];
+      const from = removed.find((sq) => isWhite(prev[sq]) === isWhite(mover));
+      if (from !== undefined) {
+        slide = { sq: to, dx: col(from) - col(to), dy: row(from) - row(to) };
+        ghosts = removed.filter((sq) => sq !== from);
+        // Yurish bilan damkaga chiqish: toj shu katakda porlaydi.
+        const before = prev[from];
+        const after = board[to];
+        if ((before === W_MAN && after === W_KING) || (before === B_MAN && after === B_KING)) {
+          crowns.push(to);
+        }
+      }
+    }
+
+    const seq = (fxSeq.current += 1);
+    setFx({
+      seq,
+      slide,
+      ghosts: ghosts.map((sq) => ({ sq, piece: prev[sq] })),
+      crowns,
+    });
+    const timer = window.setTimeout(() => {
+      setFx((cur) => (cur && cur.seq === seq ? null : cur));
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [pos, flipped]);
 
   const candidates = useMemo(() => {
     if (!pending.length) return [];
@@ -123,9 +193,27 @@ export function Board({
           type="button"
         >
           {piece ? (
-            <span className={`piece ${piece === W_KING || piece === 1 ? 'piece-white' : 'piece-black'}`}>
+            <span
+              key={fx?.slide?.sq === square ? `p-${fx.seq}` : 'p'}
+              className={[
+                'piece',
+                piece === W_KING || piece === 1 ? 'piece-white' : 'piece-black',
+                fx?.slide?.sq === square ? 'piece-slide' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={
+                fx?.slide?.sq === square
+                  ? ({ '--dx': fx.slide.dx, '--dy': fx.slide.dy } as React.CSSProperties)
+                  : undefined
+              }
+            >
               {piece === W_KING || piece === B_KING ? (
-                <svg viewBox="0 0 24 24" className="crown" aria-hidden="true">
+                <svg
+                  viewBox="0 0 24 24"
+                  className={`crown ${fx?.crowns.includes(square) ? 'crown-pop' : ''}`}
+                  aria-hidden="true"
+                >
                   <path d="M4 16.6h16l-1.3-7.2-4.2 2.9L12 5.4 9.5 12.3 5.3 9.4z" />
                   <rect x="4" y="17.6" width="16" height="2.2" rx="1" />
                 </svg>
@@ -151,6 +239,30 @@ export function Board({
         </div>
         <div className="board-grid">
           {cells}
+          {fx && fx.ghosts.length ? (
+            <div className="ghost-layer" aria-hidden="true">
+              {fx.ghosts.map((ghost, i) => {
+                const gCol = flipped ? 7 - (ghost.sq & 7) : ghost.sq & 7;
+                const gRow = flipped ? ghost.sq >> 3 : 7 - (ghost.sq >> 3);
+                return (
+                  <span
+                    key={`${fx.seq}-${i}`}
+                    className="ghost-cell"
+                    style={{ gridColumn: gCol + 1, gridRow: gRow + 1 }}
+                  >
+                    <span className={`piece ${ghost.piece === W_KING || ghost.piece === 1 ? 'piece-white' : 'piece-black'}`}>
+                      {ghost.piece === W_KING || ghost.piece === B_KING ? (
+                        <svg viewBox="0 0 24 24" className="crown" aria-hidden="true">
+                          <path d="M4 16.6h16l-1.3-7.2-4.2 2.9L12 5.4 9.5 12.3 5.3 9.4z" />
+                          <rect x="4" y="17.6" width="16" height="2.2" rx="1" />
+                        </svg>
+                      ) : null}
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
+          ) : null}
           {arrow ? <ArrowLayer arrow={arrow} flipped={flipped} /> : null}
         </div>
         <div className="board-files" aria-hidden="true">

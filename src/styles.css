@@ -2548,19 +2548,6 @@ body {
     0 5px 9px rgba(0, 0, 0, 0.4);
 }
 
-.sq-last-to .piece {
-  animation: piece-land 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@keyframes piece-land {
-  from {
-    transform: translateY(-10%) scale(1.06);
-  }
-  to {
-    transform: none;
-  }
-}
-
 .dot {
   background: rgba(230, 188, 120, 0.7);
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.16), 0 0 12px rgba(230, 188, 120, 0.35);
@@ -4519,5 +4506,141 @@ html[data-skin='neon'] .piece-black .crown {
       min-height: 92px;
       overflow-y: auto;
     }
+  }
+}
+
+/* =====================================================================
+   Animatsiyalar — faqat transform va opacity (GPU, 60 FPS)
+   ===================================================================== */
+
+/* 1) Dona bir katakdan ikkinchisiga silliq sirpanadi. */
+@keyframes piece-slide {
+  from {
+    transform: translate3d(calc(var(--dx, 0) * 128.2%), calc(var(--dy, 0) * 128.2%), 0);
+  }
+}
+
+.piece-slide {
+  animation: piece-slide 180ms ease-out;
+  will-change: transform;
+}
+
+/* 2) Tanlangan dona biroz kattalashadi, yurish nuqtalari mayin chiqadi. */
+.sq.sq-selected .piece {
+  transform: scale(1.08);
+}
+
+@keyframes dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+.dot {
+  animation: dot-in 140ms ease-out;
+}
+
+/* 3) Urilgan dona kichrayib yo‘qoladi, damka toji sakrab chiqadi. */
+.ghost-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  pointer-events: none;
+}
+
+.ghost-cell {
+  display: grid;
+  place-items: center;
+}
+
+@keyframes piece-capture {
+  to {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+.ghost-cell .piece {
+  animation: piece-capture 150ms ease-out forwards;
+}
+
+@keyframes crown-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.crown-pop {
+  animation: crown-pop 220ms ease-out;
+}
+
+/* 4) ☰ menyu chapdan surilib, oynalar kattalashib chiqadi. */
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+}
+
+.app-menu {
+  animation: menu-in 200ms ease-out;
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+
+.acct-overlay {
+  animation: overlay-in 160ms ease-out;
+}
+
+.acct-panel {
+  animation: modal-in 180ms ease-out;
+}
+
+/* 5) Tugma bosilganda yengil ichkariga botadi. */
+button {
+  transition: transform 100ms ease-out;
+}
+
+button:not(.sq):not(:disabled):active {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece-slide,
+  .dot,
+  .ghost-cell .piece,
+  .crown-pop,
+  .app-menu,
+  .acct-overlay,
+  .acct-panel {
+    animation: none;
+  }
+
+  button:not(.sq):not(:disabled):active {
+    transform: none;
   }
 }
