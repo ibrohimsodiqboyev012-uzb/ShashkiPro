@@ -4075,7 +4075,14 @@ html[data-skin='neon'] .piece-black .crown {
    ===================================================================== */
 
 :root {
-  --fit-board: min(94vw, calc(100dvh - 280px));
+  --fit-board: min(94vw, calc(100dvh - 316px));
+}
+
+/* Tor ekranda tugmalar ikkinchi qatorga tushadi — taxta shunga moslashadi. */
+@media (max-width: 357px) {
+  :root {
+    --fit-board: min(94vw, calc(100dvh - 362px));
+  }
 }
 
 /* Status-bar (soat/batareya) va Telegram paneli ostiga kirmasin. */
@@ -4084,29 +4091,55 @@ html[data-skin='neon'] .piece-black .crown {
 }
 
 .app.is-game .topbar {
-  height: auto;
   min-height: 52px;
-  padding-top: calc(6px + env(safe-area-inset-top, 0px));
 }
 
-/* Taxta sahifalarida yuqori panel ixcham: bitta 52px qator. */
+/* Taxta sahifalarida yuqori panel ixcham, lekin barcha tugmalar ochiq. */
 .app.is-game .topbar {
-  flex-wrap: nowrap;
-  gap: 8px;
-  height: 52px;
-  padding: 6px 10px;
+  flex-wrap: wrap;
+  gap: 6px;
+  height: auto;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 4px 6px;
+}
+
+.app.is-game .brand {
+  order: 1;
 }
 
 .app.is-game .brand-text,
 .app.is-game .topbar-stats,
 .app.is-game .hbtn-live,
-.app.is-game .hbtn-premium,
-.app.is-game .hdr-actions .hbtn-icon {
+.app.is-game .hbtn-admin {
   display: none;
 }
 
+.app.is-game .hdr-actions {
+  order: 2;
+  margin-left: auto;
+  gap: 2px;
+  flex: 0 0 auto;
+  width: auto;
+  flex-wrap: nowrap;
+}
+
+.app.is-game .hdr-actions .hbtn-icon {
+  padding: 3px 5px;
+}
+
+.app.is-game .hbtn {
+  padding: 4px 4px;
+  font-size: 11px;
+}
+
+.app.is-game .hbtn-icon {
+  min-width: 28px;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+
 .app.is-game .nav-scroll {
-  flex: 1 1 auto;
+  order: 3;
+  flex: 1 1 100%;
   min-width: 0;
   padding-bottom: 0;
 }
@@ -4122,8 +4155,8 @@ html[data-skin='neon'] .piece-black .crown {
 }
 
 .app.is-game .wallet-btn {
-  padding: 4px 10px;
-  font-size: 12px;
+  padding: 4px 9px;
+  font-size: 11px;
 }
 
 .app.is-game .wallet-btn .wallet-label {
@@ -4301,7 +4334,7 @@ html[data-skin='neon'] .piece-black .crown {
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
   }
 
-  .app.tab-puzzles .puzzle-wrap .board-wrap {
+  .app.tab-puzzles .stage-fixed .puzzle-wrap .board-wrap {
     width: var(--fit-board);
     max-width: 100%;
     flex: 0 0 auto;
