@@ -59,6 +59,9 @@ interface Data {
   games: ArchiveGame[];
 }
 
+/** Taxta sahifalari: yuqori panel ixcham bo‘ladi, taxta ekran bo‘shlig‘ini to‘ldiradi. */
+const GAME_TABS: Tab[] = ['play', 'pvp', 'tv', 'free', 'puzzles'];
+
 const base = import.meta.env.BASE_URL;
 const getJson = <T,>(file: string) => fetch(`${base}data/${file}`).then((r) => r.json() as Promise<T>);
 
@@ -107,18 +110,22 @@ export default function App() {
   useEffect(() => {
     const tg = (window as any).Telegram?.WebApp;
     if (!tg) return;
+    // Eski Telegram versiyalari yangi metodlarni bilmaydi — avval versiyani tekshiramiz.
+    const version = Number.parseFloat(String(tg.version ?? '0')) || 0;
     if (typeof tg.ready === 'function') tg.ready();
     if (typeof tg.expand === 'function') tg.expand();
-    if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+    if (version >= 7.7 && typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
     // Ilova yarim ekranda qolmasin: to‘liq ekranga o‘tamiz.
     const goFullscreen = () => {
       try {
-        if (typeof tg.requestFullscreen === 'function' && tg.isFullscreen !== true) tg.requestFullscreen();
+        if (version >= 8.0 && typeof tg.requestFullscreen === 'function' && tg.isFullscreen !== true) {
+          tg.requestFullscreen();
+        }
       } catch {
         /* eski Telegram versiyasi — expand yetarli */
       }
       try {
-        if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0b0f14');
+        if (version >= 7.3 && typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0b0f14');
       } catch {
         /* rang o‘rnatilmadi */
       }
@@ -181,7 +188,7 @@ export default function App() {
   );
 
   return (
-    <div className={`app tab-${tab}`}>
+    <div className={`app tab-${tab}${GAME_TABS.includes(tab) ? ' is-game' : ''}`}>
       <header className="topbar">
         <div className="brand">
           <div className="logo" aria-hidden="true">

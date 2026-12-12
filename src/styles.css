@@ -3378,8 +3378,8 @@ body.pvp-locked {
 }
 
 .pvp-live-board .board-wrap {
-  width: min(96vw, calc(100dvh - 155px));
-  height: min(96vw, calc(100dvh - 155px));
+  width: var(--fit-board);
+  height: var(--fit-board);
   max-width: 100%;
   max-height: 100%;
   margin: 0 auto;
@@ -4068,4 +4068,323 @@ html[data-skin='neon'] .piece-white .crown {
 }
 html[data-skin='neon'] .piece-black .crown {
   fill: #003340;
+}
+
+/* =====================================================================
+   Bitta ekran: barcha taxta sahifalari (PVP, AI, masala, takror, tomosha)
+   ===================================================================== */
+
+:root {
+  --fit-board: min(96vw, calc(100dvh - 165px));
+}
+
+/* Taxta sahifalarida yuqori panel ixcham: bitta 52px qator. */
+.app.is-game .topbar {
+  flex-wrap: nowrap;
+  gap: 8px;
+  height: 52px;
+  padding: 6px 10px;
+}
+
+.app.is-game .brand-text,
+.app.is-game .topbar-stats,
+.app.is-game .hbtn-live,
+.app.is-game .hbtn-premium,
+.app.is-game .hdr-actions .hbtn-icon {
+  display: none;
+}
+
+.app.is-game .nav-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-bottom: 0;
+}
+
+.app.is-game .nav-seg button {
+  padding: 5px 9px;
+  font-size: 11.5px;
+}
+
+.app.is-game .nav-seg button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.app.is-game .wallet-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.app.is-game .wallet-btn .wallet-label {
+  display: none;
+}
+
+.app.is-game {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.app.is-game .stage {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 6px;
+  overflow: hidden;
+}
+
+/* PVP lobbisi, TV ro‘yxati va erkin doska skroll bo‘lishi mumkin. */
+.app.tab-pvp .stage,
+.app.tab-free .stage {
+  overflow-y: auto;
+}
+
+.app.tab-tv .stage:not(:has(.tv-watch)) {
+  overflow-y: auto;
+}
+
+.app.tab-play .stage,
+.app.tab-puzzles .stage,
+.app.tab-tv .stage {
+  overflow: hidden;
+}
+
+/* Taxta o‘lchovi: barcha sahifalarda bir xil kvadrat. */
+.app.tab-play .board-wrap,
+.app.tab-puzzles .board-wrap,
+.app.tab-free .board-wrap,
+.app.tab-tv .tv-watch .board-wrap,
+.acct-panel.is-wide .board-wrap {
+  width: var(--fit-board);
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0 auto;
+  aspect-ratio: 1 / 1;
+}
+
+@media (max-width: 900px) {
+  /* AI (bot bilan o‘yin) sahifasi */
+  .app.tab-play .play3 {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .app.tab-play .board-col {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 6px;
+  }
+
+  .app.tab-play .board-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 6px;
+  }
+
+  .app.tab-play .board-stage .board-wrap {
+    flex: 0 0 auto;
+  }
+
+  .app.tab-play .actionbar {
+    flex: 0 0 56px;
+  }
+
+  /* Masalalar sahifasi */
+  .app.tab-puzzles .stage-fixed {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 8px 10px 10px;
+  }
+
+  .app.tab-puzzles .puzzle-wrap {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .app.tab-puzzles .puzzle-wrap > .side {
+    display: none;
+  }
+
+  .app.tab-puzzles .puzzle-wrap > .board-col {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .app.tab-puzzles .puzzle-wrap > .board-col > .board-col {
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  /* Pastki tugmalar bitta ixcham qator bo‘lib qoladi. */
+  .app.tab-puzzles .puzzle-actions {
+    flex: 0 0 auto;
+    margin-top: 0;
+    gap: 6px;
+  }
+
+  .app.tab-puzzles .puzzle-actions > span.puzzle-total {
+    display: none;
+  }
+
+  .app.tab-puzzles .puzzle-actions .btn {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+
+  .app.tab-puzzles .puzzle-actions .difficulty button {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  /* Masala paneli: bitta qatorli ixcham sarlavha va holat qatori. */
+  .app.tab-puzzles .puzzle-wrap .spread {
+    gap: 6px;
+  }
+
+  .app.tab-puzzles .puzzle-meta {
+    gap: 4px;
+  }
+
+  .app.tab-puzzles .puzzle-meta .badge-soft {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+
+  .app.tab-puzzles .puzzle-wrap .board-col .row {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .app.tab-puzzles .puzzle-wrap .board-col .row > .chip + .chip {
+    display: none;
+  }
+
+  .app.tab-puzzles .puzzle-wrap .board-col .row .btn {
+    padding: 6px 10px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  /* Xato/yechim xabari taxtani surmaydi — taxta ustida turadi. */
+  .app.tab-puzzles .puzzle-wrap .board-col > .feedback,
+  .app.tab-puzzles .puzzle-wrap .board-col > .tip {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+    z-index: 6;
+    margin: 0;
+    font-size: 11.5px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  }
+
+  .app.tab-puzzles .puzzle-wrap .board-wrap {
+    flex: 0 0 auto;
+  }
+
+  .app.tab-puzzles .puzzle-wrap .board-col > .card {
+    display: none;
+  }
+
+  /* Jonli tomosha: bitta ekran */
+  .app.tab-tv .tv-watch {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    max-width: none;
+    margin: 0;
+    height: 100dvh;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    overflow: hidden;
+    background: #0b0f14;
+  }
+
+  .app.tab-tv .tv-watch > * {
+    flex: 0 0 auto;
+  }
+
+  .app.tab-tv .tv-watch .board-col {
+    flex: 1 1 auto;
+    min-height: 0;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  /* Partiya takrori va tahlil panellari: to‘liq ekran */
+  .acct-panel.is-wide {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .acct-panel.is-wide .acct-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .acct-panel.is-wide .acct-body > * {
+    flex: 0 0 auto;
+  }
+
+  .acct-panel.is-wide .hist-board,
+  .acct-panel.is-wide .qr-grid,
+  .acct-panel.is-wide .review-grid {
+    margin: 0;
+  }
+
+  @supports selector(:has(*)) {
+    /* Faqat taxtali panellar bitta ekranga sig‘adi; ro‘yxatlar skroll bo‘ladi. */
+    .acct-panel.is-wide .acct-body:has(.board-wrap) {
+      overflow: hidden;
+    }
+
+    /* Yurishlar ro‘yxati qolgan joyni oladi va o‘zi ichida skroll bo‘ladi. */
+    .acct-panel.is-wide .acct-body > .card:has(.hist-moves),
+    .acct-panel.is-wide .review-grid > .card {
+      flex: 1 1 0;
+      min-height: 92px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .acct-panel.is-wide .hist-moves,
+    .acct-panel.is-wide .review-moves {
+      flex: 1 1 0;
+      min-height: 0;
+      max-height: none;
+      overflow-y: auto;
+    }
+
+    .acct-panel.is-wide .qr-grid > .card {
+      flex: 1 1 0;
+      min-height: 92px;
+      overflow-y: auto;
+    }
+  }
 }
