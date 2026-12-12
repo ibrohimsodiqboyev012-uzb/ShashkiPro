@@ -113,28 +113,15 @@ export default function App() {
     // Eski Telegram versiyalari yangi metodlarni bilmaydi — avval versiyani tekshiramiz.
     const version = Number.parseFloat(String(tg.version ?? '0')) || 0;
     if (typeof tg.ready === 'function') tg.ready();
+    // Faqat expand(): requestFullscreen() Telegram'ning «Закрыть» panelini
+    // ilova ustiga mindirib, sarlavha va menyularni to‘sib qo‘yardi.
     if (typeof tg.expand === 'function') tg.expand();
     if (version >= 7.7 && typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
-    // Ilova yarim ekranda qolmasin: to‘liq ekranga o‘tamiz.
-    const goFullscreen = () => {
-      try {
-        if (version >= 8.0 && typeof tg.requestFullscreen === 'function' && tg.isFullscreen !== true) {
-          tg.requestFullscreen();
-        }
-      } catch {
-        /* eski Telegram versiyasi — expand yetarli */
-      }
-      try {
-        if (version >= 7.3 && typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0b0f14');
-      } catch {
-        /* rang o‘rnatilmadi */
-      }
-    };
-    goFullscreen();
-    // Ba’zi versiyalar to‘liq ekranni foydalanuvchi teginishidan keyin qabul qiladi.
-    const retry = () => goFullscreen();
-    window.addEventListener('pointerdown', retry, { once: true });
-    return () => window.removeEventListener('pointerdown', retry);
+    try {
+      if (version >= 7.3 && typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0b0f14');
+    } catch {
+      /* rang o‘rnatilmadi */
+    }
   }, []);
   const engine = useEngine();
   const account = useAccount();

@@ -4075,7 +4075,18 @@ html[data-skin='neon'] .piece-black .crown {
    ===================================================================== */
 
 :root {
-  --fit-board: min(96vw, calc(100dvh - 165px));
+  --fit-board: min(94vw, calc(100dvh - 280px));
+}
+
+/* Status-bar (soat/batareya) va Telegram paneli ostiga kirmasin. */
+.topbar {
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+}
+
+.app.is-game .topbar {
+  height: auto;
+  min-height: 52px;
+  padding-top: calc(6px + env(safe-area-inset-top, 0px));
 }
 
 /* Taxta sahifalarida yuqori panel ixcham: bitta 52px qator. */
@@ -4291,6 +4302,8 @@ html[data-skin='neon'] .piece-black .crown {
   }
 
   .app.tab-puzzles .puzzle-wrap .board-wrap {
+    width: var(--fit-board);
+    max-width: 100%;
     flex: 0 0 auto;
   }
 
