@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
 import { setElo, useAccount } from '../lib/account';
 import { touchStreak } from '../lib/streak';
+import { playClick, setSoundOn, soundOn } from '../lib/sound';
 import {
   CONTROLS,
   KIND_UZ,
@@ -66,6 +67,7 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
   const [copied, setCopied] = useState(false);
   const [variant, setVariant] = useState<'standard' | 'idf'>('standard');
   const [searchLabel, setSearchLabel] = useState<string | null>(null);
+  const [sound, setSound] = useState<boolean>(() => soundOn());
   const sending = useRef(false);
   const pulling = useRef(false);
   const versionRef = useRef(0);
@@ -166,6 +168,28 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
       setNote(`🔥 Kunlik streak: ${touched.streak} kun · +${touched.coins} tanga`);
     }
   }, [room?.id, room?.status]);
+
+  // Navbat sizga o‘tganda qisqa signal.
+  const wasMine = useRef(false);
+  useEffect(() => {
+    const mine = room?.status === 'playing' && room.you === room.turn;
+    if (mine && !wasMine.current) playClick();
+    wasMine.current = mine;
+  }, [room?.status, room?.you, room?.turn]);
+
+  // O‘yin paytida sahifa orqada skroll bo‘lmasin.
+  useEffect(() => {
+    if (room?.status !== 'playing') return;
+    document.body.classList.add('pvp-locked');
+    return () => document.body.classList.remove('pvp-locked');
+  }, [room?.status]);
+
+  const toggleSound = () => {
+    const next = !sound;
+    setSound(next);
+    setSoundOn(next);
+    if (next) playClick();
+  };
 
   const pos = useMemo(() => (room ? parseFen(room.fen) : null), [room?.fen]);
 
@@ -409,21 +433,83 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
   const topActive = running && ((room.you === 'black' && room.turn === 'white') || (room.you !== 'black' && room.turn === 'black'));
   const bottomActive = running && !topActive;
 
+  // Durranggacha qolgan yurishlar — kichik ekranda ogohlantirish uchun.
+  const liveTotal = room.totalPieces ?? 0;
+  const liveRemaining = Math.min(
+    30 - (room.quietPlies ?? 0),
+    liveTotal <= 3 ? 10 - (room.nocapPlies ?? 0) : Infinity,
+  );
+  const liveNote =
+    drawNote ?? (liveRemaining > 0 && liveRemaining <= 5 ? `⏳ Durranggacha: ${liveRemaining} yurish qoldi` : null);
+
+  /** O‘yin paytida: bitta ekran — kompakt panel, katta taxta, pastki tugmalar. */
+  if (room.status === 'playing') {
+    return (
+      <div className="pvp-live">
+        {room.drawOffer === 'them' ? (
+          <div className="pvp-live-banner">
+            <b>Raqibingiz durrang taklif qildi. Qabul qilasizmi?</b>
+            <div className="row" style={{ marginTop: 8 }}>
+              <button className="btn btn-primary btn-mini" onClick={() => void answerDraw(true)}>
+                ✅ Qabul qilish
+              </button>
+              <button className="btn btn-mini" onClick={() => void answerDraw(false)}>
+                ❌ Rad etish
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        <header className="pvp-live-top">
+          <div className={`pl ${topActive ? 'on' : ''}`}>
+            <span className="pl-name">{topName ?? 'Kutilmoqda…'}</span>
+            <b className="pl-clock">{clockText(topLeft)}</b>
+          </div>
+          <div className={`pl ${bottomActive ? 'on' : ''}`}>
+            <span className="pl-name">{bottomName ?? 'Siz'}</span>
+            <b className="pl-clock">{clockText(bottomLeft)}</b>
+          </div>
+        </header>
+
+        <div className="pvp-live-board">
+          <Board
+            fen={room.fen}
+            onMove={myTurn ? (m) => void onMove(m) : undefined}
+            flipped={room.you === 'black'}
+            interactive={myTurn}
+          />
+        </div>
+
+        <footer className="pvp-live-foot">
+          <button onClick={() => void quit()} title="Xonadan chiqish">
+            ⬅️ Orqaga
+          </button>
+          <button
+            onClick={() => void askDraw()}
+            disabled={room.drawOffer !== null || submitting}
+            title="Durrang taklif qilish"
+          >
+            {room.drawOffer === 'you' ? '⏳ Taklif' : '🤝 Durang'}
+          </button>
+          <button
+            className="danger"
+            onClick={() => void resignRoom(room.id).then((r) => r.room && apply(r.room))}
+            title="Taslim bo‘lish"
+          >
+            🏳️ Taslim
+          </button>
+          <button onClick={toggleSound} aria-pressed={sound} title="Ovoz">
+            {sound ? '🔊 Ovoz' : '🔇 Ovoz'}
+          </button>
+        </footer>
+
+        {liveNote ? <span className="pvp-live-note">{liveNote}</span> : null}
+      </div>
+    );
+  }
+
   return (
     <div className="pvp-game">
-      {room.status === 'playing' && room.drawOffer === 'them' ? (
-        <div className="card draw-banner">
-          <b>Raqibingiz durrang taklif qildi. Qabul qilasizmi?</b>
-          <div className="row" style={{ marginTop: 8 }}>
-            <button className="btn btn-primary" onClick={() => void answerDraw(true)}>
-              ✅ Qabul qilish
-            </button>
-            <button className="btn" onClick={() => void answerDraw(false)}>
-              ❌ Rad etish
-            </button>
-          </div>
-        </div>
-      ) : null}
       <div className="pvp-bar">
         <div className="pvp-code">
           <span className="tiny muted">Xona</span>
@@ -472,7 +558,7 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
 
       <div className="side">
         <div className="card">
-          <h3>{room.status === 'waiting' ? 'Raqib kutilmoqda' : room.status === 'finished' ? 'Natija' : 'Holat'}</h3>
+          <h3>{room.status === 'waiting' ? 'Raqib kutilmoqda' : 'Natija'}</h3>
           {room.status === 'waiting' ? (
             <>
               <p className="small muted" style={{ marginTop: 0 }}>
@@ -480,11 +566,6 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
               </p>
               <div className="pvp-big-code">{room.id}</div>
             </>
-          ) : null}
-          {room.status === 'playing' ? (
-            <p className="small" style={{ marginTop: 0 }}>
-              {myTurn ? 'Sizning navbatingiz.' : 'Raqib o‘ylayapti…'}
-            </p>
           ) : null}
           {room.status === 'finished' ? (
             <>
@@ -510,27 +591,6 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
           ) : null}
           {note ? <span className="acct-msg bad">{note}</span> : null}
         </div>
-
-        {room.status === 'playing' ? (
-          <div className="card">
-            <button
-              className="btn btn-mini"
-              style={{ width: '100%' }}
-              disabled={room.drawOffer !== null || submitting}
-              onClick={() => void askDraw()}
-            >
-              {room.drawOffer === 'you' ? 'Taklif yuborildi…' : '🤝 Durrang taklif qilish'}
-            </button>
-            {drawNote ? <span className="acct-msg muted">{drawNote}</span> : null}
-            <button
-              className="btn btn-mini"
-              style={{ width: '100%', marginTop: 8 }}
-              onClick={() => void resignRoom(room.id).then((r) => r.room && apply(r.room))}
-            >
-              Taslim bo‘lish
-            </button>
-          </div>
-        ) : null}
       </div>
     </div>
   );

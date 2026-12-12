@@ -106,11 +106,28 @@ export default function App() {
 
   useEffect(() => {
     const tg = (window as any).Telegram?.WebApp;
-    if (tg) {
-      if (typeof tg.ready === 'function') tg.ready();
-      if (typeof tg.expand === 'function') tg.expand();
-      if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
-    }
+    if (!tg) return;
+    if (typeof tg.ready === 'function') tg.ready();
+    if (typeof tg.expand === 'function') tg.expand();
+    if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+    // Ilova yarim ekranda qolmasin: to‘liq ekranga o‘tamiz.
+    const goFullscreen = () => {
+      try {
+        if (typeof tg.requestFullscreen === 'function' && tg.isFullscreen !== true) tg.requestFullscreen();
+      } catch {
+        /* eski Telegram versiyasi — expand yetarli */
+      }
+      try {
+        if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0b0f14');
+      } catch {
+        /* rang o‘rnatilmadi */
+      }
+    };
+    goFullscreen();
+    // Ba’zi versiyalar to‘liq ekranni foydalanuvchi teginishidan keyin qabul qiladi.
+    const retry = () => goFullscreen();
+    window.addEventListener('pointerdown', retry, { once: true });
+    return () => window.removeEventListener('pointerdown', retry);
   }, []);
   const engine = useEngine();
   const account = useAccount();
