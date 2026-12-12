@@ -216,29 +216,17 @@ export default function App() {
         </div>
 
         <div className="hdr-actions">
-          <button
-            className={`wallet-btn ${account.pro ? 'is-pro' : ''}`}
-            onClick={() => setPanel('profile')}
-            title="Profilni ochish"
-            aria-label={`Profil: ${account.name || 'ism yo‘q'}, ${account.coins} tanga`}
+          {/* Balans: bosilmaydigan ko‘rsatkich. Profil faqat ☰ menyudan ochiladi. */}
+          <div
+            className={`wallet-balance ${account.pro ? 'is-pro' : ''}`}
+            aria-label={`Balans: ${account.coins} tanga`}
           >
-            {isGame ? (
-              <span className="coin-dot" aria-hidden="true">
-                🪙
-              </span>
-            ) : account.name ? (
-              <span className="avatar-dot" aria-hidden="true">
-                {account.name.slice(0, 1).toUpperCase()}
-              </span>
-            ) : (
-              <span className="coin-dot" aria-hidden="true">
-                ◉
-              </span>
-            )}
+            <span className="coin-dot" aria-hidden="true">
+              🪙
+            </span>
             <b>{account.coins.toLocaleString()}</b>
-            <span className="wallet-label">Profil</span>
             {account.pro ? <span className="pro-pill">PRO</span> : null}
-          </button>
+          </div>
 
           <button
             className={`hbtn hbtn-live ${tab === 'tv' ? 'is-on' : ''}`}
@@ -273,10 +261,20 @@ export default function App() {
         </div>
       </header>
 
-      {menu && isGame ? (
+      {menu ? (
         <>
           <div className="menu-backdrop" onClick={() => setMenu(false)} />
           <div className="app-menu" role="menu" aria-label="Menyu">
+            <button
+              type="button"
+              className="app-menu-profile"
+              onClick={() => {
+                setMenu(false);
+                setPanel('profile');
+              }}
+            >
+              👤 Profil
+            </button>
             <div className="app-menu-grid">
               {TABS.map((t) => (
                 <button

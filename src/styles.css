@@ -2878,7 +2878,7 @@ body {
 
 /* ------------------------------------------------------------- hisob */
 
-.wallet-btn {
+.wallet-balance {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -2890,29 +2890,17 @@ body {
   font-family: inherit;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
+  cursor: default;
+  user-select: none;
   white-space: nowrap;
 }
 
-.wallet-btn:hover,
-.wallet-btn.is-pro {
+.wallet-balance.is-pro {
   border-color: rgba(230, 188, 120, 0.45);
   background: rgba(230, 188, 120, 0.1);
 }
 
-.wallet-btn .wallet-label {
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.wallet-btn:hover .wallet-label,
-.wallet-btn.is-pro .wallet-label {
-  color: var(--accent);
-}
-
-.wallet-btn .coin-dot {
+.wallet-balance .coin-dot {
   color: #e8b65a;
   font-size: 12px;
   line-height: 1;
@@ -3054,7 +3042,6 @@ textarea.acct-input {
   color: var(--muted);
 }
 
-.wallet-btn .avatar-dot,
 .acct-avatar {
   display: grid;
   place-items: center;
@@ -3062,12 +3049,6 @@ textarea.acct-input {
   background: linear-gradient(150deg, #f0cb8c, #d9a95f);
   color: #14181f;
   font-weight: 800;
-}
-
-.wallet-btn .avatar-dot {
-  width: 20px;
-  height: 20px;
-  font-size: 11px;
 }
 
 .acct-profile {
@@ -3587,7 +3568,7 @@ body.pvp-locked {
 }
 
 .hbtn,
-.wallet-btn {
+.wallet-balance {
   font-size: 12px;
   padding: 6px 10px;
   border-radius: 8px;
@@ -4147,18 +4128,14 @@ html[data-skin='neon'] .piece-black .crown {
   flex-wrap: nowrap;
 }
 
-.app.is-game .wallet-btn {
+.app.is-game .wallet-balance {
   padding: 5px 12px;
   font-size: 13px;
 }
 
-.app.is-game .wallet-btn .wallet-label {
-  display: none;
-}
-
-/* ☰ tugmasi faqat taxta sahifalarida ko‘rinadi. */
+/* ☰ tugmasi: menyu (va Profil) hamma sahifada shu yerdan ochiladi. */
 .menu-btn {
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 36px;
@@ -4170,10 +4147,6 @@ html[data-skin='neon'] .piece-black .crown {
   color: var(--text);
   font-size: 18px;
   line-height: 1;
-}
-
-.app.is-game .menu-btn {
-  display: inline-flex;
 }
 
 .menu-backdrop {
@@ -4197,6 +4170,20 @@ html[data-skin='neon'] .piece-black .crown {
   border-radius: 16px;
   background: #121721;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.app-menu-profile {
+  width: 100%;
+  padding: 11px 10px;
+  border: 1px solid rgba(230, 188, 120, 0.45);
+  border-radius: 10px;
+  background: rgba(230, 188, 120, 0.1);
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
 }
 
 .app-menu-grid {
