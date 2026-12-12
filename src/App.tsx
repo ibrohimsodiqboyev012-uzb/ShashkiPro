@@ -105,6 +105,7 @@ export default function App() {
   const [pvpCode, setPvpCode] = useState<string | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [quickId, setQuickId] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
   const arrowTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -113,8 +114,7 @@ export default function App() {
     // Eski Telegram versiyalari yangi metodlarni bilmaydi — avval versiyani tekshiramiz.
     const version = Number.parseFloat(String(tg.version ?? '0')) || 0;
     if (typeof tg.ready === 'function') tg.ready();
-    // Faqat expand(): requestFullscreen() Telegram'ning «Закрыть» panelini
-    // ilova ustiga mindirib, sarlavha va menyularni to‘sib qo‘yardi.
+    // Faqat expand(): to‘liq ekran rejimi sarlavhani Telegram paneli ostiga olib qo‘yardi.
     if (typeof tg.expand === 'function') tg.expand();
     if (version >= 7.7 && typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
     try {
@@ -174,9 +174,20 @@ export default function App() {
     [data],
   );
 
+  const isGame = GAME_TABS.includes(tab);
+
   return (
-    <div className={`app tab-${tab}${GAME_TABS.includes(tab) ? ' is-game' : ''}`}>
+    <div className={`app tab-${tab}${isGame ? ' is-game' : ''}`}>
       <header className="topbar">
+        <button
+          type="button"
+          className="menu-btn"
+          onClick={() => setMenu((open) => !open)}
+          aria-label="Menyu"
+          aria-expanded={menu}
+        >
+          ☰
+        </button>
         <div className="brand">
           <div className="logo" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -211,7 +222,11 @@ export default function App() {
             title="Profilni ochish"
             aria-label={`Profil: ${account.name || 'ism yo‘q'}, ${account.coins} tanga`}
           >
-            {account.name ? (
+            {isGame ? (
+              <span className="coin-dot" aria-hidden="true">
+                🪙
+              </span>
+            ) : account.name ? (
               <span className="avatar-dot" aria-hidden="true">
                 {account.name.slice(0, 1).toUpperCase()}
               </span>
@@ -257,6 +272,64 @@ export default function App() {
           ))}
         </div>
       </header>
+
+      {menu && isGame ? (
+        <>
+          <div className="menu-backdrop" onClick={() => setMenu(false)} />
+          <div className="app-menu" role="menu" aria-label="Menyu">
+            <div className="app-menu-grid">
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  className={tab === t.id ? 'active' : ''}
+                  onClick={() => {
+                    setTab(t.id);
+                    setMenu(false);
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div className="app-menu-row">
+              <button
+                onClick={() => {
+                  setMenu(false);
+                  setPanel('premium');
+                }}
+              >
+                💎 Premium
+              </button>
+              <button
+                onClick={() => {
+                  setMenu(false);
+                  setPanel('promo');
+                }}
+              >
+                🎁 Promokod
+              </button>
+              <button
+                onClick={() => {
+                  setMenu(false);
+                  setPanel('feedback');
+                }}
+              >
+                💬 Izoh
+              </button>
+              {admin ? (
+                <button
+                  onClick={() => {
+                    setMenu(false);
+                    setPanel('admin');
+                  }}
+                >
+                  ⚙️ Sozlamalar
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </>
+      ) : null}
 
       <main
         className={

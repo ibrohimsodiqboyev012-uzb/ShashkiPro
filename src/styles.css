@@ -2398,10 +2398,62 @@ body {
   cursor: pointer;
 }
 
+/* Toggle switch: yashirin checkbox + chizilgan kapsula. */
+.switch {
+  position: relative;
+  padding-left: 54px;
+  min-height: 26px;
+}
+
 .switch input {
-  accent-color: var(--accent);
-  width: 15px;
-  height: 15px;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.switch::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #334155;
+  transition: background 0.18s ease;
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translate(0, -50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: transform 0.18s ease;
+}
+
+.switch:has(input:checked)::before {
+  background: #f59e0b;
+}
+
+.switch:has(input:checked)::after {
+  transform: translate(20px, -50%);
+}
+
+.switch:has(input:focus-visible)::before {
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35);
+}
+
+.switch.is-locked::before {
+  opacity: 0.5;
 }
 
 .switch.is-locked {
@@ -4075,14 +4127,7 @@ html[data-skin='neon'] .piece-black .crown {
    ===================================================================== */
 
 :root {
-  --fit-board: min(94vw, calc(100dvh - 316px));
-}
-
-/* Tor ekranda tugmalar ikkinchi qatorga tushadi — taxta shunga moslashadi. */
-@media (max-width: 357px) {
-  :root {
-    --fit-board: min(94vw, calc(100dvh - 362px));
-  }
+  --fit-board: min(94vw, calc(100dvh - 292px));
 }
 
 /* Status-bar (soat/batareya) va Telegram paneli ostiga kirmasin. */
@@ -4094,73 +4139,115 @@ html[data-skin='neon'] .piece-black .crown {
   min-height: 52px;
 }
 
-/* Taxta sahifalarida yuqori panel ixcham, lekin barcha tugmalar ochiq. */
+/* Taxta sahifalarida yuqori panel bitta qator: ☰ va tangalar. */
 .app.is-game .topbar {
-  flex-wrap: wrap;
-  gap: 6px;
-  height: auto;
-  padding: calc(6px + env(safe-area-inset-top, 0px)) 4px 6px;
+  flex-wrap: nowrap;
+  gap: 8px;
+  height: 52px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
 }
 
-.app.is-game .brand {
-  order: 1;
-}
-
-.app.is-game .brand-text,
+.app.is-game .brand,
+.app.is-game .nav-scroll,
 .app.is-game .topbar-stats,
-.app.is-game .hbtn-live,
-.app.is-game .hbtn-admin {
+.app.is-game .hbtn {
   display: none;
 }
 
 .app.is-game .hdr-actions {
-  order: 2;
   margin-left: auto;
-  gap: 2px;
-  flex: 0 0 auto;
-  width: auto;
+  gap: 6px;
   flex-wrap: nowrap;
 }
 
-.app.is-game .hdr-actions .hbtn-icon {
-  padding: 3px 5px;
-}
-
-.app.is-game .hbtn {
-  padding: 4px 4px;
-  font-size: 11px;
-}
-
-.app.is-game .hbtn-icon {
-  min-width: 28px;
-  padding: 4px 6px;
-  font-size: 13px;
-}
-
-.app.is-game .nav-scroll {
-  order: 3;
-  flex: 1 1 100%;
-  min-width: 0;
-  padding-bottom: 0;
-}
-
-.app.is-game .nav-seg button {
-  padding: 5px 9px;
-  font-size: 11.5px;
-}
-
-.app.is-game .nav-seg button svg {
-  width: 14px;
-  height: 14px;
-}
-
 .app.is-game .wallet-btn {
-  padding: 4px 9px;
-  font-size: 11px;
+  padding: 5px 12px;
+  font-size: 13px;
 }
 
 .app.is-game .wallet-btn .wallet-label {
   display: none;
+}
+
+/* ☰ tugmasi faqat taxta sahifalarida ko‘rinadi. */
+.menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.app.is-game .menu-btn {
+  display: inline-flex;
+}
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(4, 6, 10, 0.55);
+}
+
+.app-menu {
+  position: fixed;
+  top: calc(56px + env(safe-area-inset-top, 0px));
+  left: 8px;
+  right: 8px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: #121721;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.app-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.app-menu-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.app-menu-grid button,
+.app-menu-row button {
+  min-width: 0;
+  padding: 9px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-menu-grid button.active,
+.app-menu-row button:hover {
+  border-color: rgba(230, 188, 120, 0.55);
+  background: rgba(230, 188, 120, 0.12);
+  color: var(--accent);
 }
 
 .app.is-game {
