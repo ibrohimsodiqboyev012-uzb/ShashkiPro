@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
 import { setElo, useAccount } from '../lib/account';
+import { touchStreak } from '../lib/streak';
 import {
   CONTROLS,
   KIND_UZ,
@@ -43,13 +44,15 @@ function resultText(room: PvpRoom): string {
 }
 
 interface Props {
-  /** «O‘yinni tahlil qilish»: tarixni shu o‘yin bilan ochadi. */
-  onAnalyze: (id: string) => void;
+  /** Bot havolasidan kelgan xona kodi (guruhdagi /play jangi). */
+  initialRoom?: string | null;
+  /** «Partiyani tahlil qilish»: tezkor tahlil oynasi. */
+  onQuickReview: (id: string) => void;
   /** Tarix ro‘yxatini ochadi. */
   onHistory: () => void;
 }
 
-export function Pvp({ onAnalyze, onHistory }: Props) {
+export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
   const wallet = useAccount();
   const [room, setRoom] = useState<PvpRoom | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -89,6 +92,20 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
       if (elo !== null) setElo(elo);
     });
   }, []);
+
+  // Bot havolasi yoki Arena bilan kelgan xonaga avtomatik kirish (har kod uchun bir marta).
+  const autoJoined = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialRoom || autoJoined.current === initialRoom) return;
+    autoJoined.current = initialRoom;
+    void (async () => {
+      setBusy(true);
+      const res = await joinRoom(initialRoom, wallet.name);
+      setBusy(false);
+      if (res.ok && res.room) apply(res.room);
+      else setNote(res.message ?? 'Xonaga qo‘shilib bo‘lmadi.');
+    })();
+  }, [initialRoom, apply, wallet.name]);
 
   // Soatni ko'rsatish uchun mayda qadam.
   useEffect(() => {
@@ -137,6 +154,18 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [room?.id, room?.status, apply]);
+
+  // Kunlik streak: tugagan o'yin shu kunning faolligi hisoblanadi.
+  const streakRoom = useRef<string | null>(null);
+  useEffect(() => {
+    if (!room || room.status !== 'finished') return;
+    if (streakRoom.current === room.id) return;
+    streakRoom.current = room.id;
+    const touched = touchStreak();
+    if (touched.coins > 0) {
+      setNote(`🔥 Kunlik streak: ${touched.streak} kun · +${touched.coins} tanga`);
+    }
+  }, [room?.id, room?.status]);
 
   const pos = useMemo(() => (room ? parseFen(room.fen) : null), [room?.fen]);
 
@@ -467,9 +496,12 @@ export function Pvp({ onAnalyze, onHistory }: Props) {
               <button
                 className="btn btn-primary"
                 style={{ width: '100%', marginBottom: 8 }}
-                onClick={() => onAnalyze(room.id)}
+                onClick={() => onQuickReview(room.id)}
               >
-                🔍 O‘yinni tahlil qilish
+                📊 Partiyani tahlil qilish
+              </button>
+              <button className="btn" style={{ width: '100%', marginBottom: 8 }} onClick={onHistory}>
+                📜 O‘yinlar tarixi
               </button>
               <button className="btn" style={{ width: '100%' }} onClick={() => void quit()}>
                 Yangi o‘yin

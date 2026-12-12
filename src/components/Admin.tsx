@@ -17,6 +17,23 @@ interface CodeRow {
 
 type Note = { ok: boolean; text: string } | null;
 
+export interface TournamentRow {
+  id: string;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+  durationMin: number;
+  prizeElo: number;
+  prizeTitle: string | null;
+  finishedAt: string | null;
+}
+
+/** `datetime-local` uchun mahalliy vaqt (YYYY-MM-DDTHH:mm). */
+function toLocalInput(ms: number): string {
+  const date = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
+  return date.toISOString().slice(0, 16);
+}
+
 export interface FeedbackRow {
   id: number;
   createdAt: string;
@@ -46,6 +63,8 @@ async function adminCall(payload: Record<string, unknown>): Promise<{
   tursoKeys?: string[];
   v?: string;
   items?: FeedbackRow[];
+  tournaments?: TournamentRow[];
+  tournament?: TournamentRow;
 }> {
   try {
     const res = await fetch('/api/admin', {
@@ -64,6 +83,8 @@ async function adminCall(payload: Record<string, unknown>): Promise<{
           envInfo?: { url: boolean; token: boolean };
           tursoKeys?: string[];
           items?: FeedbackRow[];
+          tournaments?: TournamentRow[];
+          tournament?: TournamentRow;
         }
       | null;
     if (!res.ok || !data?.ok) {
@@ -78,6 +99,8 @@ async function adminCall(payload: Record<string, unknown>): Promise<{
       envInfo: data.envInfo,
       tursoKeys: data.tursoKeys,
       items: data.items,
+      tournaments: data.tournaments,
+      tournament: data.tournament,
     };
   } catch {
     return { ok: false, message: 'Serverga ulanib bo‘lmadi.' };
@@ -95,7 +118,7 @@ const fmtDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('uz-UZ', { year: 'numeric', month: '2-digit', day: '2-digit' }) : '—';
 
 /** Admin panel: promokod yaratish, o'chirish va ro'yxat. */
-export function Admin({ onClose, onCombos }: { onClose: () => void; onCombos: () => void }) {
+export function Admin({ onClose, onCombos, onReels }: { onClose: () => void; onCombos: () => void; onReels: () => void }) {
   const [rows, setRows] = useState<CodeRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
@@ -111,6 +134,12 @@ export function Admin({ onClose, onCombos }: { onClose: () => void; onCombos: ()
   const [maxUses, setMaxUses] = useState('100');
   const [expiresInDays, setExpiresInDays] = useState('30');
   const [customCode, setCustomCode] = useState('');
+  const [tournaments, setTournaments] = useState<TournamentRow[]>([]);
+  const [tName, setTName] = useState('ShashkiPro Arena');
+  const [tStart, setTStart] = useState(() => toLocalInput(Date.now() + 3_600_000));
+  const [tDuration, setTDuration] = useState('60');
+  const [tPrize, setTPrize] = useState('50');
+  const [tTitle, setTTitle] = useState('Hafta Chempioni');
 
   const reload = useCallback(async () => {
     const res = await adminCall({ action: 'list' });
@@ -137,6 +166,36 @@ export function Admin({ onClose, onCombos }: { onClose: () => void; onCombos: ()
   useEffect(() => {
     void loadFeedback();
   }, [loadFeedback]);
+
+  const loadTournaments = useCallback(async () => {
+    const res = await adminCall({ action: 'tournaments' });
+    if (res.ok) setTournaments(res.tournaments ?? []);
+  }, []);
+
+  useEffect(() => {
+    void loadTournaments();
+  }, [loadTournaments]);
+
+  const createTournament = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    const res = await adminCall({
+      action: 'tournament-create',
+      name: tName,
+      startsAt: new Date(tStart).toISOString(),
+      durationMin: Number(tDuration),
+      prizeElo: Number(tPrize),
+      prizeTitle: tTitle,
+    });
+    setBusy(false);
+    if (!res.ok) {
+      setNote({ ok: false, text: res.message ?? 'Turnir yaratilmadi.' });
+      return;
+    }
+    setNote({ ok: true, text: `Turnir yaratildi: ${res.tournament?.name ?? tName}` });
+    await loadTournaments();
+  };
 
   const create = async () => {
     if (busy) return;
@@ -183,6 +242,9 @@ export function Admin({ onClose, onCombos }: { onClose: () => void; onCombos: ()
       <div className="row" style={{ marginBottom: 10 }}>
         <button className="btn btn-mini" onClick={onCombos}>
           📋 Kombinatsion o‘yinlar
+        </button>
+        <button className="btn btn-mini btn-primary" onClick={onReels}>
+          🎬 Gold Reels Yasash
         </button>
       </div>
       <div className="acct-sec">
@@ -303,6 +365,84 @@ export function Admin({ onClose, onCombos }: { onClose: () => void; onCombos: ()
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="acct-sec">
+        <h4>🏟 Turnir yaratish ({tournaments.length})</h4>
+        <div className="admin-grid">
+          <label className="admin-field">
+            <span className="tiny muted">Nomi</span>
+            <input
+              className="acct-input"
+              value={tName}
+              maxLength={80}
+              onChange={(e) => setTName(e.target.value)}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Boshlanish vaqti</span>
+            <input
+              className="acct-input"
+              type="datetime-local"
+              value={tStart}
+              onChange={(e) => setTStart(e.target.value)}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Davomiyligi, daqiqa</span>
+            <input
+              className="acct-input"
+              inputMode="numeric"
+              value={tDuration}
+              onChange={(e) => setTDuration(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Mukofot ELO (1-o‘rin)</span>
+            <input
+              className="acct-input"
+              inputMode="numeric"
+              value={tPrize}
+              onChange={(e) => setTPrize(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Mukofot unvoni (nishon)</span>
+            <input
+              className="acct-input"
+              value={tTitle}
+              maxLength={40}
+              onChange={(e) => setTTitle(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="row">
+          <button className="btn btn-primary" onClick={() => void createTournament()} disabled={busy}>
+            {busy ? 'Yaratilmoqda…' : 'Turnir yaratish'}
+          </button>
+          <button className="btn btn-mini" onClick={() => void loadTournaments()}>
+            Yangilash
+          </button>
+        </div>
+        <div className="admin-list" style={{ marginTop: 10 }}>
+          {tournaments.map((row) => (
+            <div className="admin-row" key={row.id}>
+              <div className="admin-row-main">
+                <b>{row.name}</b>
+                <span className="tiny muted">
+                  {new Date(row.startsAt).toLocaleString('uz-UZ', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}{' '}
+                  · {row.durationMin} daq · +{row.prizeElo} ELO · {row.finishedAt ? 'tugagan' : 'reja'}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="tiny muted">Har yakshanba 21:00 (Toshkent) da «Hafta Chempioni Kubogi» o‘zi yaratiladi.</p>
       </div>
 
       <span className="tiny muted">

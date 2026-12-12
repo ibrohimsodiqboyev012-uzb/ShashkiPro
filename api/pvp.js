@@ -18,7 +18,9 @@
  * uchun ishlab chiqarishda baza kerak.
  */
 import crypto from 'node:crypto';
+import { announceChallengeResult } from './_botdata.js';
 import { START_ELO, nextElo, outcomeOf, pickWaiting } from './_elo.js';
+import { arenaOpen, createArenaRoom, findArenaRoom, isArenaJoined, recordArenaResult } from './_tournament.js';
 import { ensureSchema, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { verifyInitData } from './_tg.js';
 
@@ -255,6 +257,18 @@ async function finishRoom(room, result, reason) {
   const ranked = settled.rated ? settled : { ...settled, rated: 1 };
   await saveHistory(ranked, reason);
   await saveRoom(ranked);
+  // Guruhdagi /play jangi bo'lsa, natijani guruhga e'lon qilamiz.
+  try {
+    await announceChallengeResult(ranked);
+  } catch {
+    /* e'lon yuborilmasa ham o'yin natijasi saqlanadi */
+  }
+  // Arena turniri o'yini bo'lsa, ochko yoziladi.
+  try {
+    await recordArenaResult(ranked);
+  } catch {
+    /* ochko yozilmasa ham o'yin natijasi saqlanadi */
+  }
   return ranked;
 }
 
@@ -697,6 +711,43 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, matched: action === 'quick' ? false : undefined, room: view(room, me.pid) });
   }
 
+  // Arena: turnirdagi bo'sh raqibni topadi yoki o'zi navbatga turadi.
+  if (action === 'arena') {
+    const tournamentId = String(body.tournament ?? '').trim().slice(0, 60);
+    const open = await arenaOpen(tournamentId);
+    if (!open.ok) {
+      return res.status(409).json({ ok: false, error: open.error, message: open.message });
+    }
+    if (!(await isArenaJoined(tournamentId, me.pid))) {
+      return res.status(409).json({ ok: false, error: 'not-joined', message: 'Avval turnirga qo‘shiling.' });
+    }
+
+    const waitingId = await findArenaRoom(tournamentId, me.pid);
+    if (waitingId) {
+      const waiting = await loadRoom(waitingId);
+      if (waiting && waiting.status === 'waiting' && !waiting.black && waiting.white !== me.pid) {
+        waiting.black = me.pid;
+        waiting.black_name = me.name;
+        waiting.black_elo = await ratingOf(me.pid);
+        waiting.status = 'playing';
+        waiting.turn_at = new Date().toISOString();
+        await saveRoom(waiting);
+        return res.status(200).json({ ok: true, matched: true, room: view(waiting, me.pid) });
+      }
+    }
+
+    let id = roomCode();
+    for (let i = 0; i < 5; i += 1) {
+      if (!(await loadRoom(id))) break;
+      id = roomCode();
+    }
+    const myElo = await ratingOf(me.pid);
+    const room = newRoom(id, me, 3, 2000, myElo, { isPrivate: true });
+    await saveRoom(room);
+    await createArenaRoom(room.id, tournamentId);
+    return res.status(200).json({ ok: true, matched: false, room: view(room, me.pid) });
+  }
+
   if (action === 'rating') {
     const elo = await ratingOf(me.pid);
     return res.status(200).json({ ok: true, elo });
@@ -942,4 +993,239 @@ function sweep() {
   for (const [id, room] of mem) {
     if (now - Date.parse(room.created_at) > ROOM_TTL) mem.delete(id);
   }
+}
+
+/* --- Shashka TV (tomoshabin rejimi) -------------------------------------- */
+
+/** Jonli ommaviy partiyalar: eng yuqori ELO juftligi birinchi turadi. */
+export async function liveRooms(limit = 20) {
+  const take = Math.max(1, Math.min(50, Number(limit) || 20));
+  const rowToGame = ([id, whiteName, blackName, whiteElo, blackElo, minutes, incMs, fen, turn, moves, lastMoveAt]) => ({
+    id: String(id),
+    white: whiteName ?? 'Oq',
+    black: blackName ?? 'Qora',
+    whiteElo: Number(whiteElo) || START_ELO,
+    blackElo: Number(blackElo) || START_ELO,
+    minutes: Number(minutes) || 5,
+    inc: Math.round(Number(incMs ?? 0) / 1000),
+    fen: String(fen ?? START_FEN),
+    turn: turn === 'black' ? 'black' : 'white',
+    moveCount: safeMoves(moves).length,
+    lastMoveAt: lastMoveAt ?? null,
+  });
+  // Tashlab ketilgan (zombi) xonalar ko'rinmasin: 90 daqiqa harakatsiz.
+  const since = new Date(Date.now() - 90 * 60_000).toISOString();
+  if (await db()) {
+    const res = await sql(
+      `SELECT id, white_name, black_name, white_elo, black_elo, minutes, inc_ms, fen, turn, moves, last_move_at
+       FROM pvp_rooms
+       WHERE status = 'playing' AND is_private = 0 AND COALESCE(last_move_at, created_at) > ?
+       ORDER BY (COALESCE(white_elo, ${START_ELO}) + COALESCE(black_elo, ${START_ELO})) DESC
+       LIMIT ${take}`,
+      [since],
+    );
+    return res.ok ? res.rows.map(rowToGame) : [];
+  }
+  return [...mem.values()]
+    .filter(
+      (room) =>
+        room.status === 'playing' &&
+        !room.is_private &&
+        Date.parse(room.last_move_at ?? room.created_at) > Date.now() - 90 * 60_000,
+    )
+    .sort(
+      (a, b) =>
+        Number(b.white_elo ?? START_ELO) +
+        Number(b.black_elo ?? START_ELO) -
+        (Number(a.white_elo ?? START_ELO) + Number(a.black_elo ?? START_ELO)),
+    )
+    .slice(0, take)
+    .map((room) =>
+      rowToGame([
+        room.id,
+        room.white_name,
+        room.black_name,
+        room.white_elo,
+        room.black_elo,
+        room.minutes,
+        room.inc_ms,
+        room.fen,
+        room.turn,
+        JSON.stringify(room.moves ?? []),
+        room.last_move_at,
+      ]),
+    );
+}
+
+/** Bitta xona tomoshabin uchun (yurishlar, soat, oxirgi yurish). */
+export async function spectatorView(id) {
+  const room = await loadRoom(String(id ?? '').toUpperCase().slice(0, 8));
+  if (!room) return null;
+  const live = tick(room);
+  const log = live.move_log ?? [];
+  const last = log.length ? log[log.length - 1] : null;
+  return {
+    id: live.id,
+    fen: live.fen,
+    turn: live.turn,
+    moveCount: (live.moves ?? []).length,
+    white: live.white_name ?? 'Oq',
+    black: live.black_name ?? 'Qora',
+    whiteElo: Number(live.white_elo) || START_ELO,
+    blackElo: Number(live.black_elo) || START_ELO,
+    minutes: Number(live.minutes) || 5,
+    inc: Math.round(Number(live.inc_ms ?? 0) / 1000),
+    whiteLeft: live.white_ms,
+    blackLeft: live.black_ms,
+    turnAt: live.turn_at,
+    status: live.status,
+    result: live.result ?? null,
+    lastMove: last
+      ? { from: last.from, to: last.to, path: last.path, captured: last.captured }
+      : null,
+    isPrivate: Boolean(live.is_private),
+    serverNow: Date.now(),
+  };
+}
+
+/* --- Guruh bot uchun yordamchi funksiyalar -------------------------------- */
+
+/** Telegram id → o'yinchi belgisi. */
+const tgPid = (userId) => `tg:${userId}`;
+
+/** Guruhda /play: chaqiruvchi uchun yangi xona (oq tomon). */
+export async function createChallengeRoom({ userId, name, minutes = 5, inc = 3 }) {
+  const pid = tgPid(userId);
+  const myElo = await ratingOf(pid);
+  let id = roomCode();
+  for (let i = 0; i < 6; i += 1) {
+    if (!(await loadRoom(id))) break;
+    id = roomCode();
+  }
+  const room = newRoom(
+    id,
+    { pid, name: cleanName(name) || 'Chaqiruvchi' },
+    Math.max(1, Math.min(60, Number(minutes) || 5)),
+    (Math.max(0, Math.min(60, Number(inc) || 0))) * 1000,
+    myElo,
+    { isPrivate: true },
+  );
+  await saveRoom(room);
+  return { id: room.id, white: room.white_name, whiteElo: myElo };
+}
+
+/** Guruhdagi chaqiruvni qabul qilish (qabul qiluvchi — qora tomon). */
+export async function acceptChallengeRoom({ roomId, userId, name }) {
+  const room = await loadRoom(String(roomId ?? '').toUpperCase().slice(0, 8));
+  if (!room) return { error: 'not-found', message: 'Jang topilmadi yoki muddati tugagan.' };
+  const pid = tgPid(userId);
+  if (room.white === pid) return { error: 'self', message: 'O‘zingizning chaqiruvingizni qabul qila olmaysiz.' };
+  if (room.black === pid) return { ok: true, room: view(room, pid) };
+  if (room.status !== 'waiting' || room.black) {
+    return { error: 'full', message: 'Bu jangni boshqa o‘yinchi allaqachon qabul qilgan.' };
+  }
+  room.black = pid;
+  room.black_name = cleanName(name) || 'Raqib';
+  room.black_elo = await ratingOf(pid);
+  room.status = 'playing';
+  room.turn_at = new Date().toISOString();
+  await saveRoom(room);
+  return { ok: true, room: view(room, pid) };
+}
+
+/** Bitta o'yinchining reyting qatori. */
+async function ratingRow(pid) {
+  const empty = { elo: START_ELO, games: 0, wins: 0, losses: 0, draws: 0 };
+  if (await db()) {
+    const res = await sql('SELECT elo, games, wins, losses, draws FROM pvp_ratings WHERE pid = ?', [pid]);
+    if (!res.ok || !res.rows[0]) return empty;
+    const [elo, games, wins, losses, draws] = res.rows[0];
+    return {
+      elo: Number(elo) || START_ELO,
+      games: Number(games) || 0,
+      wins: Number(wins) || 0,
+      losses: Number(losses) || 0,
+      draws: Number(draws) || 0,
+    };
+  }
+  const row = memRatings.get(pid);
+  return row ? { ...empty, ...row } : empty;
+}
+
+/** /stat uchun: reyting, partiyalar, g'alabalar. */
+export async function playerStats(userId) {
+  const pid = tgPid(userId);
+  return { pid, ...(await ratingRow(pid)) };
+}
+
+/** Masala yechgani uchun reyting qo'shadi (partiya soni o'zgarmaydi). */
+export async function addElo(userId, delta) {
+  const pid = tgPid(userId);
+  const row = await ratingRow(pid);
+  const elo = Math.max(100, Math.round(row.elo + (Number(delta) || 0)));
+  if (await db()) {
+    await sql(
+      `INSERT INTO pvp_ratings (pid, elo, games, wins, losses, draws, updated_at)
+       VALUES (?, ?, 0, 0, 0, 0, ?)
+       ON CONFLICT(pid) DO UPDATE SET elo = excluded.elo, updated_at = excluded.updated_at`,
+      [pid, elo, new Date().toISOString()],
+    );
+    return elo;
+  }
+  memRatings.set(pid, { ...row, elo });
+  return elo;
+}
+
+/** Bir necha foydalanuvchining reytingi (guruh Top-10 uchun). */
+export async function ratingsFor(userIds) {
+  const pids = [...new Set((userIds ?? []).map((id) => tgPid(id)))].filter((p) => p !== 'tg:undefined' && p !== 'tg:null');
+  const out = new Map();
+  if (!pids.length) return out;
+  const limited = pids.slice(0, 300);
+  if (await db()) {
+    const marks = limited.map(() => '?').join(', ');
+    const res = await sql(`SELECT pid, elo, games, wins, losses, draws FROM pvp_ratings WHERE pid IN (${marks})`, limited);
+    if (res.ok) {
+      for (const [pid, elo, games, wins, losses, draws] of res.rows) {
+        out.set(String(pid), {
+          elo: Number(elo) || START_ELO,
+          games: Number(games) || 0,
+          wins: Number(wins) || 0,
+          losses: Number(losses) || 0,
+          draws: Number(draws) || 0,
+        });
+      }
+    }
+    return out;
+  }
+  for (const pid of limited) {
+    const row = memRatings.get(pid);
+    if (row) out.set(pid, { games: 0, wins: 0, losses: 0, draws: 0, ...row });
+  }
+  return out;
+}
+
+/** Shaxsiy chatdagi /top: butun Telegram bo'yicha eng kuchli o'yinchilar. */
+export async function globalTop(limit = 10) {
+  const take = Math.max(1, Math.min(50, Number(limit) || 10));
+  const view$ = ([pid, elo, games, wins, losses, draws]) => ({
+    userId: String(pid).replace(/^tg:/, ''),
+    elo: Number(elo) || START_ELO,
+    games: Number(games) || 0,
+    wins: Number(wins) || 0,
+    losses: Number(losses) || 0,
+    draws: Number(draws) || 0,
+  });
+  if (await db()) {
+    const res = await sql(
+      `SELECT pid, elo, games, wins, losses, draws FROM pvp_ratings
+       WHERE pid LIKE 'tg:%' AND games > 0 ORDER BY elo DESC LIMIT ${take}`,
+    );
+    return res.ok ? res.rows.map(view$) : [];
+  }
+  return [...memRatings.entries()]
+    .filter(([pid, row]) => pid.startsWith('tg:') && (row.games ?? 0) > 0)
+    .sort((a, b) => (b[1].elo ?? 0) - (a[1].elo ?? 0))
+    .slice(0, take)
+    .map(([pid, row]) => view$([pid, row.elo, row.games, row.wins, row.losses, row.draws]));
 }

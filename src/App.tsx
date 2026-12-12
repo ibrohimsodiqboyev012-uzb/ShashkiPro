@@ -13,6 +13,13 @@ import { Admin } from './components/Admin';
 import { Pvp } from './components/Pvp';
 import { History } from './components/History';
 import { Combinations } from './components/Combinations';
+import { ReelsStudio } from './components/ReelsStudio';
+import { Rating } from './components/Rating';
+import { Tournament } from './components/Tournament';
+import { Tv } from './components/Tv';
+import { QuickReview } from './components/QuickReview';
+import { syncProfile } from './lib/competition';
+import { syncSkin } from './lib/skins';
 import { ensureProfile, isAdmin, telegramUser, useAccount } from './lib/account';
 import { useEngine } from './lib/useEngine';
 import type { ArchiveGame, EndgameStudy, Meta, OpeningsData, Puzzle } from './lib/types';
@@ -20,12 +27,24 @@ import { START_FEN } from './engine/rules';
 
 type Live = { fen: string; moves: string[]; side: 'white' | 'black' };
 
-type Tab = 'play' | 'pvp' | 'free' | 'puzzles' | 'library' | 'data';
-type PanelId = 'profile' | 'premium' | 'promo' | 'feedback' | 'admin' | 'history' | 'combos';
+type Tab = 'play' | 'pvp' | 'tv' | 'rating' | 'free' | 'puzzles' | 'library' | 'data';
+type PanelId =
+  | 'profile'
+  | 'premium'
+  | 'promo'
+  | 'feedback'
+  | 'admin'
+  | 'history'
+  | 'combos'
+  | 'reels'
+  | 'tournament'
+  | 'quick';
 
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'play', label: 'O‘yin', icon: 'M4 5h16v11H4zM9 20h6M12 16v4' },
   { id: 'pvp', label: 'PVP', icon: 'M7 4l3 3-4 4-3-3zM17 4l3 3-4 4-3-3zM8 16h8v4H8zM12 11v5' },
+  { id: 'tv', label: 'Jonli TV', icon: 'M4 6h16v9H4zM10 9.5l4.5 2.5-4.5 2.5zM9 19h6M12 15v4' },
+  { id: 'rating', label: 'Reyting', icon: 'M8 3h8v4a4 4 0 0 1-8 0zM5 5h3v2a3 3 0 0 1-3-3zM19 5h-3v2a3 3 0 0 0 3-3zM11 11h2v5h3v2H8v-2h3z' },
   { id: 'free', label: 'Erkin doska', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
   { id: 'puzzles', label: 'Masalalar', icon: 'M12 3l2.6 6.2 6.4.5-4.9 4.2 1.5 6.3L12 16.9 6.4 20.2l1.5-6.3L3 9.7l6.4-.5z' },
   { id: 'library', label: 'Kutubxona', icon: 'M4 4h4v16H4zM10 4h4v16h-4zM17 5l3.5 1-3 15-3.5-1z' },
@@ -43,15 +62,46 @@ interface Data {
 const base = import.meta.env.BASE_URL;
 const getJson = <T,>(file: string) => fetch(`${base}data/${file}`).then((r) => r.json() as Promise<T>);
 
+/**
+ * Bot havolasidagi xona kodi: `room_123456` (startapp) yoki `?room=123456`.
+ * Guruhdagi /play jangi shu kod bilan ochiladi.
+ */
+/** Bot havolasi turnir sahifasini ochsinmi (`startapp=tournament`). */
+function isTournamentLink(): boolean {
+  try {
+    const tg = (window as any).Telegram?.WebApp;
+    const params = new URLSearchParams(window.location.search);
+    const raw = String(tg?.initDataUnsafe?.start_param ?? '') || params.get('startapp') || '';
+    return raw.trim() === 'tournament';
+  } catch {
+    return false;
+  }
+}
+
+function startRoom(): string | null {
+  try {
+    const tg = (window as any).Telegram?.WebApp;
+    const params = new URLSearchParams(window.location.search);
+    const raw = String(tg?.initDataUnsafe?.start_param ?? '') || params.get('startapp') || params.get('room') || '';
+    const match = raw.trim().match(/^(?:room_)?([A-Za-z0-9]{4,8})$/);
+    return match ? match[1].toUpperCase() : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
-  const [tab, setTab] = useState<Tab>('play');
+  const [initialRoom] = useState<string | null>(() => startRoom());
+  const [tab, setTab] = useState<Tab>(initialRoom ? 'pvp' : 'play');
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState<Live>({ fen: START_FEN, moves: [], side: 'white' });
   const [chatOpen, setChatOpen] = useState(false);
   const [arrow, setArrow] = useState<{ from: number; to: number } | null>(null);
-  const [panel, setPanel] = useState<PanelId | null>(null);
+  const [panel, setPanel] = useState<PanelId | null>(() => (isTournamentLink() ? 'tournament' : null));
+  const [pvpCode, setPvpCode] = useState<string | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
+  const [quickId, setQuickId] = useState<string | null>(null);
   const arrowTimer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -71,6 +121,16 @@ export default function App() {
   useEffect(() => {
     ensureProfile();
   }, []);
+
+  // Saqlangan taxta skini qo'llanadi (`html[data-skin=...]`).
+  useEffect(() => {
+    syncSkin();
+  }, []);
+
+  // Ism va viloyat serverga yoziladi (reyting jadvali uchun).
+  useEffect(() => {
+    if (account.name) void syncProfile(account.name, account.region);
+  }, [account.name, account.region]);
 
   const onLive = useCallback((state: Live) => setLive(state), []);
   const showArrow = useCallback((next: { from: number; to: number } | null) => {
@@ -154,6 +214,13 @@ export default function App() {
             {account.pro ? <span className="pro-pill">PRO</span> : null}
           </button>
 
+          <button
+            className={`hbtn hbtn-live ${tab === 'tv' ? 'is-on' : ''}`}
+            onClick={() => setTab('tv')}
+            title="Jonli o‘yinlarni tomosha qilish"
+          >
+            🔴 Jonli
+          </button>
           <button className="hbtn hbtn-premium" onClick={() => setPanel('premium')}>
             💎 Premium
           </button>
@@ -198,11 +265,16 @@ export default function App() {
           </div>
         ) : null}
 
+        {tab === 'rating' ? <Rating onArena={() => setPanel('tournament')} /> : null}
+
+        {tab === 'tv' ? <Tv /> : null}
+
         {tab === 'pvp' ? (
           <Pvp
-            onAnalyze={(id) => {
-              setHistoryId(id);
-              setPanel('history');
+            initialRoom={pvpCode ?? initialRoom}
+            onQuickReview={(id) => {
+              setQuickId(id);
+              setPanel('quick');
             }}
             onHistory={() => {
               setHistoryId(null);
@@ -211,7 +283,7 @@ export default function App() {
           />
         ) : null}
 
-        {!data && !error && tab !== 'pvp' ? (
+        {!data && !error && tab !== 'pvp' && tab !== 'tv' ? (
           <div className="card state-card">
             <div className="loader" aria-hidden="true" />
             <p className="muted">Baza yuklanmoqda…</p>
@@ -254,9 +326,30 @@ export default function App() {
       {panel === 'promo' ? <Promo onClose={() => setPanel(null)} /> : null}
       {panel === 'feedback' ? <Feedback onClose={() => setPanel(null)} user={{ name: account.name || tgUser?.name, id: tgUser?.id ?? null, username: tgUser?.username ?? null }} /> : null}
       {panel === 'admin' && admin ? (
-        <Admin onClose={() => setPanel(null)} onCombos={() => setPanel('combos')} />
+        <Admin onClose={() => setPanel(null)} onCombos={() => setPanel('combos')} onReels={() => setPanel('reels')} />
       ) : null}
       {panel === 'combos' && admin ? <Combinations onClose={() => setPanel(null)} /> : null}
+      {panel === 'reels' && admin ? <ReelsStudio onClose={() => setPanel(null)} /> : null}
+      {panel === 'tournament' ? (
+        <Tournament
+          onClose={() => setPanel(null)}
+          onPlay={(code) => {
+            setPvpCode(code.toUpperCase());
+            setPanel(null);
+            setTab('pvp');
+          }}
+        />
+      ) : null}
+      {panel === 'quick' && quickId ? (
+        <QuickReview
+          roomId={quickId}
+          onClose={() => setPanel(null)}
+          onFull={(id) => {
+            setHistoryId(id);
+            setPanel('history');
+          }}
+        />
+      ) : null}
       {panel === 'history' ? (
         <History
           engine={engine}

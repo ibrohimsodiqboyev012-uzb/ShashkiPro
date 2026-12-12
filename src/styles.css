@@ -3386,3 +3386,517 @@ textarea.acct-input {
   white-space: nowrap;
   line-height: 1.2;
 }
+
+/* ----------------------------------------------------- Gold Reels studiyasi */
+.reels-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reels-top {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.reels-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.reels-board .board-wrap {
+  max-width: 420px;
+}
+
+.reels-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.reels-moves {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 420px;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.reel-move {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.reel-move.is-combo {
+  border-color: rgba(232, 182, 90, 0.65);
+  background: rgba(232, 182, 90, 0.1);
+}
+
+.reel-move .num {
+  flex: 0 0 30px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.reel-move .not {
+  flex: 1;
+  min-width: 0;
+  font-family: 'JetBrains Mono', 'Consolas', monospace;
+  font-size: 12.5px;
+  word-break: break-all;
+}
+
+.reel-move .btn {
+  flex: 0 0 auto;
+}
+
+.reels-export {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.reels-json {
+  max-height: 240px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+@media (max-width: 760px) {
+  .reels-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reels-export {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- Reyting va Arena turniri ------------------------------------------- */
+.rating-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding-bottom: 6px;
+}
+.rating-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rating-tabs {
+  display: flex;
+  gap: 4px;
+}
+.rating-tabs button {
+  flex: 1;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.rating-list {
+  padding: 8px 10px;
+}
+.rating-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px 8px;
+}
+.rating-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.rating-row.is-me {
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+}
+.rating-rank {
+  min-width: 34px;
+  text-align: center;
+  font-weight: 700;
+}
+.rating-name {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.rating-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rating-elo {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.rating-me {
+  position: sticky;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.chip-gold {
+  background: linear-gradient(135deg, #ffe08a, #d4a017);
+  color: #3b2c00;
+  border: none;
+  font-weight: 700;
+}
+.arena-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.arena-timer {
+  text-align: right;
+}
+.arena-timer b {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.arena-rules {
+  margin: 0;
+}
+
+/* ----------------------------------------------------- Shashka TV (jonli) */
+.hbtn-live {
+  border-color: rgba(255, 77, 77, 0.55);
+  color: #ff8a8a;
+}
+.hbtn-live.is-on {
+  background: rgba(255, 77, 77, 0.16);
+  color: #ffd7d7;
+}
+
+.tv-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tv-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #ff4d4d;
+  box-shadow: 0 0 0 3px rgba(255, 77, 77, 0.25);
+  animation: tv-pulse 1.6s infinite;
+  vertical-align: middle;
+}
+@keyframes tv-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.85);
+  }
+}
+.tv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.01));
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tv-row:hover {
+  border-color: var(--accent);
+}
+.tv-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tv-row-main b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-watch-btn {
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+  font-size: 13px;
+}
+.tv-watch {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.tv-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tv-board-wrap {
+  position: relative;
+}
+.tv-flies {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tv-fly {
+  position: absolute;
+  bottom: 6%;
+  font-size: 30px;
+  animation: tv-float 2.6s ease-out forwards;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+@keyframes tv-float {
+  0% {
+    transform: translateY(0) scale(0.7);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-260px) scale(1.4);
+    opacity: 0;
+  }
+}
+.tv-status {
+  text-align: center;
+}
+.tv-reactions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+.tv-react {
+  width: 54px;
+  height: 54px;
+  font-size: 24px;
+  line-height: 1;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.tv-react:hover {
+  transform: translateY(-2px) scale(1.05);
+  background: rgba(232, 182, 90, 0.18);
+}
+.tv-react:active {
+  transform: scale(0.94);
+}
+
+/* -------------------------------------------------- Kunlik streak va skinlar */
+.streak-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.streak-count {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.streak-count b {
+  font-size: 30px;
+  line-height: 1;
+}
+.streak-steps {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.streak-step {
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  opacity: 0.75;
+}
+.streak-step.done {
+  background: linear-gradient(135deg, #ffe08a, #d4a017);
+  color: #3b2c00;
+  border-color: transparent;
+  font-weight: 700;
+  opacity: 1;
+}
+.skin-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.skin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.skin-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.skin-preview {
+  display: block;
+  height: 46px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+}
+
+/* ---------------------------------------------- O'yindan keyingi tezkor tahlil */
+.qr-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.qr-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(260px, 1fr) minmax(240px, 1fr);
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .qr-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.qr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qr-item {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.qr-item.is-best {
+  border-color: rgba(232, 182, 90, 0.7);
+  background: rgba(232, 182, 90, 0.12);
+}
+.qr-item.is-warn {
+  border-color: rgba(226, 104, 92, 0.6);
+  background: rgba(226, 104, 92, 0.12);
+}
+
+/* ------------------------------------------------------- Taxta skinlari */
+html[data-skin='marble'] .sq-light {
+  background: linear-gradient(160deg, #f6e6bd, #e3c98d);
+}
+html[data-skin='marble'] .sq-dark {
+  background: linear-gradient(160deg, #3a3f48, #23262d);
+}
+html[data-skin='marble'] .sq-dark:hover {
+  background: linear-gradient(160deg, #454b55, #2b2f38);
+}
+html[data-skin='marble'] .piece-white {
+  background: radial-gradient(circle at 34% 26%, #fff9e6, #f2d795 54%, #c49a3a);
+  border-color: #8a6b1f;
+}
+html[data-skin='marble'] .piece-black {
+  background: radial-gradient(circle at 34% 26%, #6d7482, #2b2f38 56%, #12151b);
+  border-color: #05070a;
+}
+html[data-skin='emerald'] .sq-light {
+  background: linear-gradient(160deg, #dff5d9, #b7ddad);
+}
+html[data-skin='emerald'] .sq-dark {
+  background: linear-gradient(160deg, #23805a, #0f3f2c);
+}
+html[data-skin='emerald'] .sq-dark:hover {
+  background: linear-gradient(160deg, #2b9568, #14503a);
+}
+html[data-skin='emerald'] .piece-white {
+  background: radial-gradient(circle at 34% 26%, #ffffff, #d9f7e3 54%, #8fd3ab);
+  border-color: #2f7a54;
+}
+html[data-skin='emerald'] .piece-black {
+  background: radial-gradient(circle at 34% 26%, #2f9c72, #145436 56%, #062418);
+  border-color: #032014;
+}
+html[data-skin='neon'] .sq-light {
+  background: linear-gradient(160deg, #2a2340, #1d1830);
+}
+html[data-skin='neon'] .sq-dark {
+  background: linear-gradient(160deg, #0f0f22, #07070f);
+}
+html[data-skin='neon'] .sq-dark:hover {
+  background: linear-gradient(160deg, #171733, #0b0b18);
+}
+html[data-skin='neon'] .piece {
+  filter: drop-shadow(0 0 8px currentColor);
+}
+html[data-skin='neon'] .piece-white {
+  background: radial-gradient(circle at 34% 26%, #ffe6fb, #ff7ae0 54%, #b3229b);
+  border-color: #ff4fd8;
+  color: #ff4fd8;
+}
+html[data-skin='neon'] .piece-black {
+  background: radial-gradient(circle at 34% 26%, #d8fbff, #4fd8f2 54%, #10708a);
+  border-color: #38e8ff;
+  color: #38e8ff;
+}
+html[data-skin='neon'] .piece-white .crown {
+  fill: #3b0033;
+}
+html[data-skin='neon'] .piece-black .crown {
+  fill: #003340;
+}

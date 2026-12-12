@@ -13,6 +13,8 @@ export interface Wallet {
   coins: number;
   /** PVP reytingi (ELO). Yangi hisob 1000 dan boshlanadi. */
   elo: number;
+  /** Viloyat/hudud (reyting jadvali uchun). Bo'sh bo'lsa tanlanmagan. */
+  region: string;
   /** Pro tugash vaqti (ms). `null` — Pro yo'q. */
   proUntil: number | null;
   /** Ishlatilgan promokodlar (takroriy kiritishning oldini oladi). */
@@ -35,6 +37,7 @@ const empty = (): Wallet => ({
   name: '',
   coins: START_COINS,
   elo: ELO_START,
+  region: '',
   proUntil: null,
   codes: [],
   earned: 0,
@@ -49,6 +52,7 @@ function sanitize(raw: unknown): Wallet {
     name: typeof data.name === 'string' ? data.name.slice(0, 40) : '',
     coins: Number.isFinite(data.coins) ? Math.max(0, Math.floor(Number(data.coins))) : base.coins,
     elo: Number.isFinite(data.elo) ? Math.min(4000, Math.max(100, Math.round(Number(data.elo)))) : base.elo,
+    region: typeof data.region === 'string' ? data.region.slice(0, 30) : '',
     proUntil: Number.isFinite(data.proUntil) ? Number(data.proUntil) : null,
     codes: Array.isArray(data.codes) ? data.codes.filter((c): c is string => typeof c === 'string') : [],
     earned: Number.isFinite(data.earned) ? Number(data.earned) : 0,
@@ -123,6 +127,12 @@ export function proDaysLeft(): number {
   const until = getWallet().proUntil;
   if (until === null || until <= Date.now()) return 0;
   return Math.ceil((until - Date.now()) / 86_400_000);
+}
+
+/** Viloyat/hududni saqlaydi (bo'sh satr — tanlanmagan). */
+export function setRegion(raw: string): Wallet {
+  const region = String(raw ?? '').trim().slice(0, 30);
+  return update((wallet) => (wallet.region === region ? wallet : { ...wallet, region }));
 }
 
 /** Profil ismini saqlaydi (40 belgigacha). */

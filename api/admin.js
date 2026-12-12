@@ -14,6 +14,7 @@
 import { isAdmin } from './_codes.js';
 import { createCode, dbLastError, deleteCode, listCodes, normalizeCode, setCodeActive } from './_codes.js';
 import { clientIp, ensureSchema, rateLimit, readJson, sql, storeReady } from './_store.js';
+import { createTournament, listTournaments } from './_tournament.js';
 import { verifyInitData } from './_tg.js';
 
 export default async function handler(req, res) {
@@ -92,6 +93,25 @@ async function handleAction(req, res, body, user) {
     const done = await deleteCode(body.code);
     if (!done) return res.status(404).json({ ok: false, error: 'not-found' });
     return res.status(200).json({ ok: true });
+  }
+
+  if (action === 'tournaments') {
+    return res.status(200).json({ ok: true, tournaments: await listTournaments(20) });
+  }
+
+  if (action === 'tournament-create') {
+    const result = await createTournament({
+      name: body.name,
+      startsAt: body.startsAt,
+      durationMin: body.durationMin,
+      prizeElo: body.prizeElo,
+      prizeTitle: body.prizeTitle,
+      createdBy: who,
+    });
+    if (!result.ok) {
+      return res.status(400).json({ ok: false, error: result.error, message: result.message });
+    }
+    return res.status(200).json({ ok: true, tournament: result.tournament });
   }
 
   if (action === 'feedback') {

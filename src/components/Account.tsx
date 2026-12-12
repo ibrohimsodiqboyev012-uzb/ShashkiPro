@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Panel } from './Panel';
-import { PRICE, REWARD, setProfileName, telegramUser, useAccount } from '../lib/account';
+import { PRICE, REWARD, setProfileName, setRegion, telegramUser, useAccount } from '../lib/account';
+import { REGIONS, fetchArena, type ArenaBadge } from '../lib/competition';
+import { STREAK_REWARDS, nextReward, streakToday, useStreak } from '../lib/streak';
+import { SKINS, applySkin, buySkin, isUnlocked, skinPrice, useSkins, type SkinId } from '../lib/skins';
 
 interface Props {
   onClose: () => void;
@@ -15,6 +18,14 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
   const tg = telegramUser();
   const [name, setName] = useState(wallet.name);
   const [saved, setSaved] = useState(false);
+  const [badges, setBadges] = useState<ArenaBadge[]>([]);
+  const streak = useStreak();
+  const skins = useSkins();
+  const [skinNote, setSkinNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    void fetchArena().then((data) => setBadges(data.badges));
+  }, []);
 
   const initial = (wallet.name || '').trim().slice(0, 1).toUpperCase();
 
@@ -23,6 +34,16 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1600);
   };
+
+  /** Skin tanlash: ochiq bo'lsa qo'llanadi, yopiq bo'lsa sotib olinadi. */
+  const pickSkin = (id: SkinId) => {
+    const owns = skins.owned.includes(id);
+    const res = owns ? applySkin(id) : buySkin(id);
+    setSkinNote(res.ok ? null : (res.message ?? 'Skin ochilmadi.'));
+  };
+
+  const reward = nextReward(streak.streak);
+  const today = streakToday();
 
   return (
     <Panel title="PROFIL" onClose={onClose}>
@@ -45,7 +66,27 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
             {tg?.username ? `@${tg.username} · ` : ''}
             {wallet.pro ? `PREMIUM · ${wallet.proDays} kun qoldi` : 'Bepul profil'} · ELO {wallet.elo}
           </span>
+          {badges.length ? (
+            <span className="chip chip-gold" title={badges[0].place ? `${badges[0].place}-o‘rin` : ''}>
+              {badges[0].badge}{badges[0].place ? ` · ${badges[0].place}-o‘rin` : ''}
+            </span>
+          ) : null}
         </div>
+      </div>
+
+      <div className="acct-sec">
+        <h4>Viloyat / hudud</h4>
+        <label className="admin-field">
+          <span className="tiny muted">Reyting jadvalida shu hudud ko‘rinadi</span>
+          <select className="acct-input" value={wallet.region} onChange={(e) => setRegion(e.target.value)}>
+            <option value="">— Tanlanmagan —</option>
+            {REGIONS.map((region) => (
+              <option key={region} value={region}>
+                {region}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <div className="row">
@@ -74,6 +115,73 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
             {wallet.earned.toLocaleString()} / {wallet.spent.toLocaleString()}
           </b>
         </div>
+      </div>
+
+      <div className="acct-sec">
+        <h4>🔥 Kunlik streak</h4>
+        <div className="streak-box">
+          <div className="streak-count">
+            <b>{streak.streak}</b>
+            <span className="tiny muted">kun</span>
+          </div>
+          <div className="streak-steps">
+            {STREAK_REWARDS.map((item) => (
+              <span key={item.day} className={`streak-step ${streak.streak >= item.day ? 'done' : ''}`}>
+                {item.day}-kun · {item.coins} tanga
+              </span>
+            ))}
+          </div>
+        </div>
+        <p className="tiny muted" style={{ margin: '6px 0 0' }}>
+          {today
+            ? 'Bugun hisoblandi. Ertaga ham kirib o‘ynang — streak davom etadi.'
+            : `Bugun hali yo‘q. Bitta o‘yin yoki masala — streak +1 va keyingi mukofot ${reward.day}-kunda ${reward.coins} tanga.`}
+        </p>
+      </div>
+
+      <div className="acct-sec">
+        <h4>🎨 Taxta va donalar (skinlar)</h4>
+        <div className="skin-grid">
+          {SKINS.map((skin) => {
+            const owned = skins.owned.includes(skin.id);
+            const unlocked = isUnlocked(skin.id);
+            const price = skinPrice(skin.id);
+            const active = skins.active === skin.id;
+            const label = active
+              ? 'Tanlangan'
+              : owned
+                ? 'Tanlash'
+                : unlocked
+                  ? 'Bepul ochish'
+                  : `Olish · ${price} tanga`;
+            return (
+              <div key={skin.id} className={`skin-card ${active ? 'active' : ''}`}>
+                <span
+                  className="skin-preview"
+                  aria-hidden="true"
+                  style={{
+                    background: `linear-gradient(135deg, ${skin.light} 0 50%, ${skin.dark} 50% 100%)`,
+                  }}
+                />
+                <b>{skin.name}</b>
+                <span className="tiny muted">
+                  {skin.price === 0 ? 'Bepul' : unlocked ? 'Ochilgan' : `${skin.price} tanga`}
+                </span>
+                {skin.minStreak > 0 ? (
+                  <span className="tiny muted">{skin.minStreak} kunlik streak bilan ham bepul</span>
+                ) : null}
+                <button
+                  className={`btn btn-mini ${active ? '' : 'btn-primary'}`}
+                  disabled={active}
+                  onClick={() => pickSkin(skin.id)}
+                >
+                  {label}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        {skinNote ? <span className="acct-msg bad">{skinNote}</span> : null}
       </div>
 
       <div className="acct-sec">

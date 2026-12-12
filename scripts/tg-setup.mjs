@@ -110,7 +110,7 @@ if (ADMIN_CHAT_ONLY) {
 const hook = await call('setWebhook', {
   url: WEBHOOK,
   secret_token: SECRET,
-  allowed_updates: ['message'],
+  allowed_updates: ['message', 'callback_query', 'my_chat_member', 'chat_member'],
 });
 if (!report('setWebhook', hook)) process.exit(1);
 
@@ -130,8 +130,27 @@ report(
   'setMyCommands',
   await call('setMyCommands', {
     commands: [
-      { command: 'start', description: 'O‘yinni boshlash' },
-      { command: 'help', description: 'Yordam' },
+      { command: 'play', description: 'Guruhdagi do‘stlarni shashkaga chorlash' },
+      { command: 'masala', description: 'Bugungi taktik shashka masalasi' },
+      { command: 'top', description: 'Guruhning Top-10 shashkachilari' },
+      { command: 'stat', description: 'Mening reytingim va statistikam' },
+      { command: 'turnir', description: 'Haftalik arena turniri' },
+      { command: 'help', description: 'O‘yin qoidalari va yordam' },
+      { command: 'start', description: 'O‘yinni ochish' },
+    ],
+  }),
+);
+report(
+  'setMyCommands (guruh)',
+  await call('setMyCommands', {
+    scope: { type: 'all_group_chats' },
+    commands: [
+      { command: 'play', description: 'Guruhdagi do‘stlarni shashkaga chorlash' },
+      { command: 'masala', description: 'Bugungi taktik shashka masalasi' },
+      { command: 'top', description: 'Guruhning Top-10 shashkachilari' },
+      { command: 'stat', description: 'Mening reytingim va statistikam' },
+      { command: 'turnir', description: 'Haftalik arena turniri' },
+      { command: 'help', description: 'O‘yin qoidalari va yordam' },
     ],
   }),
 );

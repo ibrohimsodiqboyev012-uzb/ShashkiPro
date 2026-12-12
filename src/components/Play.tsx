@@ -6,6 +6,7 @@ import { fmtScore } from '../lib/format';
 import { explainMistake, judgeNote, LIMITS, lossBetween, moveIdea } from '../lib/judge';
 import { loadGames, pushGame, removeGame, LIMIT, type SavedGame } from '../lib/saved';
 import { REWARD, earnCoins, useAccount } from '../lib/account';
+import { touchStreak } from '../lib/streak';
 import {
   type Move,
   BLACK,
@@ -224,6 +225,8 @@ export function Play({
       const won = !draw && (whiteWon ? side === 'white' : side === 'black');
       earnCoins(draw ? REWARD.draw : won ? REWARD.win : REWARD.loss);
     }
+    // Kunlik streak: bugungi o'yin hisoblanadi.
+    touchStreak();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
 

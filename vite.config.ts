@@ -6,6 +6,9 @@ import feedbackHandler from './api/feedback.js';
 import promoHandler from './api/promo.js';
 import adminHandler from './api/admin.js';
 import pvpHandler from './api/pvp.js';
+import leaderboardHandler from './api/leaderboard.js';
+import tournamentHandler from './api/tournament.js';
+import tvHandler from './api/tv.js';
 
 /**
  * Ustoz AI dev proksisi: brauzer `/api/coach` ga murojaat qiladi, kalit esa
@@ -93,6 +96,9 @@ function apiRoutes(): Plugin {
     '/api/promo': promoHandler as never,
     '/api/admin': adminHandler as never,
     '/api/pvp': pvpHandler as never,
+    '/api/leaderboard': leaderboardHandler as never,
+    '/api/tournament': tournamentHandler as never,
+    '/api/tv': tvHandler as never,
   };
 
   return {

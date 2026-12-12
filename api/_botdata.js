@@ -1,0 +1,481 @@
+/**
+ * Guruh bot ma'lumotlari: guruhlar, o'yinchilar, kunlik masalalar va javoblar.
+ *
+ * Baza: Turso (`TURSO_*`). Baza bo'lmasa ma'lumot xotirada saqlanadi — o'sha
+ * server nusxasi ishlaguncha. Kunlik masalalar ro'yxati `api/_puzzles.js` da.
+ */
+import { nextElo } from './_elo.js';
+import { ensureSchema, sql, storeReady } from './_store.js';
+import { tgBotUsername, tgCall } from './_tg.js';
+import { PUZZLES } from './_puzzles.js';
+
+/** Toshkent vaqti UTC+5. */
+export const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+/** Toshkent sanasi `YYYY-MM-DD`. */
+export function tashkentDate(now = Date.now()) {
+  return new Date(now + TASHKENT_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** HTML matnda xavfli belgilarni yashirish. */
+export function esc(raw) {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/** ELO bo'yicha unvon. */
+export function titleOf(elo) {
+  const value = Number(elo) || 1000;
+  if (value >= 1800) return 'Grossmeyster';
+  if (value >= 1500) return 'Usta';
+  if (value >= 1200) return 'Razryadchi';
+  return 'Havaskor';
+}
+
+const mem = {
+  groups: new Map(),
+  players: new Map(),
+  users: new Map(),
+  challenges: new Map(),
+  answers: new Map(),
+  daily: new Map(),
+};
+
+let schemaDone = false;
+
+async function db() {
+  if (!storeReady()) return false;
+  if (schemaDone) return true;
+  await ensureSchema();
+  const groups = await sql(
+    `CREATE TABLE IF NOT EXISTS tg_groups (
+       chat_id TEXT PRIMARY KEY,
+       title TEXT,
+       kind TEXT,
+       active INTEGER NOT NULL DEFAULT 1,
+       added_at TEXT,
+       updated_at TEXT
+     )`,
+  );
+  const players = await sql(
+    `CREATE TABLE IF NOT EXISTS tg_group_players (
+       chat_id TEXT NOT NULL,
+       user_id TEXT NOT NULL,
+       name TEXT,
+       username TEXT,
+       last_seen TEXT,
+       PRIMARY KEY (chat_id, user_id)
+     )`,
+  );
+  const users = await sql(
+    `CREATE TABLE IF NOT EXISTS tg_users (
+       user_id TEXT PRIMARY KEY,
+       name TEXT,
+       username TEXT,
+       updated_at TEXT
+     )`,
+  );
+  const challenges = await sql(
+    `CREATE TABLE IF NOT EXISTS tg_challenges (
+       room_id TEXT PRIMARY KEY,
+       chat_id TEXT NOT NULL,
+       message_id INTEGER,
+       challenger_id TEXT,
+       challenger_name TEXT,
+       announced INTEGER NOT NULL DEFAULT 0,
+       created_at TEXT
+     )`,
+  );
+  const puzzles = await sql(
+    `CREATE TABLE IF NOT EXISTS tg_puzzles (
+       id TEXT PRIMARY KEY,
+       fen TEXT NOT NULL,
+       best TEXT NOT NULL,
+       theme TEXT,
+       options TEXT NOT NULL
+     )`,
+  );
+  const answers = await sql(
+    `CREATE TABLE IF NOT EXISTS tg_puzzle_answers (
+       key TEXT NOT NULL,
+       user_id TEXT NOT NULL,
+       chat_id TEXT,
+       choice TEXT,
+       correct INTEGER NOT NULL DEFAULT 0,
+       rank INTEGER NOT NULL DEFAULT 0,
+       answered_at TEXT,
+       PRIMARY KEY (key, user_id)
+     )`,
+  );
+  const daily = await sql(
+    `CREATE TABLE IF NOT EXISTS tg_daily (
+       chat_id TEXT NOT NULL,
+       day TEXT NOT NULL,
+       puzzle_id TEXT,
+       message_id INTEGER,
+       sent_at TEXT,
+       PRIMARY KEY (chat_id, day)
+     )`,
+  );
+  if (groups.ok && puzzles.ok) await seedPuzzles();
+  schemaDone = groups.ok && players.ok && users.ok && challenges.ok && puzzles.ok && answers.ok && daily.ok;
+  return schemaDone;
+}
+
+/** 30 ta masalani bir so'rovda bazaga yozadi. */
+async function seedPuzzles() {
+  const marks = PUZZLES.map(() => '(?, ?, ?, ?, ?)').join(', ');
+  const args = [];
+  for (const p of PUZZLES) args.push(p.id, p.fen, p.best, p.theme, JSON.stringify(p.options));
+  await sql(`INSERT OR IGNORE INTO tg_puzzles (id, fen, best, theme, options) VALUES ${marks}`, args);
+}
+
+/* --- Guruhlar ------------------------------------------------------------- */
+
+export async function saveGroup(chat) {
+  if (!chat?.id) return;
+  const chatId = String(chat.id);
+  const row = {
+    chat_id: chatId,
+    title: String(chat.title ?? chat.username ?? chatId).slice(0, 120),
+    kind: String(chat.type ?? 'group'),
+    active: 1,
+    added_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+  if (await db()) {
+    await sql(
+      `INSERT INTO tg_groups (chat_id, title, kind, active, added_at, updated_at)
+       VALUES (?, ?, ?, 1, ?, ?)
+       ON CONFLICT(chat_id) DO UPDATE SET
+         title = excluded.title,
+         kind = excluded.kind,
+         active = 1,
+         updated_at = excluded.updated_at`,
+      [row.chat_id, row.title, row.kind, row.added_at, row.updated_at],
+    );
+    return;
+  }
+  mem.groups.set(chatId, row);
+}
+
+export async function deactivateGroup(chatId) {
+  const id = String(chatId ?? '');
+  if (!id) return;
+  if (await db()) {
+    await sql('UPDATE tg_groups SET active = 0, updated_at = ? WHERE chat_id = ?', [
+      new Date().toISOString(),
+      id,
+    ]);
+    return;
+  }
+  const row = mem.groups.get(id);
+  if (row) mem.groups.set(id, { ...row, active: 0 });
+}
+
+/** Kunlik masala yuboriladigan guruhlar. */
+export async function activeGroups() {
+  if (await db()) {
+    const res = await sql('SELECT chat_id, title FROM tg_groups WHERE active = 1 LIMIT 1000');
+    return res.ok ? res.rows.map(([chatId, title]) => ({ chatId: String(chatId), title: title ?? '' })) : [];
+  }
+  return [...mem.groups.values()].filter((g) => g.active).map((g) => ({ chatId: g.chat_id, title: g.title }));
+}
+
+/* --- Foydalanuvchilar va guruh a'zolari ----------------------------------- */
+
+export async function saveUser(from) {
+  if (!from?.id) return;
+  const userId = String(from.id);
+  const name = [from.first_name, from.last_name].filter(Boolean).join(' ').trim() || String(from.username ?? '');
+  const row = { userId, name: name.slice(0, 60), username: from.username ?? null, at: new Date().toISOString() };
+  if (await db()) {
+    await sql(
+      `INSERT INTO tg_users (user_id, name, username, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id) DO UPDATE SET name = excluded.name, username = excluded.username, updated_at = excluded.updated_at`,
+      [row.userId, row.name, row.username, row.at],
+    );
+    return;
+  }
+  mem.users.set(userId, row);
+}
+
+export async function saveGroupPlayer(chatId, from) {
+  if (!chatId || !from?.id) return;
+  const id = String(chatId);
+  const userId = String(from.id);
+  const name = [from.first_name, from.last_name].filter(Boolean).join(' ').trim() || String(from.username ?? '');
+  const row = { chatId: id, userId, name: name.slice(0, 60), username: from.username ?? null, at: new Date().toISOString() };
+  if (await db()) {
+    await sql(
+      `INSERT INTO tg_group_players (chat_id, user_id, name, username, last_seen) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(chat_id, user_id) DO UPDATE SET name = excluded.name, username = excluded.username, last_seen = excluded.last_seen`,
+      [row.chatId, row.userId, row.name, row.username, row.at],
+    );
+    return;
+  }
+  mem.players.set(`${id}:${userId}`, row);
+}
+
+/** Guruhda ko'rilgan a'zolar (ismi bilan). */
+export async function groupPlayers(chatId) {
+  const id = String(chatId ?? '');
+  if (await db()) {
+    const res = await sql('SELECT user_id, name FROM tg_group_players WHERE chat_id = ? LIMIT 500', [id]);
+    return res.ok ? res.rows.map(([userId, name]) => ({ userId: String(userId), name: name ?? '' })) : [];
+  }
+  return [...mem.players.values()]
+    .filter((p) => p.chatId === id)
+    .map((p) => ({ userId: p.userId, name: p.name }));
+}
+
+/* --- Guruh jangi (chaqiruv) ----------------------------------------------- */
+
+export async function saveChallenge({ roomId, chatId, messageId, challengerId, challengerName }) {
+  const row = {
+    roomId: String(roomId),
+    chatId: String(chatId),
+    messageId: Number(messageId) || null,
+    challengerId: String(challengerId ?? ''),
+    challengerName: String(challengerName ?? '').slice(0, 60),
+    at: new Date().toISOString(),
+  };
+  if (await db()) {
+    await sql(
+      `INSERT OR REPLACE INTO tg_challenges (room_id, chat_id, message_id, challenger_id, challenger_name, announced, created_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?)`,
+      [row.roomId, row.chatId, row.messageId, row.challengerId, row.challengerName, row.at],
+    );
+    return;
+  }
+  mem.challenges.set(row.roomId, { ...row, announced: 0 });
+}
+
+async function challengeOf(roomId) {
+  const id = String(roomId ?? '');
+  if (await db()) {
+    const res = await sql(
+      'SELECT room_id, chat_id, message_id, challenger_id, challenger_name, announced FROM tg_challenges WHERE room_id = ?',
+      [id],
+    );
+    if (!res.ok || !res.rows[0]) return null;
+    const [room, chatId, messageId, challengerId, challengerName, announced] = res.rows[0];
+    return {
+      roomId: String(room),
+      chatId: String(chatId),
+      messageId: messageId === null ? null : Number(messageId),
+      challengerId: challengerId ? String(challengerId) : '',
+      challengerName: challengerName ?? '',
+      announced: Number(announced ?? 0) || 0,
+    };
+  }
+  return mem.challenges.get(id) ?? null;
+}
+
+/**
+ * Guruh jangi tugagach natijani guruhga bir marta e'lon qiladi.
+ * PVP server (`api/pvp.js`) partiyani yakunlaganda chaqiradi.
+ */
+export async function announceChallengeResult(room) {
+  if (!room || room.status !== 'finished' || !room.result) return false;
+  const challenge = await challengeOf(room.id);
+  if (!challenge || challenge.announced) return false;
+  if (await db()) {
+    await sql('UPDATE tg_challenges SET announced = 1 WHERE room_id = ?', [room.id]);
+  } else {
+    challenge.announced = 1;
+    mem.challenges.set(room.id, challenge);
+  }
+
+  const whiteName = esc(room.white_name || 'Oq');
+  const blackName = esc(room.black_name || 'Qora');
+  let text;
+  if (room.result === 'draw') {
+    text = `🤝 <b>${whiteName}</b> va <b>${blackName}</b> durrang o‘ynadi.`;
+  } else {
+    const winnerSide = room.result === 'white' ? 'white' : 'black';
+    const winName = winnerSide === 'white' ? whiteName : blackName;
+    const loseName = winnerSide === 'white' ? blackName : whiteName;
+    const winElo = Number(winnerSide === 'white' ? room.white_elo : room.black_elo) || 1000;
+    const loseElo = Number(winnerSide === 'white' ? room.black_elo : room.white_elo) || 1000;
+    const delta = nextElo(winElo, loseElo, 1) - winElo;
+    text = `🏆 <b>${winName}</b> <b>${loseName}</b>ni yengdi! (${delta >= 0 ? '+' : ''}${delta} ELO)`;
+  }
+  text += '\n\nYana jang: /play · Masala: /masala';
+
+  await tgCall('sendMessage', {
+    chat_id: challenge.chatId,
+    text,
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+  });
+  return true;
+}
+
+/* --- Masalalar ------------------------------------------------------------ */
+
+/** Bugungi masala (Toshkent sanasi bo'yicha). */
+export function dailyPuzzle(date = tashkentDate()) {
+  const index = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000) % PUZZLES.length;
+  return PUZZLES[(index + PUZZLES.length) % PUZZLES.length];
+}
+
+export function puzzleById(id) {
+  return PUZZLES.find((p) => p.id === id) ?? null;
+}
+
+/** Kunlik masala kaliti: bitta masala — bitta javob. */
+export const dailyKey = (date, puzzleId) => `d:${date}:${puzzleId}`;
+/** Guruhda /masala bilan yuborilgan masala kaliti. */
+export const manualKey = (chatId, puzzleId) => `m:${chatId}:${puzzleId}`;
+
+/** FEN dan oddiy matnli taxta (Telegram `<pre>` uchun). */
+export function puzzleBoard(fen) {
+  const map = new Map();
+  const parts = String(fen ?? '').split(':');
+  for (let i = 1; i < parts.length; i += 1) {
+    for (const raw of parts[i].split(',')) {
+      const m = raw.trim().match(/^([wb])([a-h])([1-8])(K?)$/i);
+      if (!m) continue;
+      map.set(`${m[2].toLowerCase()}${m[3]}`, { black: m[1].toLowerCase() === 'b', king: Boolean(m[4]) });
+    }
+  }
+  const files = 'a b c d e f g h';
+  const lines = [`  ${files}`];
+  for (let rank = 8; rank >= 1; rank -= 1) {
+    const cells = [];
+    for (const file of 'abcdefgh') {
+      const cell = map.get(`${file}${rank}`);
+      if (!cell) cells.push('·');
+      else if (!cell.black) cells.push(cell.king ? '◉' : '○');
+      else cells.push(cell.king ? '◍' : '●');
+    }
+    lines.push(`${rank} ${cells.join(' ')}`);
+  }
+  return lines.join('\n');
+}
+
+/** Masala matni va A/B/C tugmalari. */
+export function puzzleMessage(puzzle, key, heading = '🧩 <b>KUN MASALASI: Oqlar boshlaydi va yutadi!</b>') {
+  const options = puzzle.options.map((o) => `${o.key}) <code>${esc(o.move)}</code>`).join('\n');
+  const text = [
+    heading,
+    `<i>Mavzu: ${esc(puzzle.theme)}</i>`,
+    '',
+    `<pre>${puzzleBoard(puzzle.fen)}</pre>`,
+    '',
+    options,
+    '',
+    'To‘g‘ri javobni tanlang. Birinchi 3 kishiga +10 ELO!',
+  ].join('\n');
+  const keyboard = {
+    inline_keyboard: [
+      puzzle.options.map((o) => ({ text: o.key, callback_data: `pz:${key}:${o.key}` })),
+    ],
+  };
+  return { text, keyboard };
+}
+
+/**
+ * Javobni yozadi. Har bir foydalanuvchi bitta masalaga bir marta javob beradi.
+ * Qaytadi: `{ already, rank }` — `rank` faqat to'g'ri javobda 1..N.
+ */
+export async function recordPuzzleAnswer({ key, chatId, userId, choice, correct }) {
+  const now = new Date().toISOString();
+  if (await db()) {
+    const prev = await sql('SELECT choice FROM tg_puzzle_answers WHERE key = ? AND user_id = ?', [key, userId]);
+    if (prev.ok && prev.rows.length) return { already: true, rank: 0 };
+    let rank = 0;
+    if (correct) {
+      const counted = await sql('SELECT COUNT(*) FROM tg_puzzle_answers WHERE key = ? AND correct = 1', [key]);
+      rank = (counted.ok && counted.rows[0] ? Number(counted.rows[0][0]) || 0 : 0) + 1;
+    }
+    await sql(
+      `INSERT OR REPLACE INTO tg_puzzle_answers (key, user_id, chat_id, choice, correct, rank, answered_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [key, userId, chatId, choice, correct ? 1 : 0, rank, now],
+    );
+    return { already: false, rank };
+  }
+  const answerKey = `${key}:${userId}`;
+  if (mem.answers.has(answerKey)) return { already: true, rank: 0 };
+  const rank = correct ? [...mem.answers.values()].filter((a) => a.key === key && a.correct).length + 1 : 0;
+  mem.answers.set(answerKey, { key, userId, chatId, choice, correct: correct ? 1 : 0, rank });
+  return { already: false, rank };
+}
+
+/** Kunlik masala shu guruhga yuborilganmi. */
+export async function dailySent(chatId, day) {
+  if (await db()) {
+    const res = await sql('SELECT message_id FROM tg_daily WHERE chat_id = ? AND day = ?', [String(chatId), day]);
+    return Boolean(res.ok && res.rows.length);
+  }
+  return mem.daily.has(`${chatId}:${day}`);
+}
+
+export async function markDailySent(chatId, day, puzzleId, messageId) {
+  if (await db()) {
+    await sql(
+      `INSERT OR REPLACE INTO tg_daily (chat_id, day, puzzle_id, message_id, sent_at) VALUES (?, ?, ?, ?, ?)`,
+      [String(chatId), day, puzzleId, Number(messageId) || null, new Date().toISOString()],
+    );
+    return;
+  }
+  mem.daily.set(`${chatId}:${day}`, { chatId: String(chatId), day, puzzleId, messageId });
+}
+
+/** Foydalanuvchi ismlari (`tg_users` dan). */
+export async function userNames(userIds) {
+  const ids = [...new Set((userIds ?? []).map(String))].filter(Boolean).slice(0, 300);
+  const out = new Map();
+  if (!ids.length) return out;
+  if (await db()) {
+    const marks = ids.map(() => '?').join(', ');
+    const res = await sql(`SELECT user_id, name FROM tg_users WHERE user_id IN (${marks})`, ids);
+    if (res.ok) for (const [id, name] of res.rows) out.set(String(id), name ?? '');
+    return out;
+  }
+  for (const id of ids) {
+    const row = mem.users.get(id);
+    if (row) out.set(id, row.name);
+  }
+  return out;
+}
+
+/** Botga yozgan oxirgi foydalanuvchilar (e'lon uchun). */
+export async function recentUsers(limit = 200) {
+  const take = Math.max(1, Math.min(1000, Number(limit) || 200));
+  if (await db()) {
+    const res = await sql(`SELECT user_id, name FROM tg_users ORDER BY updated_at DESC LIMIT ${take}`);
+    return res.ok ? res.rows.map(([userId, name]) => ({ userId: String(userId), name: name ?? '' })) : [];
+  }
+  return [...mem.users.values()].slice(0, take).map((row) => ({ userId: row.userId, name: row.name }));
+}
+
+/** Kunlik (yoki /masala bilan so'ralgan) masalani chatga yuboradi. */
+export async function sendPuzzle(chatId, { manual = false, date = tashkentDate() } = {}) {
+  const puzzle = dailyPuzzle(date);
+  const key = manual ? manualKey(chatId, puzzle.id) : dailyKey(date, puzzle.id);
+  const { text, keyboard } = puzzleMessage(puzzle, key);
+  const sent = await tgCall('sendMessage', {
+    chat_id: chatId,
+    text,
+    parse_mode: 'HTML',
+    reply_markup: keyboard,
+    disable_web_page_preview: true,
+  });
+  return { ok: Boolean(sent.ok), puzzle, messageId: sent.data?.result?.message_id ?? null };
+}
+
+/** Mini App havolasi (startapp parametri bilan). */
+export async function botStartApp(param) {
+  const username = await tgBotUsername();
+  return `https://t.me/${username}?startapp=${encodeURIComponent(param)}`;
+}
+
+/** Mini App havolasi: bot ichida o'yin xonasini ochadi (startapp). */
+export async function startAppUrl(roomId) {
+  return botStartApp(`room_${roomId}`);
+}

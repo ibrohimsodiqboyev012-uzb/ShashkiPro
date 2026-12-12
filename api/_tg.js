@@ -22,6 +22,44 @@ export async function tgCall(method, payload = {}, token = process.env.TELEGRAM_
   }
 }
 
+/** Bot buyruqlar menyusi (guruh va shaxsiy chat uchun). */
+export const BOT_COMMANDS = [
+  { command: 'play', description: 'Guruhdagi do‘stlarni shashkaga chorlash' },
+  { command: 'masala', description: 'Bugungi taktik shashka masalasi' },
+  { command: 'top', description: 'Guruhning Top-10 shashkachilari' },
+  { command: 'stat', description: 'Mening reytingim va statistikam' },
+  { command: 'turnir', description: 'Haftalik arena turniri' },
+  { command: 'help', description: 'O‘yin qoidalari va yordam' },
+  { command: 'start', description: 'O‘yinni ochish' },
+];
+
+let commandsDone = false;
+
+/** Buyruqlar menyusini Telegram'ga bir marta yozadi (bot ishga tushganda). */
+export async function ensureBotCommands(force = false) {
+  if (commandsDone && !force) return true;
+  const all = await tgCall('setMyCommands', { commands: BOT_COMMANDS });
+  const groups = await tgCall('setMyCommands', {
+    commands: BOT_COMMANDS,
+    scope: { type: 'all_group_chats' },
+  });
+  commandsDone = Boolean(all.ok && groups.ok);
+  return commandsDone;
+}
+
+let botUsername = '';
+
+/** Botning @username'i (t.me havolalari uchun). */
+export async function tgBotUsername() {
+  const env = String(process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '');
+  if (env) return env;
+  if (botUsername) return botUsername;
+  const me = await tgCall('getMe');
+  const name = me.ok ? String(me.data?.result?.username ?? '') : '';
+  if (name) botUsername = name;
+  return name || 'ShashkiProbot';
+}
+
 /**
  * Mini App `initData` imzosini tekshiradi.
  *

@@ -38,7 +38,7 @@ echo "1/4  setWebhook → $WEBHOOK"
 curl -sS -X POST "https://api.telegram.org/bot${TOKEN}/setWebhook" \
   --data-urlencode "url=$WEBHOOK" \
   --data-urlencode "secret_token=$SECRET" \
-  --data-urlencode 'allowed_updates=["message"]'
+  --data-urlencode 'allowed_updates=["message","callback_query","my_chat_member","chat_member"]'
 echo
 
 echo "2/4  getWebhookInfo"
@@ -53,7 +53,7 @@ echo
 
 echo "4/4  setMyCommands"
 curl -sS -X POST "https://api.telegram.org/bot${TOKEN}/setMyCommands" \
-  --data-urlencode 'commands=[{"command":"start","description":"O'"'"'yinni ochish"},{"command":"help","description":"Yordam"}]'
+  --data-urlencode 'commands=[{"command":"play","description":"Guruhdagi do‘stlarni shashkaga chorlash"},{"command":"masala","description":"Bugungi taktik shashka masalasi"},{"command":"top","description":"Guruhning Top-10 shashkachilari"},{"command":"stat","description":"Mening reytingim va statistikam"},{"command":"turnir","description":"Haftalik arena turniri"},{"command":"help","description":"O‘yin qoidalari va yordam"},{"command":"start","description":"O‘yinni ochish"}]'
 echo
 
 echo "tayyor. Vercel env: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBAPP_URL, TELEGRAM_WEBHOOK_SECRET, GEMINI_API_KEY"
