@@ -121,9 +121,13 @@ export default function App() {
     // To‘liq ekran: Telegram yuqorida o‘z «Закрыть» tugmasini ko‘rsatadi.
     // Panel ostiga tugmalar kirmasin — CSS `--tg-content-safe-area-inset-top`
     // ni hisobga oladi (styles.css: --safe-top).
+    const platform = String(tg.platform ?? '').toLowerCase();
+    const isMobile = platform === 'android' || platform === 'ios' || platform === '';
     const goFullscreen = () => {
       try {
-        if (version >= 8.0 && typeof tg.requestFullscreen === 'function' && tg.isFullscreen !== true) {
+        // Desktop Telegram'da to'liq ekran yopish tugmasini ekrandan tashqariga
+        // surib qo'yishi mumkin — faqat mobil qurilmalarda ishlatiladi.
+        if (isMobile && version >= 8.0 && typeof tg.requestFullscreen === 'function' && tg.isFullscreen !== true) {
           tg.requestFullscreen();
         }
       } catch {
