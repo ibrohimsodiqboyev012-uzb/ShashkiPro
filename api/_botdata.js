@@ -138,12 +138,16 @@ async function db() {
   return schemaDone;
 }
 
-/** 30 ta masalani bir so'rovda bazaga yozadi. */
+/** Barcha masalalarni bir so'rovda bazaga yozadi (mavjudini yangilaydi). */
 async function seedPuzzles() {
   const marks = PUZZLES.map(() => '(?, ?, ?, ?, ?)').join(', ');
   const args = [];
   for (const p of PUZZLES) args.push(p.id, p.fen, p.best, p.theme, JSON.stringify(p.options));
-  await sql(`INSERT OR IGNORE INTO tg_puzzles (id, fen, best, theme, options) VALUES ${marks}`, args);
+  await sql(
+    `INSERT INTO tg_puzzles (id, fen, best, theme, options) VALUES ${marks}
+     ON CONFLICT(id) DO UPDATE SET fen=excluded.fen, best=excluded.best, theme=excluded.theme, options=excluded.options`,
+    args,
+  );
 }
 
 /* --- Guruhlar ------------------------------------------------------------- */

@@ -1,707 +1,736 @@
 /**
- * Kunlik masalalar (Telegram bot).
+ * Kunlik masalalar (Telegram bot) — TEKSHIRILGAN.
  *
- * Har bir masala: boshlang'ich holat (FEN), to'g'ri birinchi yurish va
- * uchta javob varianti (A, B, C). Manba — `public/data/tactics.json` va
- * `public/data/puzzles-*.json` dagi haqiqiy o'yin pozitsiyalari.
+ * Manba: `public/data/puzzles-1..4.json` (haqiqiy o'yin pozitsiyalari).
+ * Har masala `bun scripts/gen-puzzle-assets.ts` bilan dvigatel orqali tekshirilgan:
+ *   • oq tomonda urish bor va eng ko'p dona uriladi (majburiy qoida);
+ *   • eng ko'p urish yagona — javob bitta;
+ *   • `fen` dagi donalar yurish bilan 100% mos.
  *
- * Yangilash: `bun run scripts/gen-puzzles.ts`.
- */
-/**
  * @typedef {{ id: string, fen: string, theme: string, best: string,
- *   options: Array<{ key: 'A' | 'B' | 'C', move: string, ok: boolean }> }} BotPuzzle
+ *   options: Array<{ key: 'A'|'B'|'C'|'D', move: string, ok: boolean }> }} BotPuzzle
  */
 
 /** @type {BotPuzzle[]} */
 export const PUZZLES = [
   {
-    "id": "q01",
-    "fen": "W:Wa1,We1,Wg1,Wd2K,Wa3:Bc3,Bg5,Bc7",
-    "theme": "Zarb",
-    "best": "d2:a5:d8:h4",
-    "options": [
-      {
-        "key": "A",
-        "move": "d2:a5:d8:h4",
-        "ok": true
-      },
-      {
-        "key": "B",
-        "move": "d2:b4",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "d2:h6",
-        "ok": false
-      }
-    ]
+    id: "q01",
+    fen: "W:Wd2,Wh2,Wc3,We3,Wg3,Wb4,Wd4,Wa5:Bf4,Bh4,Be5,Bb6,Bd6,Bf6,Bh6,Bc7",
+    theme: "Zarb",
+    best: "e3:g5:e7:c5:a7",
+    options: [
+      { key: "A", move: "e3:g5:e7:c5", ok: false },
+      { key: "B", move: "b4-c5", ok: false },
+      { key: "C", move: "e3:g5:e7", ok: false },
+      { key: "D", move: "e3:g5:e7:c5:a7", ok: true },
+    ],
   },
   {
-    "id": "q02",
-    "fen": "W:Wc1,We1,Wg1,Wb2,We3,Wh4,Wg5K:Ba3,Bf6,Bc7",
-    "theme": "G‘alvir",
-    "best": "g5:d8:b6",
-    "options": [
-      {
-        "key": "A",
-        "move": "g5:d8:a5",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "g5:e7",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "g5:d8:b6",
-        "ok": true
-      }
-    ]
+    id: "q02",
+    fen: "W:Wc1,We1,Wb2,Wd2,Wh2,Wc3,We3,Wh4:Ba3,Bf4,Ba5,Bb6,Bd6,Bf6,Bc7,Bb8,Bd8,Bh8",
+    theme: "Tuzoq",
+    best: "e3:g5:e7:c5:a7",
+    options: [
+      { key: "A", move: "e3:g5:e7:c5", ok: false },
+      { key: "B", move: "e3:g5:e7", ok: false },
+      { key: "C", move: "e3-d4", ok: false },
+      { key: "D", move: "e3:g5:e7:c5:a7", ok: true },
+    ],
   },
   {
-    "id": "q03",
-    "fen": "W:Wa1K:Bc3,Be7",
-    "theme": "G‘alvir",
-    "best": "a1:f6:d8",
-    "options": [
-      {
-        "key": "A",
-        "move": "a1:e5",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "a1:f6:d8",
-        "ok": true
-      },
-      {
-        "key": "C",
-        "move": "a1:d4",
-        "ok": false
-      }
-    ]
+    id: "q03",
+    fen: "W:We1,Wg1,Wa3,Wb4,Wf4,Wa5:Bf2,Bd4,Bd6,Bf6,Bh6,Ba7,Bc7,Bd8",
+    theme: "Tuzoq",
+    best: "g1:e3:c5:e7:g5",
+    options: [
+      { key: "A", move: "g1:e3:c5:e7", ok: false },
+      { key: "B", move: "g1-h2", ok: false },
+      { key: "C", move: "g1:e3:c5", ok: false },
+      { key: "D", move: "g1:e3:c5:e7:g5", ok: true },
+    ],
   },
   {
-    "id": "q04",
-    "fen": "W:Wa3,Wc3,Wh4,Wb8K:Bg5,Bc7",
-    "theme": "G‘alvir",
-    "best": "b8:f4:h6",
-    "options": [
-      {
-        "key": "A",
-        "move": "b8:f4:h6",
-        "ok": true
-      },
-      {
-        "key": "B",
-        "move": "b8:d6",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "b8:e5",
-        "ok": false
-      }
-    ]
+    id: "q04",
+    fen: "W:Wg1,Wb2,Wh2,Wa3,Wh6:Bf2,Bd4,Be5,Bd6,Bf6,Ba7,Bf8",
+    theme: "Tuzoq",
+    best: "g1:e3:c5:e7:g5",
+    options: [
+      { key: "A", move: "g1:e3:c5", ok: false },
+      { key: "B", move: "b2-c3", ok: false },
+      { key: "C", move: "g1:e3:c5:e7", ok: false },
+      { key: "D", move: "g1:e3:c5:e7:g5", ok: true },
+    ],
   },
   {
-    "id": "q05",
-    "fen": "W:We1,Wg1,Wf2,Wb6,Wb8K:Bb2,Bd2,Bh2,Be5,Bg5,Be7,Bg7",
-    "theme": "Zarb",
-    "best": "b8:f4:h6:f8:a3:c1:e3",
-    "options": [
-      {
-        "key": "A",
-        "move": "b8:f4:c1:a3:f8:h6:e3",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "b8:f4:c1:a3:f8:h6:f4",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "b8:f4:h6:f8:a3:c1:e3",
-        "ok": true
-      }
-    ]
+    id: "q05",
+    fen: "W:Wa1,Wc1,We1,Wg1,Wb2,Wh4:Bd2,Bd4,Bb6,Bd6,Be7,Bg7,Bb8,Bf8",
+    theme: "Tuzoq",
+    best: "e1:c3:e5:c7:a5",
+    options: [
+      { key: "A", move: "e1:c3:e5:c7", ok: false },
+      { key: "B", move: "e1:c3:e5", ok: false },
+      { key: "C", move: "e1-f2", ok: false },
+      { key: "D", move: "e1:c3:e5:c7:a5", ok: true },
+    ],
   },
   {
-    "id": "q06",
-    "fen": "W:We1,Wa3,We5,Wh6:Be3,Be7,Bg7",
-    "theme": "Zarb",
-    "best": "h6:f8:c5:f2",
-    "options": [
-      {
-        "key": "A",
-        "move": "h6:f8:c5:g1",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "h6:f8:c5:f2",
-        "ok": true
-      },
-      {
-        "key": "C",
-        "move": "h6:f8:b4",
-        "ok": false
-      }
-    ]
+    id: "q06",
+    fen: "W:We1,Wg1,Wb2,Wh2,Wa3,Wb4:Bf2,Bf4,Bd6,Bf6,Ba7,Bb8",
+    theme: "Zarb",
+    best: "g1:e3:g5:e7:c5",
+    options: [
+      { key: "A", move: "g1:e3:g5", ok: false },
+      { key: "B", move: "e1-d2", ok: false },
+      { key: "C", move: "g1:e3:g5:e7", ok: false },
+      { key: "D", move: "g1:e3:g5:e7:c5", ok: true },
+    ],
   },
   {
-    "id": "q07",
-    "fen": "W:Wg1,Wh6K:Bf4,Bc5K",
-    "theme": "G‘alvir",
-    "best": "h6:e3:b6",
-    "options": [
-      {
-        "key": "A",
-        "move": "h6:e3:b6",
-        "ok": true
-      },
-      {
-        "key": "B",
-        "move": "h6:c1",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "h6:d2",
-        "ok": false
-      }
-    ]
+    id: "q07",
+    fen: "W:Wc1,We1,Wg1,Wh2,Wa3,Wb4,Wh4:Bd2,Bd4,Be5,Bd6,Bf6,Bg7,Bb8,Bf8",
+    theme: "Tuzoq",
+    best: "c1:e3:c5:e7:g5",
+    options: [
+      { key: "A", move: "c1:e3:c5", ok: false },
+      { key: "B", move: "c1-b2", ok: false },
+      { key: "C", move: "c1:e3:c5:e7", ok: false },
+      { key: "D", move: "c1:e3:c5:e7:g5", ok: true },
+    ],
   },
   {
-    "id": "q08",
-    "fen": "W:Wa7K:Bg3,Bb6K",
-    "theme": "Tuzoq",
-    "best": "a7:f2:h4",
-    "options": [
-      {
-        "key": "A",
-        "move": "a7:c5",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "a7:d4",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "a7:f2:h4",
-        "ok": true
-      }
-    ]
+    id: "q08",
+    fen: "W:We1,Wb2,Wd2,Wa3,Wb4,Wh4:Bf2,Bf4,Bc5,Bg5,Bb6,Bd6,Bh6,Ba7,Bd8",
+    theme: "Tuzoq",
+    best: "e1:g3:e5:c7:a5",
+    options: [
+      { key: "A", move: "e1:g3:e5:c7", ok: false },
+      { key: "B", move: "e1:g3:e5", ok: false },
+      { key: "C", move: "b2-c3", ok: false },
+      { key: "D", move: "e1:g3:e5:c7:a5", ok: true },
+    ],
   },
   {
-    "id": "q09",
-    "fen": "W:Wa1K,We1,Wf2,Wa5,Wf6:Bb2,Bc7",
-    "theme": "G‘alvir",
-    "best": "a1:e5:b8",
-    "options": [
-      {
-        "key": "A",
-        "move": "a1:d4",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "a1:e5:b8",
-        "ok": true
-      },
-      {
-        "key": "C",
-        "move": "a1:c3",
-        "ok": false
-      }
-    ]
+    id: "q09",
+    fen: "W:Wa1,Wg1,Wd2,Wc3,We3,Wh4:Bf4,Bb6,Bd6,Bf6,Bc7,Bb8,Bh8",
+    theme: "Tuzoq",
+    best: "e3:g5:e7:c5:a7",
+    options: [
+      { key: "A", move: "e3:g5:e7", ok: false },
+      { key: "B", move: "e3-d4", ok: false },
+      { key: "C", move: "e3:g5:e7:c5", ok: false },
+      { key: "D", move: "e3:g5:e7:c5:a7", ok: true },
+    ],
   },
   {
-    "id": "q10",
-    "fen": "W:Wa1,Wc1,Wd2,We3,Wg3,Wd8K:Bb4,Bf6,Bc7",
-    "theme": "Zarb",
-    "best": "d8:a5:c3:g7",
-    "options": [
-      {
-        "key": "A",
-        "move": "d8:a5:c3:g7",
-        "ok": true
-      },
-      {
-        "key": "B",
-        "move": "d8:a5:c3:h8",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "d8:b6",
-        "ok": false
-      }
-    ]
+    id: "q10",
+    fen: "W:We1,Wg1,Wh2,Wa3,Wb4,Wd4,Wa5:Bf2,Bf4,Bb6,Bd6,Bf6,Ba7,Bc7,Bg7,Bd8",
+    theme: "Tuzoq",
+    best: "g1:e3:g5:e7:c5",
+    options: [
+      { key: "A", move: "g1:e3:g5:e7", ok: false },
+      { key: "B", move: "g1:e3:g5", ok: false },
+      { key: "C", move: "e1-d2", ok: false },
+      { key: "D", move: "g1:e3:g5:e7:c5", ok: true },
+    ],
   },
   {
-    "id": "q11",
-    "fen": "W:Wc1,We1,Wh2,Wb8K:Bc3,Bh4,Bd6,Bg7,Bh8",
-    "theme": "Damka yasash",
-    "best": "b8:f4",
-    "options": [
-      {
-        "key": "A",
-        "move": "b8:e5:a1",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "b8:e5:b2",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "b8:f4",
-        "ok": true
-      }
-    ]
+    id: "q11",
+    fen: "W:We1,Wg1,Wd2,Wa3,Wh4,Wa5,Wa7:Bb4,Bd4,Bf4,Bf6,Bh6,Bc7,Bg7,Bb8,Bh8",
+    theme: "Tuzoq",
+    best: "a3:c5:e3:g5:e7",
+    options: [
+      { key: "A", move: "a3:c5:e3:g5", ok: false },
+      { key: "B", move: "e1-f2", ok: false },
+      { key: "C", move: "a3:c5:e3", ok: false },
+      { key: "D", move: "a3:c5:e3:g5:e7", ok: true },
+    ],
   },
   {
-    "id": "q12",
-    "fen": "W:Wc1,We1,Wg1,Wh2,Wa3,Wb8K:Ba1K,Bf6,Bc7,Bf8,Bh8",
-    "theme": "Damka yasash",
-    "best": "b8:f4",
-    "options": [
-      {
-        "key": "A",
-        "move": "b8:e5:g7",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "b8:f4",
-        "ok": true
-      },
-      {
-        "key": "C",
-        "move": "b8:d6",
-        "ok": false
-      }
-    ]
+    id: "q12",
+    fen: "W:Wa1,Wc1,Wg1,Wb4,Wa5:Bf2,Bd4,Bd6,Bf6,Bc7,Bg7,Bb8",
+    theme: "Tuzoq",
+    best: "g1:e3:c5:e7:g5",
+    options: [
+      { key: "A", move: "g1:e3:c5:e7", ok: false },
+      { key: "B", move: "g1-h2", ok: false },
+      { key: "C", move: "g1:e3:c5", ok: false },
+      { key: "D", move: "g1:e3:c5:e7:g5", ok: true },
+    ],
   },
   {
-    "id": "q13",
-    "fen": "W:Wg1,Wf2,Wc3,We3,Wd4,Wf4,Wb8K:Ba3,Bh4,Bc5,Bg5,Bh6,Bc7,Bd8",
-    "theme": "Aniq yurish",
-    "best": "d4:b6",
-    "options": [
-      {
-        "key": "A",
-        "move": "d4:b6",
-        "ok": true
-      },
-      {
-        "key": "B",
-        "move": "b8:d6:b4",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "b8:e5",
-        "ok": false
-      }
-    ]
+    id: "q13",
+    fen: "W:Wc1,We1,Wb2,Wf2,Wa3,Wh6:Bd2,Bd4,Bh4,Be5,Bd6,Bf6,Bg7,Bf8",
+    theme: "Tuzoq",
+    best: "c1:e3:c5:e7:g5",
+    options: [
+      { key: "A", move: "c1:e3:c5", ok: false },
+      { key: "B", move: "b2-c3", ok: false },
+      { key: "C", move: "c1:e3:c5:e7", ok: false },
+      { key: "D", move: "c1:e3:c5:e7:g5", ok: true },
+    ],
   },
   {
-    "id": "q14",
-    "fen": "W:Wh2,Wa3,Wh4,Wa5,Wa7K:Be1K,Bd4,Bf4,Bh6",
-    "theme": "Damka yasash",
-    "best": "a7:g1",
-    "options": [
-      {
-        "key": "A",
-        "move": "a7:e3:g5",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "a7:f2",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "a7:g1",
-        "ok": true
-      }
-    ]
+    id: "q14",
+    fen: "W:Wa1,We1,Wd2,Wf2,Wh2,Wa3,We3:Bc3,Bh4,Bc5,Be5,Bg5,Bb6,Be7,Bb8,Bf8",
+    theme: "Tuzoq",
+    best: "d2:b4:d6:f4:h6",
+    options: [
+      { key: "A", move: "d2:b4:d6", ok: false },
+      { key: "B", move: "a1-b2", ok: false },
+      { key: "C", move: "d2:b4:d6:f4", ok: false },
+      { key: "D", move: "d2:b4:d6:f4:h6", ok: true },
+    ],
   },
   {
-    "id": "q15",
-    "fen": "W:Wa1,We1,Wb2,Wd2,Wh2,Wa3,Wh8K:Bd6,Bf6,Bh6,Ba7,Bb8,Bd8,Bf8",
-    "theme": "Damka yasash",
-    "best": "h8:c3",
-    "options": [
-      {
-        "key": "A",
-        "move": "h8:e5:c7",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "h8:c3",
-        "ok": true
-      },
-      {
-        "key": "C",
-        "move": "h8:d4",
-        "ok": false
-      }
-    ]
+    id: "q15",
+    fen: "W:Wc1,We1,Wg1,Wb2,Wh4:Bd2,Bf4,Ba5,Bd6,Bf6,Ba7,Bd8",
+    theme: "Tuzoq",
+    best: "c1:e3:g5:e7:c5",
+    options: [
+      { key: "A", move: "c1:e3:g5:e7", ok: false },
+      { key: "B", move: "c1:e3:g5", ok: false },
+      { key: "C", move: "e1-f2", ok: false },
+      { key: "D", move: "c1:e3:g5:e7:c5", ok: true },
+    ],
   },
   {
-    "id": "q16",
-    "fen": "W:Wa1K,We1,Wf2,We3,Wf4:Ba3,Bd4,Bh4,Bg5,Bh6,Be7",
-    "theme": "Damka yasash",
-    "best": "a1:h8",
-    "options": [
-      {
-        "key": "A",
-        "move": "a1:h8",
-        "ok": true
-      },
-      {
-        "key": "B",
-        "move": "a1:e5",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "a1:f6:d8",
-        "ok": false
-      }
-    ]
+    id: "q16",
+    fen: "W:Wa1,Wd2,Wh2,We3,Wd4,Wh4:Ba3,Bf4,Bb6,Bd6,Bf6,Bb8,Bd8,Bf8",
+    theme: "Tuzoq",
+    best: "e3:g5:e7:c5:a7",
+    options: [
+      { key: "A", move: "e3:g5:e7:c5", ok: false },
+      { key: "B", move: "a1-b2", ok: false },
+      { key: "C", move: "e3:g5:e7", ok: false },
+      { key: "D", move: "e3:g5:e7:c5:a7", ok: true },
+    ],
   },
   {
-    "id": "q17",
-    "fen": "W:Wc1,We1,Wg1,Wd2,Wh2,Wb8K:Bc3,Ba5,Bb6,Bd6,Bh6,Bd8,Bh8",
-    "theme": "Aniq yurish",
-    "best": "d2:b4",
-    "options": [
-      {
-        "key": "A",
-        "move": "b8:e5:a1",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "b8:e5:b2",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "d2:b4",
-        "ok": true
-      }
-    ]
+    id: "q17",
+    fen: "W:Wc1,We1,Wb2,Wd4,Wh4:Bd2,Bb4,Bb6,Bd6,Be7,Bd8",
+    theme: "Tuzoq",
+    best: "e1:c3:a5:c7:e5",
+    options: [
+      { key: "A", move: "e1:c3:a5:c7", ok: false },
+      { key: "B", move: "e1-f2", ok: false },
+      { key: "C", move: "e1:c3:a5", ok: false },
+      { key: "D", move: "e1:c3:a5:c7:e5", ok: true },
+    ],
   },
   {
-    "id": "q18",
-    "fen": "W:Wc1,Wh2,Wg3,Wh4,Wc5,Wh6K:Ba1K,Bb6,Ba7,Bd8",
-    "theme": "Aniq yurish",
-    "best": "c5-d6",
-    "options": [
-      {
-        "key": "A",
-        "move": "c1-d2",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "c5-d6",
-        "ok": true
-      },
-      {
-        "key": "C",
-        "move": "c1-b2",
-        "ok": false
-      }
-    ]
+    id: "q18",
+    fen: "W:We1,Wd2,Wh2,Wc3,We3,Wh4:Ba3,Bf4,Ba5,Bb6,Bd6,Bf6,Bd8,Bh8",
+    theme: "Tuzoq",
+    best: "e3:g5:e7:c5:a7",
+    options: [
+      { key: "A", move: "e3:g5:e7:c5", ok: false },
+      { key: "B", move: "e3:g5:e7", ok: false },
+      { key: "C", move: "e3-d4", ok: false },
+      { key: "D", move: "e3:g5:e7:c5:a7", ok: true },
+    ],
   },
   {
-    "id": "q19",
-    "fen": "W:Wc1,Wg1,Wh2,Wc3,Wh4:Ba5,Bc5,Be7",
-    "theme": "Aniq yurish",
-    "best": "h4-g5",
-    "options": [
-      {
-        "key": "A",
-        "move": "h4-g5",
-        "ok": true
-      },
-      {
-        "key": "B",
-        "move": "c1-b2",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "c1-d2",
-        "ok": false
-      }
-    ]
+    id: "q19",
+    fen: "W:Wa1,Wc1,We1,Wg1,Wb2,Wd2,Wf2,Wg3,Wh4:Bc3,Be5,Bb6,Bd6,Bh6,Bc7,Bg7,Bb8,Bd8,Bf8",
+    theme: "Tuzoq",
+    best: "b2:d4:f6:h8",
+    options: [
+      { key: "A", move: "b2:d4", ok: false },
+      { key: "B", move: "b2-a3", ok: false },
+      { key: "C", move: "b2:d4:f6", ok: false },
+      { key: "D", move: "b2:d4:f6:h8", ok: true },
+    ],
   },
   {
-    "id": "q20",
-    "fen": "W:Wc1,We3,Wh4,Wa5K,Wg5,Wh6:Ba3,Bf8,Bh8K",
-    "theme": "Aniq yurish",
-    "best": "e3-f4",
-    "options": [
-      {
-        "key": "A",
-        "move": "e3-d4",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "a5-b4",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "e3-f4",
-        "ok": true
-      }
-    ]
+    id: "q20",
+    fen: "W:Wg3,Wh4,Wh6K:Ba3,Be5,Be7,Bg7",
+    theme: "Zarb",
+    best: "h6:f8:d6:f4",
+    options: [
+      { key: "A", move: "h6:f8", ok: false },
+      { key: "B", move: "h6-g5", ok: false },
+      { key: "C", move: "h6:f8:d6", ok: false },
+      { key: "D", move: "h6:f8:d6:f4", ok: true },
+    ],
   },
   {
-    "id": "q21",
-    "fen": "W:Wc1,Wh6,Wh8K:Ba3,Ba5,Bf6K,Bf8",
-    "theme": "Tuzoq",
-    "best": "h8:c3",
-    "options": [
-      {
-        "key": "A",
-        "move": "h8:b2",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "h8:c3",
-        "ok": true
-      },
-      {
-        "key": "C",
-        "move": "h8:a1",
-        "ok": false
-      }
-    ]
+    id: "q21",
+    fen: "W:Wc1,Wg1,Wd2,Wf4:Bb2,Bb4,Ba5,Bb6,Bh6,Bc7",
+    theme: "Tuzoq",
+    best: "c1:a3:c5:a7",
+    options: [
+      { key: "A", move: "c1:a3", ok: false },
+      { key: "B", move: "g1-f2", ok: false },
+      { key: "C", move: "c1:a3:c5", ok: false },
+      { key: "D", move: "c1:a3:c5:a7", ok: true },
+    ],
   },
   {
-    "id": "q22",
-    "fen": "W:Wa1K,Wg7:Bg1K,Bb2K",
-    "theme": "Tuzoq",
-    "best": "a1:c3",
-    "options": [
-      {
-        "key": "A",
-        "move": "a1:c3",
-        "ok": true
-      },
-      {
-        "key": "B",
-        "move": "a1:d4",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "a1:e5",
-        "ok": false
-      }
-    ]
+    id: "q22",
+    fen: "W:Wg1,Wd4,Wc5,Wd6:Bf2,Bh2,Bf4,Bf6,Ba7",
+    theme: "Tuzoq",
+    best: "g1:e3:g5:e7",
+    options: [
+      { key: "A", move: "g1:e3", ok: false },
+      { key: "B", move: "d4-e5", ok: false },
+      { key: "C", move: "g1:e3:g5", ok: false },
+      { key: "D", move: "g1:e3:g5:e7", ok: true },
+    ],
   },
   {
-    "id": "q23",
-    "fen": "W:Wc1,We1,Wd4,Wh4,Wh6:Bd2,Ba3,Ba5,Be5,Bd6,Bf8",
-    "theme": "Tuzoq",
-    "best": "d4:f6",
-    "options": [
-      {
-        "key": "A",
-        "move": "c1:e3",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "e1:c3",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "d4:f6",
-        "ok": true
-      }
-    ]
+    id: "q23",
+    fen: "W:Wc1,We1,Wd2,Wh2,Wg3:Bb4,Bd4,Bf4,Ba7,Bg7,Bh8",
+    theme: "Tuzoq",
+    best: "g3:e5:c3:a5",
+    options: [
+      { key: "A", move: "g3:e5:c3", ok: false },
+      { key: "B", move: "g3-h4", ok: false },
+      { key: "C", move: "g3:e5", ok: false },
+      { key: "D", move: "g3:e5:c3:a5", ok: true },
+    ],
   },
   {
-    "id": "q24",
-    "fen": "W:Wh2K,Wa7:Ba3K,Bf4K",
-    "theme": "Tuzoq",
-    "best": "h2:e5",
-    "options": [
-      {
-        "key": "A",
-        "move": "h2:c7",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "h2:e5",
-        "ok": true
-      },
-      {
-        "key": "C",
-        "move": "h2:b8",
-        "ok": false
-      }
-    ]
+    id: "q24",
+    fen: "W:Wc1,Wg1,Wh2,Wb6,Wh6:Bd2,Ba3,Bf4,Bh4,Bf6,Bg7,Bf8",
+    theme: "Tuzoq",
+    best: "c1:e3:g5:e7",
+    options: [
+      { key: "A", move: "c1:e3:g5", ok: false },
+      { key: "B", move: "c1:e3", ok: false },
+      { key: "C", move: "c1-b2", ok: false },
+      { key: "D", move: "c1:e3:g5:e7", ok: true },
+    ],
   },
   {
-    "id": "q25",
-    "fen": "W:Wg3,Wh4,Wh6K:Ba3,Be5,Be7,Bg7",
-    "theme": "Zarb",
-    "best": "h6:f8:d6:f4",
-    "options": [
-      {
-        "key": "A",
-        "move": "h6:f8:d6:f4",
-        "ok": true
-      },
-      {
-        "key": "B",
-        "move": "h6:f8:b4",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "h6:f8:c5",
-        "ok": false
-      }
-    ]
+    id: "q25",
+    fen: "W:We1,Wf2,We3:Bg3,Bg5,Bh6,Ba7,Bg7",
+    theme: "Tuzoq",
+    best: "f2:h4:f6:h8",
+    options: [
+      { key: "A", move: "f2:h4:f6", ok: false },
+      { key: "B", move: "e1-d2", ok: false },
+      { key: "C", move: "f2:h4", ok: false },
+      { key: "D", move: "f2:h4:f6:h8", ok: true },
+    ],
   },
   {
-    "id": "q26",
-    "fen": "W:Wc1,Wg3,Wh8K:Bb2,Ba5,Be5",
-    "theme": "Kombinatsiya",
-    "best": "c1:a3",
-    "options": [
-      {
-        "key": "A",
-        "move": "h8:c3:a1",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "h8:d4:a1",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "c1:a3",
-        "ok": true
-      }
-    ]
+    id: "q26",
+    fen: "W:Wc1,We1,Wg1,Wd2,Wf2,Wh2,Wg3:Be3,Ba5,Be5,Bh6,Ba7,Bc7,Bd8,Bf8,Bh8",
+    theme: "Tuzoq",
+    best: "d2:f4:d6:b8",
+    options: [
+      { key: "A", move: "d2:f4:d6", ok: false },
+      { key: "B", move: "d2-c3", ok: false },
+      { key: "C", move: "d2:f4", ok: false },
+      { key: "D", move: "d2:f4:d6:b8", ok: true },
+    ],
   },
   {
-    "id": "q27",
-    "fen": "W:Wa1,We1,Wf2,Wa3K,Wf4:Bc3,Bb4,Bg5,Bh8",
-    "theme": "Kombinatsiya",
-    "best": "f4:h6",
-    "options": [
-      {
-        "key": "A",
-        "move": "a3:d6",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "f4:h6",
-        "ok": true
-      },
-      {
-        "key": "C",
-        "move": "a3:c5",
-        "ok": false
-      }
-    ]
+    id: "q27",
+    fen: "W:Wc1,We1,Wd2,Wf2,Wh2,Wa3,We3,Wf4:Bc3,Bh4,Bc5,Bg5,Bh6,Bc7,Be7,Bg7,Bb8,Bh8",
+    theme: "Tuzoq",
+    best: "d2:b4:d6:f8",
+    options: [
+      { key: "A", move: "d2:b4:d6", ok: false },
+      { key: "B", move: "c1-b2", ok: false },
+      { key: "C", move: "d2:b4", ok: false },
+      { key: "D", move: "d2:b4:d6:f8", ok: true },
+    ],
   },
   {
-    "id": "q28",
-    "fen": "W:We1,Wg1,Wf2,Wh2K,Wc3,Wb4:Bg3,Ba5,Bg5,Bf6",
-    "theme": "Kombinatsiya",
-    "best": "f2:h4",
-    "options": [
-      {
-        "key": "A",
-        "move": "f2:h4",
-        "ok": true
-      },
-      {
-        "key": "B",
-        "move": "h2:b8",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "h2:c7",
-        "ok": false
-      }
-    ]
+    id: "q28",
+    fen: "W:We1,Wg1,Wh2,Wa3,Wc3,We3,Wd8K:Bg3,Bc5,Be5,Bh6,Bg7,Bh8",
+    theme: "Zarb",
+    best: "h2:f4:d6:b4",
+    options: [
+      { key: "A", move: "h2:f4:d6", ok: false },
+      { key: "B", move: "h2:f4", ok: false },
+      { key: "C", move: "e1-d2", ok: false },
+      { key: "D", move: "h2:f4:d6:b4", ok: true },
+    ],
   },
   {
-    "id": "q29",
-    "fen": "W:Wc1,Wg1,Wa3,Wf4:Bc5",
-    "theme": "Kombinatsiya",
-    "best": "f4-e5",
-    "options": [
-      {
-        "key": "A",
-        "move": "f4-g5",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "a3-b4",
-        "ok": false
-      },
-      {
-        "key": "C",
-        "move": "f4-e5",
-        "ok": true
-      }
-    ]
+    id: "q29",
+    fen: "W:Wc1,We1,Wd2,Wf2,We5:Ba3,Bc3,Bc5,Bh6,Be7,Bd8",
+    theme: "Tuzoq",
+    best: "d2:b4:d6:f8",
+    options: [
+      { key: "A", move: "d2:b4:d6", ok: false },
+      { key: "B", move: "d2-e3", ok: false },
+      { key: "C", move: "d2:b4", ok: false },
+      { key: "D", move: "d2:b4:d6:f8", ok: true },
+    ],
   },
   {
-    "id": "q30",
-    "fen": "W:Wc1,We3,Wg3,Wh4K,Wa5:Bh6,Bg7",
-    "theme": "Kombinatsiya",
-    "best": "g3-f4",
-    "options": [
-      {
-        "key": "A",
-        "move": "c1-b2",
-        "ok": false
-      },
-      {
-        "key": "B",
-        "move": "g3-f4",
-        "ok": true
-      },
-      {
-        "key": "C",
-        "move": "a5-b6",
-        "ok": false
-      }
-    ]
-  }
+    id: "q30",
+    fen: "W:We1,Wg1,Wb2,Wf2,Wb4,Wd6:Be5,Bg5,Bb6,Bf6,Bc7,Bg7",
+    theme: "Zarb",
+    best: "d6:f4:h6:f8",
+    options: [
+      { key: "A", move: "d6:f4", ok: false },
+      { key: "B", move: "d6-e7", ok: false },
+      { key: "C", move: "d6:f4:h6", ok: false },
+      { key: "D", move: "d6:f4:h6:f8", ok: true },
+    ],
+  },
+  {
+    id: "q31",
+    fen: "W:Wa1,Wc1,We1,Wg1,Wf2,Wh2,Wc3,Wa7:Be3,Bc5,Bh6,Bc7,Bb8,Bf8,Bh8",
+    theme: "Zarb",
+    best: "f2:d4:b6:d8",
+    options: [
+      { key: "A", move: "f2:d4:b6", ok: false },
+      { key: "B", move: "f2-g3", ok: false },
+      { key: "C", move: "f2:d4", ok: false },
+      { key: "D", move: "f2:d4:b6:d8", ok: true },
+    ],
+  },
+  {
+    id: "q32",
+    fen: "W:Wa1,We1,Wg1,Wd2,Wh2,Wa3,Wc3,We3,Wd4:Bf2,Bf4,Bg5,Bb6,Bf6,Bh6,Ba7,Bc7,Bb8,Bd8,Bf8",
+    theme: "Tuzoq",
+    best: "e1:g3:e5:g7",
+    options: [
+      { key: "A", move: "e1:g3:e5", ok: false },
+      { key: "B", move: "a1-b2", ok: false },
+      { key: "C", move: "e1:g3", ok: false },
+      { key: "D", move: "e1:g3:e5:g7", ok: true },
+    ],
+  },
+  {
+    id: "q33",
+    fen: "W:We1,Wd2,Wh2,Wc3,We3,Wg3,Wh4:Ba3,Bf4,Ba5,Be5,Bd6,Bf6,Bh6",
+    theme: "Zarb",
+    best: "e3:g5:e7:c5",
+    options: [
+      { key: "A", move: "e3:g5:e7", ok: false },
+      { key: "B", move: "e3:g5", ok: false },
+      { key: "C", move: "e3-d4", ok: false },
+      { key: "D", move: "e3:g5:e7:c5", ok: true },
+    ],
+  },
+  {
+    id: "q34",
+    fen: "W:Wd2,Wa3,Wc3,Wg3,Wf4,Wh4:Bb4,Ba5,Bc5,Be5,Bg5,Bd6",
+    theme: "Zarb",
+    best: "h4:f6:d4:b6",
+    options: [
+      { key: "A", move: "h4:f6:d4", ok: false },
+      { key: "B", move: "h4:f6", ok: false },
+      { key: "C", move: "d2-e3", ok: false },
+      { key: "D", move: "h4:f6:d4:b6", ok: true },
+    ],
+  },
+  {
+    id: "q35",
+    fen: "W:We1,Wb2,Wa3,Wc3:Bd4,Bb6,Bd6,Bd8,Bf8",
+    theme: "Tuzoq",
+    best: "c3:e5:c7:a5",
+    options: [
+      { key: "A", move: "c3:e5:c7", ok: false },
+      { key: "B", move: "c3:e5", ok: false },
+      { key: "C", move: "c3-b4", ok: false },
+      { key: "D", move: "c3:e5:c7:a5", ok: true },
+    ],
+  },
+  {
+    id: "q36",
+    fen: "W:Wg1,Wf2,Wa3,Wg3,Wc5:Be3,Bh4,Be5,Bh6,Be7,Bb8",
+    theme: "Tuzoq",
+    best: "f2:d4:f6:d8",
+    options: [
+      { key: "A", move: "f2:d4", ok: false },
+      { key: "B", move: "g1-h2", ok: false },
+      { key: "C", move: "f2:d4:f6", ok: false },
+      { key: "D", move: "f2:d4:f6:d8", ok: true },
+    ],
+  },
+  {
+    id: "q37",
+    fen: "W:Wc3,Wg3,Wh6:Be5,Bg5K,Bb6,Bf6,Be7",
+    theme: "Tuzoq",
+    best: "h6:f4:d6:f8",
+    options: [
+      { key: "A", move: "h6:f4", ok: false },
+      { key: "B", move: "h6-g7", ok: false },
+      { key: "C", move: "h6:f4:d6", ok: false },
+      { key: "D", move: "h6:f4:d6:f8", ok: true },
+    ],
+  },
+  {
+    id: "q38",
+    fen: "W:Wc1,Wd4,Wh4:Bd2,Bf4,Bf6,Ba7,Bg7",
+    theme: "Tuzoq",
+    best: "c1:e3:g5:e7",
+    options: [
+      { key: "A", move: "c1:e3", ok: false },
+      { key: "B", move: "c1-b2", ok: false },
+      { key: "C", move: "c1:e3:g5", ok: false },
+      { key: "D", move: "c1:e3:g5:e7", ok: true },
+    ],
+  },
+  {
+    id: "q39",
+    fen: "W:Wa1,We1,Wg1,Wb2,Wf2,Wc3:Be3,Be5,Bh6,Be7,Bg7,Bb8,Bd8,Bf8",
+    theme: "Tuzoq",
+    best: "f2:d4:f6:h8",
+    options: [
+      { key: "A", move: "f2:d4:f6", ok: false },
+      { key: "B", move: "f2:d4", ok: false },
+      { key: "C", move: "f2-g3", ok: false },
+      { key: "D", move: "f2:d4:f6:h8", ok: true },
+    ],
+  },
+  {
+    id: "q40",
+    fen: "W:We1,Wh2,Wa3,Wb4,Wh4:Bd2,Bd4,Bd6,Ba7,Be7,Bg7,Bh8",
+    theme: "Tuzoq",
+    best: "e1:c3:e5:c7",
+    options: [
+      { key: "A", move: "e1:c3:e5", ok: false },
+      { key: "B", move: "e1:c3", ok: false },
+      { key: "C", move: "e1-f2", ok: false },
+      { key: "D", move: "e1:c3:e5:c7", ok: true },
+    ],
+  },
+  {
+    id: "q41",
+    fen: "W:Wc1,Wd4,Wh4:Bd2,Bf4,Bb6,Bf6,Ba7",
+    theme: "Tuzoq",
+    best: "c1:e3:g5:e7",
+    options: [
+      { key: "A", move: "c1:e3:g5", ok: false },
+      { key: "B", move: "c1:e3", ok: false },
+      { key: "C", move: "c1-b2", ok: false },
+      { key: "D", move: "c1:e3:g5:e7", ok: true },
+    ],
+  },
+  {
+    id: "q42",
+    fen: "W:We1,Wg1,Wb2,Wd2,Wh2,Wa3,Wc3,Wh6:Bf2,Bd4,Ba5,Be5,Bb6,Bf6,Be7,Bf8,Bh8",
+    theme: "Tuzoq",
+    best: "g1:e3:c5:a7",
+    options: [
+      { key: "A", move: "g1:e3:c5", ok: false },
+      { key: "B", move: "g1:e3", ok: false },
+      { key: "C", move: "d2-e3", ok: false },
+      { key: "D", move: "g1:e3:c5:a7", ok: true },
+    ],
+  },
+  {
+    id: "q43",
+    fen: "W:Wa3K:Ba5,Bc5,Bc7",
+    theme: "G‘alvir",
+    best: "a3:d6:b8",
+    options: [
+      { key: "A", move: "a3:d6", ok: false },
+      { key: "B", move: "a3-b4", ok: false },
+      { key: "C", move: "a3-b2", ok: false },
+      { key: "D", move: "a3:d6:b8", ok: true },
+    ],
+  },
+  {
+    id: "q44",
+    fen: "W:Wc1,We1,Wg1,Wf2,Wh2,Wa3,Wb4,Wa5:Bd2,Bh4,Bc5,Bg5,Bh6,Bc7,Be7,Bb8,Bd8,Bh8",
+    theme: "Tuzoq",
+    best: "b4:d6:f8",
+    options: [
+      { key: "A", move: "b4:d6", ok: false },
+      { key: "B", move: "f2-e3", ok: false },
+      { key: "C", move: "c1-b2", ok: false },
+      { key: "D", move: "b4:d6:f8", ok: true },
+    ],
+  },
+  {
+    id: "q45",
+    fen: "W:Wa1,We1,Wg1,Wa3,Wg3,Wd4,Wh4,Wa5:Bb4,Bg5,Bb6,Bf6,Bc7,Bg7,Bd8,Bh8",
+    theme: "G‘alvir",
+    best: "a3:c5:a7",
+    options: [
+      { key: "A", move: "a1-b2", ok: false },
+      { key: "B", move: "e1-d2", ok: false },
+      { key: "C", move: "a3:c5", ok: false },
+      { key: "D", move: "a3:c5:a7", ok: true },
+    ],
+  },
+  {
+    id: "q46",
+    fen: "W:We1,Wg1,Wa3:Bh2,Bb4,Bg5,Bd6,Ba7",
+    theme: "Tuzoq",
+    best: "a3:c5:e7",
+    options: [
+      { key: "A", move: "e1-d2", ok: false },
+      { key: "B", move: "e1-f2", ok: false },
+      { key: "C", move: "a3:c5", ok: false },
+      { key: "D", move: "a3:c5:e7", ok: true },
+    ],
+  },
+  {
+    id: "q47",
+    fen: "W:Wc1,Wg1K,Wh4:Bc3,Bf4,Bc5,Bc7",
+    theme: "G‘alvir",
+    best: "g1:b6:d8",
+    options: [
+      { key: "A", move: "g1:b6", ok: false },
+      { key: "B", move: "g1-e3", ok: false },
+      { key: "C", move: "g1-f2", ok: false },
+      { key: "D", move: "g1:b6:d8", ok: true },
+    ],
+  },
+  {
+    id: "q48",
+    fen: "W:Wd2,We3,Wc5:Bf4,Bh4,Bf6,Bc7",
+    theme: "Tuzoq",
+    best: "e3:g5:e7",
+    options: [
+      { key: "A", move: "e3-d4", ok: false },
+      { key: "B", move: "d2-c3", ok: false },
+      { key: "C", move: "e3:g5", ok: false },
+      { key: "D", move: "e3:g5:e7", ok: true },
+    ],
+  },
+  {
+    id: "q49",
+    fen: "W:Wc1,Wg1,Wd2,Wc3,We3,Wg3,Wh4:Ba3,Bd4,Be5,Bb6,Bf6,Bh6,Bb8",
+    theme: "G‘alvir",
+    best: "e3:c5:a7",
+    options: [
+      { key: "A", move: "e3:c5", ok: false },
+      { key: "B", move: "e3-f4", ok: false },
+      { key: "C", move: "c1-b2", ok: false },
+      { key: "D", move: "e3:c5:a7", ok: true },
+    ],
+  },
+  {
+    id: "q50",
+    fen: "W:Wa1,Wd2,Wh2,Wa3,Wc3,Wg3,Wh4,Wg5:Bb4,Ba5,Be5,Bb6,Bd6,Bf6,Be7,Bb8",
+    theme: "G‘alvir",
+    best: "a3:c5:a7",
+    options: [
+      { key: "A", move: "a1-b2", ok: false },
+      { key: "B", move: "d2-e3", ok: false },
+      { key: "C", move: "a3:c5", ok: false },
+      { key: "D", move: "a3:c5:a7", ok: true },
+    ],
+  },
+  {
+    id: "q51",
+    fen: "W:Wf2,Wa3,Wc3,We3,Wf4,Wa5,Wg5:Bc5,Bb6,Bd6,Bh6,Be7,Bd8",
+    theme: "G‘alvir",
+    best: "a5:c7:e5",
+    options: [
+      { key: "A", move: "a5:c7", ok: false },
+      { key: "B", move: "f2-g3", ok: false },
+      { key: "C", move: "a3-b4", ok: false },
+      { key: "D", move: "a5:c7:e5", ok: true },
+    ],
+  },
+  {
+    id: "q52",
+    fen: "W:Wa1,Wc1,Wg1,We3,Wd4,Wf4,Wa5:Bc5,Be5,Bd6,Bc7,Bg7,Bh8",
+    theme: "G‘alvir",
+    best: "d4:b6:d8",
+    options: [
+      { key: "A", move: "a1-b2", ok: false },
+      { key: "B", move: "c1-b2", ok: false },
+      { key: "C", move: "d4:b6", ok: false },
+      { key: "D", move: "d4:b6:d8", ok: true },
+    ],
+  },
+  {
+    id: "q53",
+    fen: "W:Wd4,Wh4,Wa5:Bb4,Bg5,Ba7,Be7",
+    theme: "Tuzoq",
+    best: "h4:f6:d8",
+    options: [
+      { key: "A", move: "h4:f6", ok: false },
+      { key: "B", move: "d4-c5", ok: false },
+      { key: "C", move: "d4-e5", ok: false },
+      { key: "D", move: "h4:f6:d8", ok: true },
+    ],
+  },
+  {
+    id: "q54",
+    fen: "W:Wa1,Wc1,We1,Wd2,Wh6,Wd8K:Ba3,Be3,Bg3,Bb4,Ba5,Bg7,Bf8,Bh8",
+    theme: "G‘alvir",
+    best: "d2:f4:h2",
+    options: [
+      { key: "A", move: "d2:f4", ok: false },
+      { key: "B", move: "d2-c3", ok: false },
+      { key: "C", move: "a1-b2", ok: false },
+      { key: "D", move: "d2:f4:h2", ok: true },
+    ],
+  },
+  {
+    id: "q55",
+    fen: "W:Wc1,Wb2,Wh2,We3,Wd4,Wh6:Ba3,Bh4,Bc5,Bd6,Bc7,Bh8",
+    theme: "G‘alvir",
+    best: "d4:b6:d8",
+    options: [
+      { key: "A", move: "d4-e5", ok: false },
+      { key: "B", move: "c1-d2", ok: false },
+      { key: "C", move: "d4:b6", ok: false },
+      { key: "D", move: "d4:b6:d8", ok: true },
+    ],
+  },
+  {
+    id: "q56",
+    fen: "W:Wc1K,Wa7K:Bd2,Ba3K,Be7",
+    theme: "G‘alvir",
+    best: "c1:g5:d8",
+    options: [
+      { key: "A", move: "c1:g5", ok: false },
+      { key: "B", move: "c1-b2", ok: false },
+      { key: "C", move: "a7-b8", ok: false },
+      { key: "D", move: "c1:g5:d8", ok: true },
+    ],
+  },
+  {
+    id: "q57",
+    fen: "W:Wc1,We1,Wg1,Wb2,Wd2,We3,Wa5,Wh6:Bf4,Bc5,Be5,Bf6,Bc7,Bg7,Bb8,Bf8,Bh8",
+    theme: "Tuzoq",
+    best: "e3:g5:e7",
+    options: [
+      { key: "A", move: "e3:g5", ok: false },
+      { key: "B", move: "e3-d4", ok: false },
+      { key: "C", move: "e1-f2", ok: false },
+      { key: "D", move: "e3:g5:e7", ok: true },
+    ],
+  },
+  {
+    id: "q58",
+    fen: "W:Wg1,Wa3,Wc3:Bg3,Bd4,Bd6,Bg7",
+    theme: "Tuzoq",
+    best: "c3:e5:c7",
+    options: [
+      { key: "A", move: "c3:e5", ok: false },
+      { key: "B", move: "c3-b4", ok: false },
+      { key: "C", move: "g1-f2", ok: false },
+      { key: "D", move: "c3:e5:c7", ok: true },
+    ],
+  },
+  {
+    id: "q59",
+    fen: "W:Wc1,Wg1,Wf2,We3,Wg3,Wf4,Wa5:Ba3,Bb4,Bh4,Be5,Bg5,Bh6,Be7",
+    theme: "G‘alvir",
+    best: "f4:d6:f8",
+    options: [
+      { key: "A", move: "f4:d6", ok: false },
+      { key: "B", move: "c1-d2", ok: false },
+      { key: "C", move: "c1-b2", ok: false },
+      { key: "D", move: "f4:d6:f8", ok: true },
+    ],
+  },
+  {
+    id: "q60",
+    fen: "W:Wa1,Wc1,We1,Wg1,Wd2,Wa3,Wc3,Wb4:Bf4,Ba5,Bc5,Bh6,Bc7,Be7,Bd8,Bf8,Bh8",
+    theme: "Tuzoq",
+    best: "b4:d6:b8",
+    options: [
+      { key: "A", move: "a1-b2", ok: false },
+      { key: "B", move: "c1-b2", ok: false },
+      { key: "C", move: "b4:d6", ok: false },
+      { key: "D", move: "b4:d6:b8", ok: true },
+    ],
+  },
 ];
