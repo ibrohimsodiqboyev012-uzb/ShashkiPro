@@ -255,17 +255,6 @@ export default function App() {
         </div>
 
         <div className="hdr-actions">
-          {/* Balans: bosilmaydigan ko‘rsatkich. Profil faqat ☰ menyudan ochiladi. */}
-          <div
-            className={`wallet-balance ${account.pro ? 'is-pro' : ''}`}
-            aria-label={`Balans: ${account.coins} tanga`}
-          >
-            <span className="coin-dot" aria-hidden="true">
-              🪙
-            </span>
-            <b>{account.coins.toLocaleString()}</b>
-          </div>
-
           <button
             className={`hbtn hbtn-live ${tab === 'tv' ? 'is-on' : ''}`}
             onClick={() => setTab('tv')}
@@ -296,6 +285,17 @@ export default function App() {
               <span>{s.label}</span>
             </div>
           ))}
+        </div>
+
+        {/* Balans: bosilmaydigan ko‘rsatkich, ong tepa burchakda alohida pill. */}
+        <div
+          className={`wallet-balance ${account.pro ? 'is-pro' : ''}`}
+          aria-label={`Balans: ${account.coins} tanga`}
+        >
+          <span className="coin-dot" aria-hidden="true">
+            🪙
+          </span>
+          <b>{account.coins.toLocaleString()}</b>
         </div>
       </header>
 

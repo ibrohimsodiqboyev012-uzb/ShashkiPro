@@ -4284,6 +4284,11 @@ html[data-skin='neon'] .piece-black .crown {
   flex: 0 0 auto;
 }
 
+.topbar > .wallet-balance {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
 .pro-pill-header {
   font-size: 9px;
   padding: 3px 8px;
