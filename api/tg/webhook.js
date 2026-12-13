@@ -30,6 +30,7 @@ import {
   userNames,
 } from '../_botdata.js';
 import { acceptChallengeRoom, addElo, createChallengeRoom, globalTop, playerStats, ratingsFor } from '../pvp.js';
+import { bindReferrer, userExists } from '../_referral.js';
 import { currentTournament, maintain, tournamentView } from '../_tournament.js';
 import { ensureBotCommands, tgBotUsername, tgCall, verifyInitData } from '../_tg.js';
 
@@ -138,9 +139,31 @@ function isGroupChat(chat) {
   return chat?.type === 'group' || chat?.type === 'supergroup';
 }
 
-async function cmdStart(message) {
+/** `/start ref_<id>` havolasidan taklif qiluvchi id sini oladi. */
+function startReferralId(text) {
+  const parts = String(text ?? '').trim().split(/\s+/);
+  if (!/^\/start(@\w+)?$/i.test(parts[0] ?? '')) return '';
+  const m = (parts[1] ?? '').match(/^ref_(\d{1,20})$/i);
+  return m ? m[1] : '';
+}
+
+/**
+ * /start: referal faqat 100% yangi foydalanuvchiga biriktiriladi.
+ * Avval botga kirgan yoki ilovani ochgan odamga bonus berilmaydi.
+ */
+async function cmdStart(message, firstSeen = false) {
   const keyboard = await miniAppKeyboard(isGroupChat(message.chat));
-  await reply(message.chat.id, START_TEXT, keyboard ? { reply_markup: keyboard } : {});
+  const from = message.from ?? {};
+  const ref = startReferralId(message.text);
+  let note = '';
+  if (ref && from.id && !from.is_bot) {
+    if (!firstSeen) {
+      note = '\n\nℹ️ Siz botdan avval foydalanganingiz uchun referal bonusi faollashtirilmadi.';
+    } else if (String(from.id) !== ref && (await bindReferrer(from.id, ref))) {
+      note = '\n\n🎁 Referal qabul qilindi. Birinchi partiyani tugatgach +50 tanga olasiz.';
+    }
+  }
+  await reply(message.chat.id, START_TEXT + note, keyboard ? { reply_markup: keyboard } : {});
 }
 
 async function cmdHelp(message) {
@@ -458,6 +481,7 @@ export default async function handler(req, res) {
   // Guruhdagi istalgan xabar: guruh va a'zoni saqlaymiz.
   const message = update.message || update.edited_message;
   const chat = message?.chat;
+  let firstSeen = false;
   if (chat && (chat.type === 'group' || chat.type === 'supergroup')) {
     await saveGroup(chat);
     if (message.from && !message.from.is_bot) {
@@ -465,6 +489,8 @@ export default async function handler(req, res) {
       await saveGroupPlayer(chat.id, message.from);
     }
   } else if (chat?.type === 'private' && message.from && !message.from.is_bot) {
+    // Saqlashdan OLDIN: bu telegram_id bazada bormi?
+    firstSeen = !(await userExists(message.from.id));
     await saveUser(message.from);
   }
 
@@ -495,7 +521,7 @@ export default async function handler(req, res) {
       await cmdHelp(message);
     } else if (command === '/start' || command.startsWith('/')) {
       // Guruhda ham, shaxsiy chatda ham /start qo‘llanmani beradi.
-      await cmdStart(message);
+      await cmdStart(message, firstSeen);
     } else if (!url) {
       await reply(chatId, '⚙️ Ilova manzili sozlanmagan (TELEGRAM_WEBAPP_URL).');
     }

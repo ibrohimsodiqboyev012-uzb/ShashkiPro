@@ -20,6 +20,7 @@
  */
 import crypto from 'node:crypto';
 import { announceChallengeResult } from './_botdata.js';
+import { payReferralAfterGame } from './_referral.js';
 import { START_ELO, outcomeOf, pickWaiting } from './_elo.js';
 import { arenaOpen, createArenaRoom, findArenaRoom, isArenaJoined, recordArenaResult } from './_tournament.js';
 import { ensureSchema, ensureTelegramId, rateLimit, readJson, sql, storeReady } from './_store.js';
@@ -231,6 +232,9 @@ async function settleRating(room) {
   const blackElo = Number(room.black_elo ?? START_ELO) || START_ELO;
   await saveRating(room.white, eloAfter(whiteElo, score), outcomeOf(score));
   await saveRating(room.black, eloAfter(blackElo, 1 - score), outcomeOf(1 - score));
+  // Referal bonusi: birinchi partiya tugagach, ikki tomonga ham.
+  await payReferralAfterGame(room.white).catch(() => false);
+  await payReferralAfterGame(room.black).catch(() => false);
   return { ...room, rated: 1 };
 }
 

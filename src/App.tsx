@@ -18,9 +18,9 @@ import { Rating } from './components/Rating';
 import { Tournament } from './components/Tournament';
 import { Tv } from './components/Tv';
 import { QuickReview } from './components/QuickReview';
-import { syncProfile } from './lib/competition';
+import { claimReferralCoins, syncProfile } from './lib/competition';
 import { syncSkin } from './lib/skins';
-import { ensureProfile, isAdmin, telegramUser, useAccount } from './lib/account';
+import { earnCoins, ensureProfile, isAdmin, telegramUser, useAccount } from './lib/account';
 import { useEngine } from './lib/useEngine';
 import type { ArchiveGame, EndgameStudy, Meta, OpeningsData, Puzzle } from './lib/types';
 import { START_FEN } from './engine/rules';
@@ -147,6 +147,13 @@ export default function App() {
   // Birinchi kirish: profil Telegram ismi bilan o'zi ochiladi.
   useEffect(() => {
     ensureProfile();
+  }, []);
+
+  // Referal tangalari: serverda yig'ilgan bo'lsa bir marta olinadi.
+  useEffect(() => {
+    void claimReferralCoins().then((n) => {
+      if (n > 0) earnCoins(n, 'referral');
+    });
   }, []);
 
   // Saqlangan taxta skini qo'llanadi (`html[data-skin=...]`).
