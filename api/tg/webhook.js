@@ -17,6 +17,7 @@ import {
   esc,
   groupPlayers,
   puzzleById,
+  puzzlePollById,
   recordPuzzleAnswer,
   saveChallenge,
   saveGroup,
@@ -315,6 +316,52 @@ async function onPuzzleAnswer(query) {
   );
 }
 
+/**
+ * Quiz so'rovnomasi javobi: to'g'ri javobni birinchi topgan 3 kishiga +10 ELO.
+ * Telegram `poll_answer` hodisasini faqat anonim bo'lmagan so'rovnoma uchun
+ * yuboradi — shuning uchun poll `is_anonymous: false` bilan tashlanadi.
+ */
+async function onPollAnswer(answer) {
+  const pollId = String(answer?.poll_id ?? '');
+  const from = answer?.user ?? {};
+  if (!pollId || !from.id) return;
+  const asked = await puzzlePollById(pollId);
+  if (!asked) return;
+  // Javob bekor qilinsa, option_ids bo'sh keladi.
+  const choices = Array.isArray(answer.option_ids) ? answer.option_ids.map(Number) : [];
+  if (!choices.length) return;
+  const puzzle = puzzleById(asked.puzzleId);
+  if (!puzzle) return;
+
+  await saveUser(from);
+  const correct = choices.includes(Number(asked.correct));
+  const recorded = await recordPuzzleAnswer({
+    key: asked.key,
+    chatId: asked.chatId,
+    userId: from.id,
+    choice: String(choices[0]),
+    correct,
+  });
+  if (recorded.already || !correct) return;
+
+  if (recorded.rank >= 1 && recorded.rank <= 3) {
+    await addElo(from.id, 10);
+    if (!asked.chatId) return;
+    const place = MEDALS[recorded.rank - 1] ?? `${recorded.rank}.`;
+    await reply(
+      asked.chatId,
+      `🎉 <b>${esc(fullName(from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nTo‘g‘ri javob: <code>${esc(puzzle.best)}</code>`,
+    );
+    return;
+  }
+
+  if (!asked.chatId) return;
+  await reply(
+    asked.chatId,
+    `✅ <b>${esc(fullName(from))}</b> ham to‘g‘ri javob topdi: <code>${esc(puzzle.best)}</code>`,
+  );
+}
+
 /* --- Asosiy handler ------------------------------------------------------- */
 
 export default async function handler(req, res) {
@@ -344,6 +391,13 @@ export default async function handler(req, res) {
     const status = membership.new_chat_member?.status;
     if (status === 'left' || status === 'kicked') await deactivateGroup(memberChat.id);
     else await saveGroup(memberChat);
+  }
+
+  // Quiz so'rovnomasiga javob (Тelegram faqat anonim bo'lmagan poll uchun yuboradi).
+  if (update.poll_answer) {
+    await onPollAnswer(update.poll_answer);
+    res.status(200).json({ ok: true });
+    return;
   }
 
   // Guruhdagi istalgan xabar: guruh va a'zoni saqlaymiz.

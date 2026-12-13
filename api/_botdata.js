@@ -5,6 +5,7 @@
  * server nusxasi ishlaguncha. Kunlik masalalar ro'yxati `api/_puzzles.js` da.
  */
 import { nextElo } from './_elo.js';
+import { PUZZLE_POLLS } from './_puzzlepoll.js';
 import { ensureSchema, sql, storeReady } from './_store.js';
 import { tgBotUsername, tgCall } from './_tg.js';
 import { PUZZLES } from './_puzzles.js';
@@ -41,6 +42,7 @@ const mem = {
   challenges: new Map(),
   answers: new Map(),
   daily: new Map(),
+  polls: new Map(),
 };
 
 let schemaDone = false;
@@ -119,8 +121,20 @@ async function db() {
        PRIMARY KEY (chat_id, day)
      )`,
   );
+  // So'rovnoma (poll) → masala kaliti: `poll_answer` shu yerdan topiladi.
+  const polls = await sql(
+    `CREATE TABLE IF NOT EXISTS tg_polls (
+       poll_id TEXT PRIMARY KEY,
+       key TEXT NOT NULL,
+       chat_id TEXT,
+       puzzle_id TEXT,
+       correct_option INTEGER NOT NULL DEFAULT 0,
+       created_at TEXT
+     )`,
+  );
   if (groups.ok && puzzles.ok) await seedPuzzles();
-  schemaDone = groups.ok && players.ok && users.ok && challenges.ok && puzzles.ok && answers.ok && daily.ok;
+  schemaDone =
+    groups.ok && players.ok && users.ok && challenges.ok && puzzles.ok && answers.ok && daily.ok && polls.ok;
   return schemaDone;
 }
 
@@ -357,25 +371,63 @@ export function puzzleBoard(fen) {
   return lines.join('\n');
 }
 
-/** Masala matni va A/B/C tugmalari. */
-export function puzzleMessage(puzzle, key, heading = '🧩 <b>KUN MASALASI: Oqlar boshlaydi va yutadi!</b>') {
-  const options = puzzle.options.map((o) => `${o.key}) <code>${esc(o.move)}</code>`).join('\n');
-  const text = [
-    heading,
-    `<i>Mavzu: ${esc(puzzle.theme)}</i>`,
-    '',
-    `<pre>${puzzleBoard(puzzle.fen)}</pre>`,
-    '',
-    options,
-    '',
-    'To‘g‘ri javobni tanlang. Birinchi 3 kishiga +10 ELO!',
-  ].join('\n');
-  const keyboard = {
-    inline_keyboard: [
-      puzzle.options.map((o) => ({ text: o.key, callback_data: `pz:${key}:${o.key}` })),
-    ],
+/** So'rovnoma (poll) savoli. */
+export const PUZZLE_QUESTION = 'To‘g‘ri yurishlar ketma-ketligini tanlang:';
+
+/** Masala rasmi manzili (statik PNG). Manzil yo'q bo'lsa — bo'sh satr. */
+export function puzzlePhotoUrl(puzzleId) {
+  const base = String(process.env.TELEGRAM_WEBAPP_URL || '').trim().replace(/\/+$/, '');
+  return base ? `${base}/puzzles/${puzzleId}.png` : '';
+}
+
+/** Masala variantlari: 1 to'g'ri + 3 chalg'ituvchi. */
+export function puzzlePoll(puzzle) {
+  const saved = PUZZLE_POLLS[puzzle.id];
+  if (saved && saved.options.length >= 2) return saved;
+  // Zaxira: eski A/B/C variantlari.
+  return { options: puzzle.options.map((o) => o.move), correct: puzzle.options.findIndex((o) => o.ok) };
+}
+
+/** Poll → masala kaliti (javob kelganda kerak bo'ladi). */
+export async function savePuzzlePoll({ pollId, key, chatId, puzzleId, correct }) {
+  const row = {
+    pollId: String(pollId),
+    key: String(key),
+    chatId: String(chatId),
+    puzzleId: String(puzzleId),
+    correct: Number(correct) || 0,
   };
-  return { text, keyboard };
+  if (await db()) {
+    await sql(
+      `INSERT OR REPLACE INTO tg_polls (poll_id, key, chat_id, puzzle_id, correct_option, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [row.pollId, row.key, row.chatId, row.puzzleId, row.correct, new Date().toISOString()],
+    );
+    return;
+  }
+  mem.polls.set(row.pollId, row);
+}
+
+/** So'rovnoma bo'yicha masala ma'lumoti. */
+export async function puzzlePollById(pollId) {
+  const id = String(pollId ?? '');
+  if (!id) return null;
+  if (await db()) {
+    const res = await sql(
+      'SELECT poll_id, key, chat_id, puzzle_id, correct_option FROM tg_polls WHERE poll_id = ?',
+      [id],
+    );
+    if (!res.ok || !res.rows[0]) return null;
+    const [poll, key, chatId, puzzleId, correct] = res.rows[0];
+    return {
+      pollId: String(poll),
+      key: String(key),
+      chatId: chatId === null ? null : String(chatId),
+      puzzleId: String(puzzleId),
+      correct: Number(correct) || 0,
+    };
+  }
+  return mem.polls.get(id) ?? null;
 }
 
 /**
@@ -454,19 +506,62 @@ export async function recentUsers(limit = 200) {
   return [...mem.users.values()].slice(0, take).map((row) => ({ userId: row.userId, name: row.name }));
 }
 
-/** Kunlik (yoki /masala bilan so'ralgan) masalani chatga yuboradi. */
+/**
+ * Kunlik (yoki /masala bilan so'ralgan) masalani chatga yuboradi:
+ * avval taxta rasmi, keyin o'sha rasmga javob qilib quiz so'rovnomasi.
+ */
 export async function sendPuzzle(chatId, { manual = false, date = tashkentDate() } = {}) {
   const puzzle = dailyPuzzle(date);
   const key = manual ? manualKey(chatId, puzzle.id) : dailyKey(date, puzzle.id);
-  const { text, keyboard } = puzzleMessage(puzzle, key);
-  const sent = await tgCall('sendMessage', {
+  const caption = [
+    '🧩 <b>KUN MASALASI: Oqlar boshlaydi va yutadi!</b>',
+    `<i>Mavzu: ${esc(puzzle.theme)}</i>`,
+  ].join('\n');
+
+  const photoUrl = puzzlePhotoUrl(puzzle.id);
+  const sent = photoUrl
+    ? await tgCall('sendPhoto', {
+        chat_id: chatId,
+        photo: photoUrl,
+        caption,
+        parse_mode: 'HTML',
+      })
+    : // Rasm manzili sozlanmagan bo'lsa, matnli taxta bilan yuboramiz.
+      await tgCall('sendMessage', {
+        chat_id: chatId,
+        text: `${caption}\n<pre>${puzzleBoard(puzzle.fen)}</pre>`,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      });
+
+  const messageId = sent.data?.result?.message_id ?? null;
+  if (!sent.ok || !messageId) return { ok: false, puzzle, messageId: null, pollId: null };
+
+  const poll = puzzlePoll(puzzle);
+  const asked = await tgCall('sendPoll', {
     chat_id: chatId,
-    text,
-    parse_mode: 'HTML',
-    reply_markup: keyboard,
-    disable_web_page_preview: true,
+    question: PUZZLE_QUESTION,
+    options: poll.options,
+    type: 'quiz',
+    correct_option_id: Math.max(0, poll.correct),
+    is_anonymous: false,
+    allows_multiple_answers: false,
+    reply_to_message_id: messageId,
+    allow_sending_without_reply: true,
   });
-  return { ok: Boolean(sent.ok), puzzle, messageId: sent.data?.result?.message_id ?? null };
+
+  const pollId = asked.data?.result?.poll?.id ?? null;
+  if (asked.ok && pollId) {
+    await savePuzzlePoll({
+      pollId,
+      key,
+      chatId,
+      puzzleId: puzzle.id,
+      correct: Math.max(0, poll.correct),
+    });
+  }
+
+  return { ok: true, puzzle, messageId, pollId };
 }
 
 /** Mini App havolasi (startapp parametri bilan). */

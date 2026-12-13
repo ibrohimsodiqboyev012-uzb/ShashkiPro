@@ -110,7 +110,7 @@ if (ADMIN_CHAT_ONLY) {
 const hook = await call('setWebhook', {
   url: WEBHOOK,
   secret_token: SECRET,
-  allowed_updates: ['message', 'callback_query', 'my_chat_member', 'chat_member'],
+  allowed_updates: ['message', 'callback_query', 'my_chat_member', 'chat_member', 'poll_answer'],
 });
 if (!report('setWebhook', hook)) process.exit(1);
 
@@ -200,7 +200,7 @@ async function adminChat() {
     const hook = await call('setWebhook', {
       url: `${WEBAPP}/api/tg/webhook`,
       secret_token: SECRET,
-      allowed_updates: ['message'],
+      allowed_updates: ['message', 'poll_answer'],
     });
     report('setWebhook (qaytarildi)', hook);
   } else {

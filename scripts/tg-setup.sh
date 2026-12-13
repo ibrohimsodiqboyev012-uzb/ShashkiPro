@@ -38,7 +38,7 @@ echo "1/4  setWebhook → $WEBHOOK"
 curl -sS -X POST "https://api.telegram.org/bot${TOKEN}/setWebhook" \
   --data-urlencode "url=$WEBHOOK" \
   --data-urlencode "secret_token=$SECRET" \
-  --data-urlencode 'allowed_updates=["message","callback_query","my_chat_member","chat_member"]'
+  --data-urlencode 'allowed_updates=["message","callback_query","my_chat_member","chat_member","poll_answer"]'
 echo
 
 echo "2/4  getWebhookInfo"
