@@ -38,6 +38,12 @@ export interface PvpRoom {
   oppElo: number;
   /** Tugagan partiyada reyting o'zgarishi. */
   eloDelta: number;
+  /** Raqib oxirgi marta qachon javob bergan (aloqa uzilishini ko'rsatish uchun). */
+  oppSeen: string | null;
+  /** Durang taklifi uchun qolgan vaqt (ms). */
+  drawOfferLeft: number;
+  /** Shu o'yinchining qolgan durang takliflari soni (partiyada ko'pi bilan 2). */
+  drawsLeft: number;
   serverNow: number;
 }
 
@@ -196,6 +202,7 @@ export async function fetchHistoryGame(id: string): Promise<PvpHistoryGame | nul
 export const HISTORY_REASON: Record<string, string> = {
   resign: 'taslim bo‘lish',
   nomoves: 'yurish qolmadi',
+  afk: 'aloqa uzildi',
   time: 'vaqt tugadi',
   draw: 'kelishuv',
   leave: 'chiqib ketish',

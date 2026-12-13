@@ -19,7 +19,7 @@
  */
 import crypto from 'node:crypto';
 import { announceChallengeResult } from './_botdata.js';
-import { START_ELO, nextElo, outcomeOf, pickWaiting } from './_elo.js';
+import { START_ELO, outcomeOf, pickWaiting } from './_elo.js';
 import { arenaOpen, createArenaRoom, findArenaRoom, isArenaJoined, recordArenaResult } from './_tournament.js';
 import { ensureSchema, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { verifyInitData } from './_tg.js';
@@ -56,7 +56,18 @@ const IDF_DEBUTS = [
 ];
 
 const COLS =
-  'id, fen, turn, moves, white, white_name, black, black_name, minutes, inc_ms, status, result, white_ms, black_ms, turn_at, created_at, draw_offered_by, last_move_at, white_elo, black_elo, rated, move_log, is_private, variant, pos_log, quiet_plies, nocap_plies, result_reason';
+  'id, fen, turn, moves, white, white_name, black, black_name, minutes, inc_ms, status, result, white_ms, black_ms, turn_at, created_at, draw_offered_by, last_move_at, white_elo, black_elo, rated, move_log, is_private, variant, pos_log, quiet_plies, nocap_plies, result_reason, white_seen, black_seen, white_draws, black_draws, draw_offered_at';
+
+/** Reyting: g'alaba +15, mag'lubiyat -15, durrang 0. */
+const ELO_STAKE = 15;
+/** Raqib 35 sekund javob bermasa — texnik mag'lubiyat. */
+const AFK_MS = 35_000;
+/** Durang taklifi 15 sekund turadi. */
+const DRAW_OFFER_MS = 15_000;
+/** Bitta o'yinda ko'pi bilan 2 marta durang taklif qilinadi. */
+const MAX_DRAW_OFFERS = 2;
+/** «Men shu yerdaman» belgisi shu oraliqda bir marta yoziladi. */
+const SEEN_EVERY_MS = 10_000;
 
 const mem = new Map();
 /** Reytinglar: baza bo'lmasa shu yerda saqlanadi. */
@@ -98,7 +109,12 @@ async function db() {
        pos_log TEXT,
        quiet_plies INTEGER NOT NULL DEFAULT 0,
        nocap_plies INTEGER NOT NULL DEFAULT 0,
-       result_reason TEXT
+       result_reason TEXT,
+       white_seen TEXT,
+       black_seen TEXT,
+       white_draws INTEGER NOT NULL DEFAULT 0,
+       black_draws INTEGER NOT NULL DEFAULT 0,
+       draw_offered_at TEXT
      )`,
   );
   const ratings = await sql(
@@ -140,6 +156,11 @@ async function db() {
     await sql('ALTER TABLE pvp_rooms ADD COLUMN quiet_plies INTEGER NOT NULL DEFAULT 0');
     await sql('ALTER TABLE pvp_rooms ADD COLUMN nocap_plies INTEGER NOT NULL DEFAULT 0');
     await sql('ALTER TABLE pvp_rooms ADD COLUMN result_reason TEXT');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN white_seen TEXT');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN black_seen TEXT');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN white_draws INTEGER NOT NULL DEFAULT 0');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN black_draws INTEGER NOT NULL DEFAULT 0');
+    await sql('ALTER TABLE pvp_rooms ADD COLUMN draw_offered_at TEXT');
   }
   schemaDone = res.ok && ratings.ok && history.ok;
   return schemaDone;
@@ -188,14 +209,21 @@ async function saveRating(pid, elo, outcome) {
   });
 }
 
+/** Yangi reyting: g'alaba +15, mag'lubiyat -15, durrang o'zgarmaydi. */
+function eloAfter(elo, score) {
+  const base = Number(elo) || START_ELO;
+  const delta = score === 0.5 ? 0 : score === 1 ? ELO_STAKE : -ELO_STAKE;
+  return Math.min(4000, Math.max(100, Math.round(base + delta)));
+}
+
 /** Tugagan xonani bir marta reytingga yozadi. */
 async function settleRating(room) {
   if (room.rated || room.status !== 'finished' || !room.result) return room;
   const score = room.result === 'draw' ? 0.5 : room.result === 'white' ? 1 : 0;
   const whiteElo = Number(room.white_elo ?? START_ELO) || START_ELO;
   const blackElo = Number(room.black_elo ?? START_ELO) || START_ELO;
-  await saveRating(room.white, nextElo(whiteElo, blackElo, score), outcomeOf(score));
-  await saveRating(room.black, nextElo(blackElo, whiteElo, 1 - score), outcomeOf(1 - score));
+  await saveRating(room.white, eloAfter(whiteElo, score), outcomeOf(score));
+  await saveRating(room.black, eloAfter(blackElo, 1 - score), outcomeOf(1 - score));
   return { ...room, rated: 1 };
 }
 
@@ -253,7 +281,14 @@ async function saveHistory(room, reason) {
 
 /** O'yinni yakunlaydi: natija, reyting, tarix va saqlash. */
 async function finishRoom(room, result, reason) {
-  const settled = await settleRating({ ...room, status: 'finished', result, result_reason: reason, draw_offered_by: null });
+  const settled = await settleRating({
+    ...room,
+    status: 'finished',
+    result,
+    result_reason: reason,
+    draw_offered_by: null,
+    draw_offered_at: null,
+  });
   const ranked = settled.rated ? settled : { ...settled, rated: 1 };
   await saveHistory(ranked, reason);
   await saveRoom(ranked);
@@ -301,6 +336,11 @@ const fromRow = ([
   quietPlies,
   nocapPlies,
   resultReason,
+  whiteSeen,
+  blackSeen,
+  whiteDraws,
+  blackDraws,
+  drawOfferedAt,
 ]) => ({
   id,
   fen,
@@ -330,6 +370,11 @@ const fromRow = ([
   quiet_plies: Number(quietPlies ?? 0) || 0,
   nocap_plies: Number(nocapPlies ?? 0) || 0,
   result_reason: resultReason ?? null,
+  white_seen: whiteSeen ?? null,
+  black_seen: blackSeen ?? null,
+  white_draws: Number(whiteDraws ?? 0) || 0,
+  black_draws: Number(blackDraws ?? 0) || 0,
+  draw_offered_at: drawOfferedAt ?? null,
 });
 
 /** Yurish tafsilotlari (from, to, path, captured, isKing). */
@@ -527,7 +572,7 @@ async function saveRoom(room) {
     const exists = await loadRoom(room.id);
     if (exists) {
       return sql(
-        `UPDATE pvp_rooms SET fen = ?, turn = ?, moves = ?, white = ?, white_name = ?, black = ?, black_name = ?, status = ?, result = ?, result_reason = ?, white_ms = ?, black_ms = ?, turn_at = ?, draw_offered_by = ?, last_move_at = ?, white_elo = ?, black_elo = ?, rated = ?, move_log = ?, is_private = ?, variant = ?, pos_log = ?, quiet_plies = ?, nocap_plies = ? WHERE id = ?`,
+        `UPDATE pvp_rooms SET fen = ?, turn = ?, moves = ?, white = ?, white_name = ?, black = ?, black_name = ?, status = ?, result = ?, result_reason = ?, white_ms = ?, black_ms = ?, turn_at = ?, draw_offered_by = ?, last_move_at = ?, white_elo = ?, black_elo = ?, rated = ?, move_log = ?, is_private = ?, variant = ?, pos_log = ?, quiet_plies = ?, nocap_plies = ?, white_seen = ?, black_seen = ?, white_draws = ?, black_draws = ?, draw_offered_at = ? WHERE id = ?`,
         [
           room.fen,
           room.turn,
@@ -553,11 +598,16 @@ async function saveRoom(room) {
           JSON.stringify(room.pos_log ?? []),
           room.quiet_plies ?? 0,
           room.nocap_plies ?? 0,
+          room.white_seen ?? null,
+          room.black_seen ?? null,
+          room.white_draws ?? 0,
+          room.black_draws ?? 0,
+          room.draw_offered_at ?? null,
           room.id,
         ],
       );
     }
-    return sql(`INSERT INTO pvp_rooms (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
+    return sql(`INSERT INTO pvp_rooms (${COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
       room.id,
       room.fen,
       room.turn,
@@ -586,6 +636,11 @@ async function saveRoom(room) {
       room.quiet_plies ?? 0,
       room.nocap_plies ?? 0,
       room.result_reason ?? null,
+      room.white_seen ?? null,
+      room.black_seen ?? null,
+      room.white_draws ?? 0,
+      room.black_draws ?? 0,
+      room.draw_offered_at ?? null,
     ]);
   }
   mem.set(room.id, room);
@@ -628,7 +683,7 @@ function view(room, pid) {
   const eloOfSide = (s) => {
     const mine = s === 'white' ? whiteElo : blackElo;
     if (!done) return mine;
-    return nextElo(mine, s === 'white' ? blackElo : whiteElo, scoreOf(s));
+    return eloAfter(mine, scoreOf(s));
   };
   const yourElo = side ? eloOfSide(side) : whiteElo;
   const oppElo = side ? eloOfSide(other(side)) : blackElo;
@@ -662,6 +717,16 @@ function view(room, pid) {
     nocapPlies: Number(live.nocap_plies ?? 0) || 0,
     totalPieces: countPieces(live.fen),
     resultReason: live.result_reason ?? null,
+    /** Raqib oxirgi marta qachon javob bergan (aloqa uzilishini ko'rsatish uchun). */
+    oppSeen: side ? live[side === 'white' ? 'black_seen' : 'white_seen'] ?? null : null,
+    /** Durang taklifi uchun qolgan vaqt (ms). */
+    drawOfferLeft: live.draw_offered_by
+      ? Math.max(0, DRAW_OFFER_MS - (Date.now() - (Date.parse(live.draw_offered_at ?? '') || Date.now())))
+      : 0,
+    /** Shu o'yinchining qolgan durang takliflari soni. */
+    drawsLeft: side
+      ? Math.max(0, MAX_DRAW_OFFERS - (Number(live[side === 'white' ? 'white_draws' : 'black_draws'] ?? 0) || 0))
+      : 0,
   };
 }
 
@@ -698,6 +763,11 @@ function newRoom(id, me, minutes, incMs, myElo, opts = {}) {
     quiet_plies: 0,
     nocap_plies: 0,
     result_reason: null,
+    white_seen: now,
+    black_seen: null,
+    white_draws: 0,
+    black_draws: 0,
+    draw_offered_at: null,
   };
 }
 
@@ -781,13 +851,16 @@ export default async function handler(req, res) {
     if (action === 'quick') {
       const found = await findWaiting(minutes, inc * 1000, myElo, me.pid, variant);
       if (found) {
+        const startedAt = new Date().toISOString();
         const joined = {
           ...found,
           black: me.pid,
           black_name: me.name,
           black_elo: myElo,
           status: 'playing',
-          turn_at: new Date().toISOString(),
+          turn_at: startedAt,
+          white_seen: startedAt,
+          black_seen: startedAt,
         };
         await saveRoom(joined);
         return res.status(200).json({ ok: true, matched: true, room: view(joined, me.pid) });
@@ -825,6 +898,8 @@ export default async function handler(req, res) {
         waiting.black_elo = await ratingOf(me.pid);
         waiting.status = 'playing';
         waiting.turn_at = new Date().toISOString();
+        waiting.white_seen = waiting.turn_at;
+        waiting.black_seen = waiting.turn_at;
         await saveRoom(waiting);
         return res.status(200).json({ ok: true, matched: true, room: view(waiting, me.pid) });
       }
@@ -865,11 +940,14 @@ export default async function handler(req, res) {
   if (action === 'join') {
     if (room.black === me.pid) return res.status(200).json({ ok: true, room: view(room, me.pid) });
     if (!room.black && room.status === 'waiting') {
+      const startedAt = new Date().toISOString();
       room.black = me.pid;
       room.black_name = me.name;
       room.black_elo = await ratingOf(me.pid);
       room.status = 'playing';
-      room.turn_at = new Date().toISOString();
+      room.turn_at = startedAt;
+      room.white_seen = startedAt;
+      room.black_seen = startedAt;
       await saveRoom(room);
       return res.status(200).json({ ok: true, room: view(room, me.pid) });
     }
@@ -881,7 +959,32 @@ export default async function handler(req, res) {
   if (!side) return res.status(403).json({ ok: false, error: 'not-player', message: 'Bu xonada siz yo‘qsiz.' });
 
   if (action === 'state') {
-    const live = tick(room);
+    let live = tick(room);
+    const seenKey = side === 'white' ? 'white_seen' : 'black_seen';
+    const oppKey = side === 'white' ? 'black_seen' : 'white_seen';
+
+    // AFK: raqib 35 sekunddan ko'p javob bermasa — texnik mag'lubiyat.
+    if (live.status === 'playing') {
+      const oppAt = Date.parse(live[oppKey] ?? '') || 0;
+      if (oppAt && Date.now() - oppAt > AFK_MS) {
+        const done = await finishRoom(
+          { ...live, status: 'finished', result: side, result_reason: 'afk' },
+          side,
+          'afk',
+        );
+        return res.status(200).json({ ok: true, room: view(done, me.pid) });
+      }
+    }
+
+    // Durang taklifi 15 sekunddan keyin o'zi bekor bo'ladi.
+    if (live.status === 'playing' && live.draw_offered_by) {
+      const askedAt = Date.parse(live.draw_offered_at ?? '') || 0;
+      if (!askedAt || Date.now() - askedAt > DRAW_OFFER_MS) {
+        live = { ...live, draw_offered_by: null, draw_offered_at: null };
+        await saveRoom(live);
+      }
+    }
+
     // Yurish qolmagan holat qolib ketmasin: darhol yakunlaymiz.
     if (live.status === 'playing' && !sideHasMove(live.fen)) {
       const done = await finishRoom(
@@ -891,6 +994,12 @@ export default async function handler(req, res) {
       );
       return res.status(200).json({ ok: true, room: view(done, me.pid) });
     }
+    // «Men shu yerdaman» belgisi: har so'rovda emas, 10 sekundda bir marta.
+    if (live.status === 'playing' && Date.now() - (Date.parse(live[seenKey] ?? '') || 0) > SEEN_EVERY_MS) {
+      live = { ...live, [seenKey]: new Date().toISOString() };
+      await saveRoom(live);
+    }
+
     // Soatni har so'rovda bazaga yozmaymiz: parallel so'rov eski yurishni
     // ustiga yozib yuborishi mumkin. Faqat vaqt tugab o'yin yakunlanganda yozamiz.
     const lost = live.status === 'finished' && !live.rated;
@@ -984,7 +1093,23 @@ export default async function handler(req, res) {
     if (room.draw_offered_by && room.draw_offered_by !== me.pid) {
       return res.status(409).json({ ok: false, error: 'pending', message: 'Raqib allaqachon taklif yuborgan.' });
     }
-    const asked = { ...room, draw_offered_by: me.pid };
+    if (room.draw_offered_by === me.pid) return res.status(200).json({ ok: true, room: view(room, me.pid) });
+    // Bir partiyada ko'pi bilan 2 marta taklif qilinadi.
+    const countKey = side === 'white' ? 'white_draws' : 'black_draws';
+    const used = Number(room[countKey] ?? 0) || 0;
+    if (used >= MAX_DRAW_OFFERS) {
+      return res.status(409).json({
+        ok: false,
+        error: 'limit',
+        message: 'Bu partiyada durang taklifi limiti tugadi (2 marta).',
+      });
+    }
+    const asked = {
+      ...room,
+      draw_offered_by: me.pid,
+      draw_offered_at: new Date().toISOString(),
+      [countKey]: used + 1,
+    };
     await saveRoom(asked);
     return res.status(200).json({ ok: true, room: view(asked, me.pid) });
   }
@@ -998,7 +1123,7 @@ export default async function handler(req, res) {
   }
 
   if (action === 'draw-decline') {
-    const cleared = { ...room, draw_offered_by: null };
+    const cleared = { ...room, draw_offered_by: null, draw_offered_at: null };
     await saveRoom(cleared);
     return res.status(200).json({ ok: true, room: view(cleared, me.pid) });
   }

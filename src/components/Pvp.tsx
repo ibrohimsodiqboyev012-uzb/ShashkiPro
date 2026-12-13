@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
-import { earnCoins, setElo, useAccount } from '../lib/account';
+import { earnCoins, setElo, spendCoins, useAccount } from '../lib/account';
 import { touchStreak } from '../lib/streak';
-import { playClick, setSoundOn, soundOn } from '../lib/sound';
+import {
+  haptic,
+  hapticNotify,
+  playCapture,
+  playClick,
+  playCrown,
+  playLose,
+  playMove,
+  playWin,
+  setSoundOn,
+  soundOn,
+} from '../lib/sound';
 import {
   CONTROLS,
   KIND_UZ,
@@ -25,8 +36,24 @@ import { applyMove, parseFen, toFen, isKingPiece, type Move } from '../engine/ru
 
 const POLL_MS = 800;
 
-/** G‘alaba uchun beriladigan tanga. */
-const WIN_COINS = 100;
+/** Har o‘yinchining stavkasi (tanga): g‘olib ikki stavkani oladi. */
+const STAKE = 10;
+/** Raqib shuncha jim tursa, ogohlantirish ko‘rinadi. */
+const AFK_WARN_MS = 12_000;
+/** Shu vaqtdan keyin server texnik mag‘lubiyat yozadi. */
+const AFK_LIMIT_MS = 35_000;
+
+/** Taxtadagi donalar soni va damkalar soni. */
+function boardStats(fen: string): { total: number; kings: number } {
+  let total = 0;
+  let kings = 0;
+  for (const piece of parseFen(fen).board) {
+    if (!piece) continue;
+    total += 1;
+    if (piece === 2 || piece === 4) kings += 1;
+  }
+  return { total, kings };
+}
 
 /** Natija sababi (modal va kartada bir xil ko‘rinadi). */
 const REASON_UZ: Record<string, string> = {
@@ -34,6 +61,7 @@ const REASON_UZ: Record<string, string> = {
   time: 'Vaqt tugadi',
   leave: 'O‘yindan chiqish',
   nomoves: 'Yurish qolmadi',
+  afk: 'Raqib aloqasi uzildi',
   draw: 'Kelishuv bo‘yicha durrang',
   repetition: 'Pozitsiya 3 marta takrorlandi',
   fifteen: '15 yurish qoidasi bo‘yicha durrang',
@@ -47,9 +75,9 @@ function resultTitle(room: PvpRoom): string {
   return '😞 Siz yutqazdingiz';
 }
 
-/** Mukofot tangasi bir partiya uchun bir marta yoziladi. */
-function rewardKey(roomId: string): string {
-  return `shashki.pvp.reward.${roomId}`;
+/** Stavka va yutuq har partiya uchun bir marta yoziladi. */
+function payoutKey(roomId: string): string {
+  return `shashki.pvp.payout.${roomId}`;
 }
 
 /** Vaqt tugagach qaysi tomon yutganini yozadi. */
@@ -99,7 +127,13 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
   const [sound, setSound] = useState<boolean>(() => soundOn());
   /** «Ha / Yo‘q» tasdiqlash oynasi. */
   const [confirm, setConfirm] = useState<'draw' | 'resign' | null>(null);
-  const rewardedRef = useRef<string | null>(null);
+  /** Durang taklifi tugash vaqti (ms). */
+  const [drawDeadline, setDrawDeadline] = useState(0);
+  const drawSeen = useRef<string | null>(null);
+  const stakedRef = useRef<string | null>(null);
+  const settledRef = useRef<string | null>(null);
+  const finishFx = useRef<string | null>(null);
+  const soundPos = useRef<{ fen: string; total: number; kings: number } | null>(null);
   const expiredRef = useRef<string | null>(null);
   const sending = useRef(false);
   const pulling = useRef(false);
@@ -202,19 +236,83 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
     }
   }, [room?.id, room?.status]);
 
-  // G‘alaba uchun tanga: partiya uchun bir marta yoziladi.
+  // Stavka: o‘yin boshlanganda tanga yechiladi (partiya uchun bir marta).
+  useEffect(() => {
+    if (!room || room.status === 'waiting') return;
+    if (stakedRef.current === room.id) return;
+    stakedRef.current = room.id;
+    try {
+      const key = `shashki.pvp.stake.${room.id}`;
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+    } catch {
+      /* xotira yopiq — baribir yechamiz */
+    }
+    spendCoins(STAKE);
+  }, [room?.id, room?.status]);
+
+  // Natija: g‘olib bankni (2x stavka) oladi, durrangda stavka qaytadi.
   useEffect(() => {
     if (!room || room.status !== 'finished' || !room.you) return;
-    if (room.result !== room.you) return;
-    if (rewardedRef.current === room.id) return;
-    rewardedRef.current = room.id;
+    if (settledRef.current === room.id) return;
+    settledRef.current = room.id;
     try {
-      if (localStorage.getItem(rewardKey(room.id))) return;
-      localStorage.setItem(rewardKey(room.id), '1');
+      const key = payoutKey(room.id);
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
     } catch {
-      /* saqlanmasa ham mukofot beriladi */
+      /* xotira yopiq — baribir beramiz */
     }
-    earnCoins(WIN_COINS, 'pvp-win');
+    if (room.result === room.you) earnCoins(STAKE * 2, 'pvp-win');
+    else if (room.result === 'draw') earnCoins(STAKE, 'pvp-draw');
+  }, [room?.id, room?.status, room?.result, room?.you]);
+
+  // Durang taklifi: 15 sekundlik taymer.
+  useEffect(() => {
+    if (!room?.drawOffer) {
+      drawSeen.current = null;
+      setDrawDeadline(0);
+      return;
+    }
+    if (drawSeen.current === room.drawOffer) return;
+    drawSeen.current = room.drawOffer;
+    setDrawDeadline(Date.now() + Math.max(2000, room.drawOfferLeft || 15_000));
+  }, [room?.drawOffer, room?.drawOfferLeft]);
+
+  // Yurish ovozi va vibratsiyasi: taxtani oldingi holat bilan solishtiramiz.
+  useEffect(() => {
+    if (!room) return;
+    const stat = boardStats(room.fen);
+    const prev = soundPos.current;
+    soundPos.current = { fen: room.fen, total: stat.total, kings: stat.kings };
+    if (!prev || prev.fen === room.fen) return;
+    if (stat.kings > prev.kings) {
+      playCrown();
+      haptic('heavy');
+    } else if (prev.total > stat.total) {
+      playCapture();
+      haptic('medium');
+    } else {
+      playMove();
+      haptic('light');
+    }
+  }, [room?.fen]);
+
+  // G‘alaba / mag‘lubiyat / durrang ovozi.
+  useEffect(() => {
+    if (!room || room.status !== 'finished' || !room.you) return;
+    if (finishFx.current === room.id) return;
+    finishFx.current = room.id;
+    if (room.result === 'draw') {
+      playClick();
+      hapticNotify('warning');
+    } else if (room.result === room.you) {
+      playWin();
+      hapticNotify('success');
+    } else {
+      playLose();
+      hapticNotify('error');
+    }
   }, [room?.id, room?.status, room?.result, room?.you]);
 
   // Soat 00:00 bo‘lishi bilan holatni darhol so‘raymiz: server o‘yinni
@@ -404,6 +502,10 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
           <p className="small muted" style={{ margin: '6px 0 0' }}>
             «Tez o‘yin» reytingi yaqin raqibni topadi. Kod bilan do‘stingizni ham chaqirsangiz bo‘ladi.
           </p>
+          <p className="small muted" style={{ margin: '6px 0 0' }}>
+            Stavka: <b>{STAKE} tanga</b> · g‘olib {STAKE * 2} tanga va <b>+15 ELO</b> oladi, mag‘lub{' '}
+            <b>-15 ELO</b>. Durrangda stavka qaytadi.
+          </p>
         </div>
 
         <div className="card">
@@ -412,7 +514,7 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
             <span className="chip">ELO {wallet.elo}</span>
           </div>
           <p className="small muted" style={{ margin: '6px 0 0' }}>
-            Raqib ELO farqi ±200 dan oshmaydigan xonadan olinadi. Yangi hisob 1000 ELO bilan boshlanadi.
+            Raqib ELO farqi ±200 dan oshmaydigan xonadan olinadi. Har partiya: +15 / −15 ELO.
           </p>
           <button className="btn btn-mini" style={{ marginTop: 10 }} onClick={onHistory}>
             📜 O‘yinlar tarixi
@@ -521,21 +623,31 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
     30 - (room.quietPlies ?? 0),
     liveTotal <= 3 ? 10 - (room.nocapPlies ?? 0) : Infinity,
   );
+  const drawLeft = drawDeadline ? Math.max(0, drawDeadline - now) : 0;
+  const offerNote = room.drawOffer && drawLeft > 0 ? `⏳ Durang taklifi: ${Math.ceil(drawLeft / 1000)}s` : null;
+  // Raqib aloqasi: oxirgi javobidan beri qancha vaqt o‘tdi.
+  const oppSeenMs = room.oppSeen ? Date.parse(room.oppSeen) : 0;
+  const oppGone = running && oppSeenMs ? Math.max(0, now + serverOffsetRef.current - oppSeenMs) : 0;
+  const afkOn = running && oppGone > AFK_WARN_MS;
+  const afkLeft = Math.max(0, Math.ceil((AFK_LIMIT_MS - oppGone) / 1000));
   const liveNote =
-    drawNote ?? (liveRemaining > 0 && liveRemaining <= 5 ? `⏳ Durranggacha: ${liveRemaining} yurish qoldi` : null);
+    drawNote ??
+    offerNote ??
+    (liveRemaining > 0 && liveRemaining <= 5 ? `⏳ Durranggacha: ${liveRemaining} yurish qoldi` : null);
 
   /** O‘yin paytida: bitta ekran — kompakt panel, katta taxta, pastki tugmalar. */
   if (room.status === 'playing') {
     return (
       <div className="pvp-live">
-        {room.drawOffer === 'them' ? (
-          <div className="pvp-live-banner">
-            <b>Raqibingiz durrang taklif qildi. Qabul qilasizmi?</b>
-            <div className="row" style={{ marginTop: 8 }}>
-              <button className="btn btn-primary btn-mini" onClick={() => void answerDraw(true)}>
+        {room.drawOffer === 'them' && drawLeft > 0 ? (
+          <div className="pvp-confirm" role="dialog" aria-label="Durang taklifi">
+            <b>Raqibingiz durang taklif qilmoqda. Rozimisiz?</b>
+            <span className="pvp-confirm-timer">{Math.ceil(drawLeft / 1000)}s</span>
+            <div className="pvp-confirm-row">
+              <button className="btn btn-primary" onClick={() => void answerDraw(true)}>
                 ✅ Qabul qilish
               </button>
-              <button className="btn btn-mini" onClick={() => void answerDraw(false)}>
+              <button className="btn" onClick={() => void answerDraw(false)}>
                 ❌ Rad etish
               </button>
             </div>
@@ -551,7 +663,20 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
             <span className="pl-name">{bottomName ?? 'Siz'}</span>
             <b className="pl-clock">{clockText(bottomLeft)}</b>
           </div>
+          <button
+            type="button"
+            className="pvp-sound"
+            onClick={toggleSound}
+            aria-pressed={sound}
+            title={sound ? 'Ovozni o‘chirish' : 'Ovozni yoqish'}
+          >
+            {sound ? '🔊' : '🔇'}
+          </button>
         </header>
+
+        {afkOn ? (
+          <div className="pvp-live-afk">📴 Raqib aloqasi uzildi, kutilmoqda: {afkLeft}s…</div>
+        ) : null}
 
         <div className="pvp-live-board">
           <Board
@@ -565,16 +690,17 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
         <footer className="pvp-live-foot">
           <button
             onClick={() => setConfirm('draw')}
-            disabled={room.drawOffer !== null || submitting}
-            title="Durrang taklif qilish"
+            disabled={room.drawOffer !== null || submitting || room.drawsLeft <= 0}
+            title={
+              room.drawsLeft > 0
+                ? `Durrang taklif qilish (qoldi: ${room.drawsLeft})`
+                : 'Durang taklifi limiti tugadi (2 marta)'
+            }
           >
-            {room.drawOffer === 'you' ? '⏳ Taklif' : '🤝 Durang'}
+            {room.drawOffer === 'you' ? '⏳ Taklif' : `🤝 Durang · ${room.drawsLeft}`}
           </button>
           <button className="danger" onClick={() => setConfirm('resign')} title="Taslim bo‘lish">
             🏳️ Taslim
-          </button>
-          <button onClick={toggleSound} aria-pressed={sound} title="Ovoz">
-            {sound ? '🔊 Ovoz' : '🔇 Ovoz'}
           </button>
         </footer>
 
@@ -720,7 +846,13 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
                 <b>{room.moves.length}</b>
               </div>
             </div>
-            {won ? <div className="pvp-result-reward">🪙 +{WIN_COINS} tanga</div> : null}
+            {won ? (
+              <div className="pvp-result-reward">🪙 +{STAKE * 2} tanga — bank</div>
+            ) : room.result === 'draw' ? (
+              <div className="pvp-result-reward">🪙 +{STAKE} tanga — stavka qaytarildi</div>
+            ) : (
+              <div className="pvp-result-reward pvp-lost">🪙 -{STAKE} tanga — stavka</div>
+            )}
             <button
               className="btn btn-primary"
               style={{ width: '100%', marginTop: 12 }}
