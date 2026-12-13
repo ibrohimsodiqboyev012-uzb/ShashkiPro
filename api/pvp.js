@@ -374,6 +374,100 @@ function isSquare(n) {
   return Number.isInteger(n) && n >= 0 && n < 64;
 }
 
+const FILES = 'abcdefgh';
+
+/** FEN taxtasini o'qiydi: `W:Wa1,Wc1:Bb6,Bd8` -> { turn, board }. */
+function parseBoard(fen) {
+  const text = String(fen ?? '').trim();
+  const match = text.match(/^([WB]):(.*)$/);
+  if (!match) return null;
+  const turn = match[1];
+  const board = new Map();
+  const groups = match[2].split(':');
+  groups.forEach((group, index) => {
+    const fallback = index === 0 ? 'W' : 'B';
+    for (const raw of group.split(/[,;\s]+/)) {
+      const tok = raw.trim();
+      if (!tok) continue;
+      const m = tok.match(/^([WB])?([a-h][1-8])(K?)$/i);
+      if (!m) continue;
+      board.set(m[2].toLowerCase(), {
+        color: (m[1] ? m[1].toUpperCase() : fallback),
+        king: m[3].toUpperCase() === 'K',
+      });
+    }
+  });
+  return { turn, board };
+}
+
+/**
+ * Navbatdagi tomonning kamida bitta yurishi bormi?
+ *
+ * Dona qolmagan yoki hamma dona bloklangan bo'lsa `false` — o'yin shu yerda
+ * tugaydi, navbat kutishning hojati yo'q. Faqat mavjudlik tekshiriladi,
+ * yurish ro'yxati tuzilmaydi (server uchun yetarli va arzon).
+ */
+export function sideHasMove(fen) {
+  const parsed = parseBoard(fen);
+  // Format tushunilmasa, o'yinni to'xtatmaymiz.
+  if (!parsed) return true;
+  const { turn, board } = parsed;
+  const mine = [...board].filter(([, piece]) => piece.color === turn);
+  if (!mine.length) return false;
+  const at = (file, rank) => {
+    if (file < 0 || file > 7 || rank < 1 || rank > 8) return null;
+    return board.get(FILES[file] + rank) ?? null;
+  };
+  const free = (file, rank) =>
+    file >= 0 && file < 8 && rank >= 1 && rank <= 8 && board.get(FILES[file] + rank) === undefined;
+
+  // 1) Urish bormi (rus shashkasida urish majburiy, yo'nalish farqi yo'q).
+  for (const [square, piece] of mine) {
+    const file = FILES.indexOf(square[0]);
+    const rank = Number(square[1]);
+    for (const df of [-1, 1]) {
+      for (const dr of [-1, 1]) {
+        if (!piece.king) {
+          const enemy = at(file + df, rank + dr);
+          if (enemy && enemy.color !== turn && free(file + df * 2, rank + dr * 2)) return true;
+          continue;
+        }
+        // Damka: to'g'ri chiziq bo'ylab eng yaqin donagacha yuradi.
+        let nf = file + df;
+        let nr = rank + dr;
+        while (nf >= 0 && nf < 8 && nr >= 1 && nr <= 8 && !at(nf, nr)) {
+          nf += df;
+          nr += dr;
+        }
+        const enemy = at(nf, nr);
+        if (enemy && enemy.color !== turn && free(nf + df, nr + dr)) return true;
+      }
+    }
+  }
+
+  // 2) Oddiy yurish bormi.
+  for (const [square, piece] of mine) {
+    const file = FILES.indexOf(square[0]);
+    const rank = Number(square[1]);
+    if (!piece.king) {
+      const step = turn === 'W' ? 1 : -1;
+      if (free(file - 1, rank + step) || free(file + 1, rank + step)) return true;
+      continue;
+    }
+    for (const df of [-1, 1]) {
+      for (const dr of [-1, 1]) {
+        let nf = file + df;
+        let nr = rank + dr;
+        while (nf >= 0 && nf < 8 && nr >= 1 && nr <= 8) {
+          if (at(nf, nr)) break;
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 /**
  * Mijoz yuborgan yurish tafsiloti. Eski mijoz faqat "12-28" yuborsa,
  * tosh ma'lumotisiz yoziladi (tahlilda dvigatel yurishni topib oladi).
@@ -788,6 +882,15 @@ export default async function handler(req, res) {
 
   if (action === 'state') {
     const live = tick(room);
+    // Yurish qolmagan holat qolib ketmasin: darhol yakunlaymiz.
+    if (live.status === 'playing' && !sideHasMove(live.fen)) {
+      const done = await finishRoom(
+        { ...live, status: 'finished', result: other(live.turn), result_reason: 'nomoves' },
+        other(live.turn),
+        'nomoves',
+      );
+      return res.status(200).json({ ok: true, room: view(done, me.pid) });
+    }
     // Soatni har so'rovda bazaga yozmaymiz: parallel so'rov eski yurishni
     // ustiga yozib yuborishi mumkin. Faqat vaqt tugab o'yin yakunlanganda yozamiz.
     const lost = live.status === 'finished' && !live.rated;
@@ -856,6 +959,16 @@ export default async function handler(req, res) {
       quiet_plies: quietPlies,
       nocap_plies: nocapPlies,
     };
+    // Raqibda yurish qolmadi (dona yo'q yoki hammasi bloklangan): navbatni
+    // raqibga o'tkazib kutmaymiz — shu yerda o'yin tugaydi va yurgan yutadi.
+    if (!sideHasMove(fen)) {
+      const done = await finishRoom(
+        { ...next, status: 'finished', result: side, result_reason: 'nomoves' },
+        side,
+        'nomoves',
+      );
+      return res.status(200).json({ ok: true, room: view(done, me.pid) });
+    }
     if (isDraw) {
       const done = await finishRoom({ ...next, status: 'finished', result: 'draw', result_reason: drawReason }, 'draw', drawReason);
       return res.status(200).json({ ok: true, room: view(done, me.pid) });

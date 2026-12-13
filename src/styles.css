@@ -3410,7 +3410,7 @@ body.pvp-locked {
 .pvp-live-foot {
   flex: 0 0 56px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   min-height: 0;
 }
@@ -3488,6 +3488,105 @@ body.pvp-locked {
   .pvp-live-foot button {
     font-size: 10.5px;
   }
+}
+
+/* Tasdiqlash oynasi (Durang / Taslim) */
+.pvp-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 18px;
+  background: rgba(4, 6, 10, 0.78);
+  backdrop-filter: blur(3px);
+  text-align: center;
+  animation: overlay-in 160ms ease-out;
+}
+
+.pvp-confirm > b {
+  max-width: 340px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pvp-confirm-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: min(320px, 100%);
+}
+
+/* Natija oynasi (g‘alaba / mag‘lubiyat / durrang) */
+.pvp-result {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 6, 10, 0.82);
+  backdrop-filter: blur(4px);
+  animation: overlay-in 160ms ease-out;
+}
+
+.pvp-result-card {
+  width: min(360px, 100%);
+  padding: 18px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: #121721;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  animation: modal-in 180ms ease-out;
+}
+
+.pvp-result-card h3 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.pvp-result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pvp-result-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.pvp-result-stats b {
+  font-size: 15px;
+}
+
+.pvp-up {
+  color: var(--good);
+}
+
+.pvp-down {
+  color: #e79a92;
+}
+
+.pvp-result-reward {
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px solid rgba(230, 188, 120, 0.4);
+  border-radius: 10px;
+  background: rgba(230, 188, 120, 0.12);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 /* ---------------------------------------------------------- admin panel */
@@ -4623,7 +4722,10 @@ button:not(.sq):not(:disabled):active {
   .crown-pop,
   .app-menu,
   .acct-overlay,
-  .acct-panel {
+  .acct-panel,
+  .pvp-result,
+  .pvp-result-card,
+  .pvp-confirm {
     animation: none;
   }
 

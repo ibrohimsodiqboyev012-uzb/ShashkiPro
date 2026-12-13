@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board } from './Board';
-import { setElo, useAccount } from '../lib/account';
+import { earnCoins, setElo, useAccount } from '../lib/account';
 import { touchStreak } from '../lib/streak';
 import { playClick, setSoundOn, soundOn } from '../lib/sound';
 import {
@@ -24,6 +24,33 @@ import {
 import { applyMove, parseFen, toFen, isKingPiece, type Move } from '../engine/rules';
 
 const POLL_MS = 800;
+
+/** G‘alaba uchun beriladigan tanga. */
+const WIN_COINS = 100;
+
+/** Natija sababi (modal va kartada bir xil ko‘rinadi). */
+const REASON_UZ: Record<string, string> = {
+  resign: 'Taslim bo‘lish',
+  time: 'Vaqt tugadi',
+  leave: 'O‘yindan chiqish',
+  nomoves: 'Yurish qolmadi',
+  draw: 'Kelishuv bo‘yicha durrang',
+  repetition: 'Pozitsiya 3 marta takrorlandi',
+  fifteen: '15 yurish qoidasi bo‘yicha durrang',
+  endgame: 'Endshpil qoidasi bo‘yicha durrang',
+};
+
+/** Katta sarlavha: yutdim / yutqazdim / durrang. */
+function resultTitle(room: PvpRoom): string {
+  if (room.result === 'draw') return '🤝 Durrang';
+  if (room.you && room.result === room.you) return '🏆 Siz yutdingiz!';
+  return '😞 Siz yutqazdingiz';
+}
+
+/** Mukofot tangasi bir partiya uchun bir marta yoziladi. */
+function rewardKey(roomId: string): string {
+  return `shashki.pvp.reward.${roomId}`;
+}
 
 /** Vaqt tugagach qaysi tomon yutganini yozadi. */
 function resultText(room: PvpRoom): string {
@@ -51,9 +78,11 @@ interface Props {
   onQuickReview: (id: string) => void;
   /** Tarix ro‘yxatini ochadi. */
   onHistory: () => void;
+  /** «🏠 Bosh sahifaga» — o‘yindan chiqib asosiy sahifaga qaytadi. */
+  onHome: () => void;
 }
 
-export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
+export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
   const wallet = useAccount();
   const [room, setRoom] = useState<PvpRoom | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -68,6 +97,10 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
   const [variant, setVariant] = useState<'standard' | 'idf'>('standard');
   const [searchLabel, setSearchLabel] = useState<string | null>(null);
   const [sound, setSound] = useState<boolean>(() => soundOn());
+  /** «Ha / Yo‘q» tasdiqlash oynasi. */
+  const [confirm, setConfirm] = useState<'draw' | 'resign' | null>(null);
+  const rewardedRef = useRef<string | null>(null);
+  const expiredRef = useRef<string | null>(null);
   const sending = useRef(false);
   const pulling = useRef(false);
   const versionRef = useRef(0);
@@ -169,6 +202,37 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
     }
   }, [room?.id, room?.status]);
 
+  // G‘alaba uchun tanga: partiya uchun bir marta yoziladi.
+  useEffect(() => {
+    if (!room || room.status !== 'finished' || !room.you) return;
+    if (room.result !== room.you) return;
+    if (rewardedRef.current === room.id) return;
+    rewardedRef.current = room.id;
+    try {
+      if (localStorage.getItem(rewardKey(room.id))) return;
+      localStorage.setItem(rewardKey(room.id), '1');
+    } catch {
+      /* saqlanmasa ham mukofot beriladi */
+    }
+    earnCoins(WIN_COINS, 'pvp-win');
+  }, [room?.id, room?.status, room?.result, room?.you]);
+
+  // Soat 00:00 bo‘lishi bilan holatni darhol so‘raymiz: server o‘yinni
+  // shu soniyada yakunlaydi, kutib o‘tirmaymiz.
+  useEffect(() => {
+    if (!room || room.status !== 'playing') return;
+    const at = Date.parse(room.turnAt);
+    const drift = Number.isFinite(at) ? Math.max(0, now + serverOffsetRef.current - at) : 0;
+    const white = room.whiteLeft - (room.turn === 'white' ? drift : 0);
+    const black = room.blackLeft - (room.turn === 'black' ? drift : 0);
+    if (white > 0 && black > 0) return;
+    if (expiredRef.current === room.id) return;
+    expiredRef.current = room.id;
+    void roomState(room.id).then((res) => {
+      if (res.ok && res.room) apply(res.room);
+    });
+  }, [room?.id, room?.status, room?.turnAt, room?.whiteLeft, room?.blackLeft, room?.turn, now, apply]);
+
   // Navbat sizga o‘tganda qisqa signal.
   const wasMine = useRef(false);
   useEffect(() => {
@@ -240,6 +304,23 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
     await leaveRoom(room.id);
     setRoom(null);
     setNote(null);
+  };
+
+  /** «🏠 Bosh sahifaga»: xonani tashlab, asosiy sahifaga o‘tadi. */
+  const goHome = () => {
+    setRoom(null);
+    setNote(null);
+    setConfirm(null);
+    onHome();
+  };
+
+  /** Tasdiqlangandan keyingi taslim. */
+  const resignNow = async () => {
+    if (!room || submitting) return;
+    setConfirm(null);
+    const res = await resignRoom(room.id);
+    if (res.ok && res.room) apply(res.room);
+    else setNote(res.message ?? 'Taslim yozilmadi.');
   };
 
   const cancelSearch = async () => {
@@ -418,6 +499,7 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
   }
 
   const running = room.status === 'playing';
+  const won = room.status === 'finished' && Boolean(room.you) && room.result === room.you;
   const turnAtMs = Date.parse(room.turnAt);
   const drift = running && Number.isFinite(turnAtMs) ? Math.max(0, now + serverOffsetRef.current - turnAtMs) : 0;
   const whiteLeft = room.whiteLeft - (running && room.turn === 'white' ? drift : 0);
@@ -481,21 +563,14 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
         </div>
 
         <footer className="pvp-live-foot">
-          <button onClick={() => void quit()} title="Xonadan chiqish">
-            ⬅️ Orqaga
-          </button>
           <button
-            onClick={() => void askDraw()}
+            onClick={() => setConfirm('draw')}
             disabled={room.drawOffer !== null || submitting}
             title="Durrang taklif qilish"
           >
             {room.drawOffer === 'you' ? '⏳ Taklif' : '🤝 Durang'}
           </button>
-          <button
-            className="danger"
-            onClick={() => void resignRoom(room.id).then((r) => r.room && apply(r.room))}
-            title="Taslim bo‘lish"
-          >
+          <button className="danger" onClick={() => setConfirm('resign')} title="Taslim bo‘lish">
             🏳️ Taslim
           </button>
           <button onClick={toggleSound} aria-pressed={sound} title="Ovoz">
@@ -504,6 +579,34 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
         </footer>
 
         {liveNote ? <span className="pvp-live-note">{liveNote}</span> : null}
+
+        {confirm ? (
+          <div className="pvp-confirm" role="dialog" aria-label="Tasdiqlash">
+            <b>
+              {confirm === 'draw'
+                ? 'Raqibga durang taklif qilmoqchimisiz?'
+                : 'Rostdan ham taslim bo‘lmoqchimisiz? Sizga mag‘lubiyat yoziladi.'}
+            </b>
+            <div className="pvp-confirm-row">
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  if (confirm === 'draw') {
+                    setConfirm(null);
+                    void askDraw();
+                  } else {
+                    void resignNow();
+                  }
+                }}
+              >
+                ✅ Ha
+              </button>
+              <button className="btn" onClick={() => setConfirm(null)}>
+                ❌ Yo‘q
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -592,6 +695,45 @@ export function Pvp({ initialRoom, onQuickReview, onHistory }: Props) {
           {note ? <span className="acct-msg bad">{note}</span> : null}
         </div>
       </div>
+
+      {room.status === 'finished' ? (
+        <div className="pvp-result" role="dialog" aria-label="O‘yin natijasi">
+          <div className="pvp-result-card">
+            <h3>{resultTitle(room)}</h3>
+            <p className="small muted" style={{ margin: '2px 0 10px' }}>
+              {REASON_UZ[room.resultReason ?? ''] ?? 'O‘yin tugadi'} · {room.minutes}+{room.inc}
+            </p>
+            <div className="pvp-result-stats">
+              <div>
+                <span className="tiny muted">Reyting</span>
+                <b>{room.yourElo}</b>
+              </div>
+              <div>
+                <span className="tiny muted">O‘zgarish</span>
+                <b className={room.eloDelta >= 0 ? 'pvp-up' : 'pvp-down'}>
+                  {room.eloDelta > 0 ? '+' : ''}
+                  {room.eloDelta}
+                </b>
+              </div>
+              <div>
+                <span className="tiny muted">Yurishlar</span>
+                <b>{room.moves.length}</b>
+              </div>
+            </div>
+            {won ? <div className="pvp-result-reward">🪙 +{WIN_COINS} tanga</div> : null}
+            <button
+              className="btn btn-primary"
+              style={{ width: '100%', marginTop: 12 }}
+              onClick={() => onQuickReview(room.id)}
+            >
+              📊 Partiyani tahlil qilish
+            </button>
+            <button className="btn" style={{ width: '100%', marginTop: 8 }} onClick={goHome}>
+              🏠 Bosh sahifaga
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

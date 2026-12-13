@@ -195,6 +195,7 @@ export async function fetchHistoryGame(id: string): Promise<PvpHistoryGame | nul
 
 export const HISTORY_REASON: Record<string, string> = {
   resign: 'taslim bo‘lish',
+  nomoves: 'yurish qolmadi',
   time: 'vaqt tugadi',
   draw: 'kelishuv',
   leave: 'chiqib ketish',

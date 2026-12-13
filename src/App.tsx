@@ -362,6 +362,10 @@ export default function App() {
               setHistoryId(null);
               setPanel('history');
             }}
+            onHome={() => {
+              setPanel(null);
+              setTab('play');
+            }}
           />
         ) : null}
 
