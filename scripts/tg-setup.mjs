@@ -88,6 +88,17 @@ function report(label, result) {
   return true;
 }
 
+/** `TELEGRAM_WEBAPP_SHORT_NAME` dan faqat nomni oladi (havola bo‘lsa ham). */
+function shortName(raw, botUsername) {
+  const cut = String(raw || '')
+    .trim()
+    .replace(/^https?:\/\/[^/]+\/?/i, '')
+    .replace(/^\/+|\/+$/g, '');
+  const parts = cut.split(/[/?#]/).filter(Boolean);
+  if (parts.length && botUsername && parts[0].toLowerCase() === botUsername.toLowerCase()) parts.shift();
+  return parts[0] || 'app';
+}
+
 const WEBHOOK = `${WEBAPP}/api/tg/webhook`;
 
 const SHORT_DESCRIPTION =
@@ -176,7 +187,7 @@ if (me.data?.ok) {
   );
 }
 const username = me.data?.result?.username || String(env.TELEGRAM_BOT_USERNAME || '').trim() || '<bot>';
-const appName = String(env.TELEGRAM_WEBAPP_SHORT_NAME || 'app').trim() || 'app';
+const appName = shortName(env.TELEGRAM_WEBAPP_SHORT_NAME, username);
 console.log(`Mini App havolasi: https://t.me/${username}/${appName}?startapp=join_<id>`);
 console.log(
   appName === 'app'

@@ -82,15 +82,26 @@ function webappUrl() {
 }
 
 /**
+ * `TELEGRAM_WEBAPP_SHORT_NAME` qiymati `app`, `bot/app` yoki to‘liq havola
+ * (`https://t.me/bot/app`) bo‘lishi mumkin — hammasidan faqat nom olinadi.
+ */
+function miniAppShortName(raw, username) {
+  const cut = String(raw || '')
+    .trim()
+    .replace(/^https?:\/\/[^/]+\/?/i, '')
+    .replace(/^\/+|\/+$/g, '');
+  const parts = cut.split(/[/?#]/).filter(Boolean);
+  if (parts.length && username && parts[0].toLowerCase() === String(username).toLowerCase()) parts.shift();
+  return parts[0] || 'app';
+}
+
+/**
  * Telegram Mini App direct link: `t.me/<bot>/<app>?startapp=<param>`.
  * Bu havola Mini App’ni Telegram ichida ochadi (brauzer emas).
  */
 async function miniAppLink(param = '') {
   const username = await tgBotUsername();
-  const app =
-    String(process.env.TELEGRAM_WEBAPP_SHORT_NAME || 'app')
-      .trim()
-      .replace(/^\/+|\/+$/g, '') || 'app';
+  const app = miniAppShortName(process.env.TELEGRAM_WEBAPP_SHORT_NAME, username);
   const query = param ? `?startapp=${encodeURIComponent(param)}` : '';
   return `https://t.me/${username}/${app}${query}`;
 }
