@@ -4312,9 +4312,7 @@ html[data-skin='neon'] .piece-black .crown {
 }
 
 .app.is-game .hdr-actions {
-  margin-left: auto;
-  gap: 6px;
-  flex-wrap: nowrap;
+  display: none;
 }
 
 .app.is-game .wallet-balance {
