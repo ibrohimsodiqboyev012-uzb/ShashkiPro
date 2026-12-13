@@ -155,8 +155,6 @@ interface TgWebApp {
   };
 }
 
-const TG_USER_KEY = 'shashki.tg.user.v1';
-
 function toTgUser(raw: any): TgUser | null {
   if (!raw || !raw.id) return null;
   const name = [raw.first_name, raw.last_name].filter(Boolean).join(' ').trim() || String(raw.name ?? '').trim();
@@ -208,26 +206,10 @@ function readTgUserFromUrl(): any | null {
   }
 }
 
-function readSavedTgUser(): any | null {
-  try {
-    const raw = localStorage.getItem(TG_USER_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed?.id) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function saveTgUser(user: TgUser): void {
-  try {
-    localStorage.setItem(TG_USER_KEY, JSON.stringify({ id: user.id, name: user.name, username: user.username }));
-  } catch {
-    /* ignore */
-  }
-}
-
+/**
+ * Telegram foydalanuvchisi — faqat WebApp `initData` yoki havoladagi `tgWebAppData`.
+ * Qurilmada saqlangan nusxa ishlatilmaydi (bitta akkaunt — bitta profil).
+ */
 export function telegramUser(): TgUser | null {
   try {
     const tg = (window as unknown as { Telegram?: { WebApp?: TgWebApp } }).Telegram?.WebApp;
@@ -238,12 +220,7 @@ export function telegramUser(): TgUser | null {
     if (!raw?.id) {
       raw = readTgUserFromUrl();
     }
-    if (!raw?.id) {
-      const saved = readSavedTgUser();
-      if (saved?.id) raw = saved;
-    }
     const result = toTgUser(raw);
-    if (result) saveTgUser(result);
     return result;
   } catch {
     return null;

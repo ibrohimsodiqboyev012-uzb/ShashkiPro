@@ -11,7 +11,7 @@
  * ishlaydi: yangi haftalik turnirni yaratadi va tugaganlarini yopadi.
  */
 import { activeGroups, esc, recentUsers, TASHKENT_OFFSET_MS } from './_botdata.js';
-import { ensureSchema, sql, storeReady } from './_store.js';
+import { ensureSchema, ensureTelegramId, sql, storeReady } from './_store.js';
 import { tgCall } from './_tg.js';
 
 const DAY = 86_400_000;
@@ -32,6 +32,7 @@ async function db() {
   if (!storeReady()) return false;
   if (schemaDone) return true;
   await ensureSchema();
+  await ensureTelegramId();
   const tournaments = await sql(
     `CREATE TABLE IF NOT EXISTS tournaments (
        id TEXT PRIMARY KEY,
@@ -444,10 +445,20 @@ async function addEloRaw(pid, delta) {
   if (!pid) return;
   if (await db()) {
     await sql(
-      `INSERT INTO pvp_ratings (pid, elo, games, wins, losses, draws, updated_at)
-       VALUES (?, ?, 0, 0, 0, 0, ?)
-       ON CONFLICT(pid) DO UPDATE SET elo = MAX(100, pvp_ratings.elo + ?), updated_at = ?`,
-      [pid, START_ELO + delta, new Date().toISOString(), delta, new Date().toISOString()],
+      `INSERT INTO pvp_ratings (pid, telegram_id, elo, games, wins, losses, draws, updated_at)
+       VALUES (?, ?, ?, 0, 0, 0, 0, ?)
+       ON CONFLICT(pid) DO UPDATE SET
+         telegram_id = excluded.telegram_id,
+         elo = MAX(100, pvp_ratings.elo + ?),
+         updated_at = ?`,
+      [
+        pid,
+        String(pid).startsWith('tg:') ? Number(String(pid).slice(3)) || null : null,
+        START_ELO + delta,
+        new Date().toISOString(),
+        delta,
+        new Date().toISOString(),
+      ],
     );
   }
 }

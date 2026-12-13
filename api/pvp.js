@@ -10,8 +10,9 @@
  *   action: "resign" { room }                      -> { ok, room }
  *   action: "leave"  { room }                      -> { ok }
  *
- * Kimmisor: Telegram ichida `initData` dan olinadi, brauzerda esa `pid`
- * (qurilmada saqlanadigan tasodifiy belgi).
+ * Kimmisor: faqat imzosi tekshirilgan Telegram `initData` (`tg:<id>`).
+ * Telegram tashqarisida (brauzer) `pid` bilan mehmon bo'lib o'ynash mumkin,
+ * lekin mehmonning reytingi yo'q va u reyting jadvaliga yozilmaydi.
  *
  * Xonalar bazada (TURSO_*) saqlanadi; baza bo'lmasa xotirada — o'sha server
  * nusxasi ichida. Ikki qurilma bir server nusxasiga tushishi kerak, shuning
@@ -21,8 +22,8 @@ import crypto from 'node:crypto';
 import { announceChallengeResult } from './_botdata.js';
 import { START_ELO, outcomeOf, pickWaiting } from './_elo.js';
 import { arenaOpen, createArenaRoom, findArenaRoom, isArenaJoined, recordArenaResult } from './_tournament.js';
-import { ensureSchema, rateLimit, readJson, sql, storeReady } from './_store.js';
-import { verifyInitData } from './_tg.js';
+import { ensureSchema, ensureTelegramId, rateLimit, readJson, sql, storeReady } from './_store.js';
+import { tgPlayer } from './_tg.js';
 
 /** Rus shashkasi boshlang'ich holati (src/engine/rules.ts bilan bir xil). */
 const START_FEN =
@@ -81,6 +82,7 @@ async function db() {
   if (!storeReady()) return false;
   if (schemaDone) return true;
   await ensureSchema();
+  await ensureTelegramId();
   const res = await sql(
     `CREATE TABLE IF NOT EXISTS pvp_rooms (
        id TEXT PRIMARY KEY,
@@ -166,9 +168,13 @@ async function db() {
   return schemaDone;
 }
 
-/** O'yinchining joriy reytingi (yangi hisob — 1000). */
+/** `tg:<id>` kalitidan raqamli Telegram id (mehmon uchun `null`). */
+const telegramIdOf = (pid) =>
+  String(pid ?? '').startsWith('tg:') ? Number(String(pid).slice(3)) || null : null;
+
+/** O'yinchining joriy reytingi (yangi hisob — 1000). Mehmon — doim 1000. */
 async function ratingOf(pid) {
-  if (!pid) return START_ELO;
+  if (!pid || !String(pid).startsWith('tg:')) return START_ELO;
   if (await db()) {
     const res = await sql('SELECT elo FROM pvp_ratings WHERE pid = ?', [pid]);
     const value = res.ok && res.rows[0] ? Number(res.rows[0][0]) : NaN;
@@ -177,25 +183,26 @@ async function ratingOf(pid) {
   return memRatings.get(pid)?.elo ?? START_ELO;
 }
 
-/** Bitta partiya natijasini reytingga yozadi. */
+/** Bitta partiya natijasini reytingga yozadi. Faqat Telegram profili. */
 async function saveRating(pid, elo, outcome) {
-  if (!pid) return;
+  if (!pid || !String(pid).startsWith('tg:')) return;
   const win = outcome === 'win' ? 1 : 0;
   const loss = outcome === 'loss' ? 1 : 0;
   const draw = outcome === 'draw' ? 1 : 0;
   const now = new Date().toISOString();
   if (await db()) {
     await sql(
-      `INSERT INTO pvp_ratings (pid, elo, games, wins, losses, draws, updated_at)
-       VALUES (?, ?, 1, ?, ?, ?, ?)
+      `INSERT INTO pvp_ratings (pid, telegram_id, elo, games, wins, losses, draws, updated_at)
+       VALUES (?, ?, ?, 1, ?, ?, ?, ?)
        ON CONFLICT(pid) DO UPDATE SET
+         telegram_id = excluded.telegram_id,
          elo = excluded.elo,
          games = pvp_ratings.games + 1,
          wins = pvp_ratings.wins + ?,
          losses = pvp_ratings.losses + ?,
          draws = pvp_ratings.draws + ?,
          updated_at = excluded.updated_at`,
-      [pid, elo, win, loss, draw, now, win, loss, draw],
+      [pid, telegramIdOf(pid), elo, win, loss, draw, now, win, loss, draw],
     );
     return;
   }
@@ -801,18 +808,14 @@ function cleanName(raw) {
 }
 
 function identify(body) {
-  const verified = body.initData ? verifyInitData(String(body.initData)) : null;
-  if (verified?.user?.id) {
-    const name =
-      cleanName([verified.user.first_name, verified.user.last_name].filter(Boolean).join(' ')) ||
-      (verified.user.username ? `@${verified.user.username}` : 'O‘yinchi');
-    return { pid: `tg:${verified.user.id}`, name };
-  }
-  const pid = String(body.pid ?? '')
+  const player = tgPlayer(body.initData);
+  if (player) return player;
+  // Mehmon: faqat o'yin xonasi uchun belgi, profil va reyting emas.
+  const guest = String(body.pid ?? '')
     .replace(/[^a-zA-Z0-9-]/g, '')
     .slice(0, 40);
-  if (!pid) return null;
-  return { pid: `dev:${pid}`, name: cleanName(body.name) || 'O‘yinchi' };
+  if (!guest) return null;
+  return { pid: `guest:${guest}`, name: cleanName(body.name) || 'Mehmon', telegramId: null, userId: null };
 }
 
 export default async function handler(req, res) {
@@ -1431,10 +1434,13 @@ export async function addElo(userId, delta) {
   const elo = Math.max(100, Math.round(row.elo + (Number(delta) || 0)));
   if (await db()) {
     await sql(
-      `INSERT INTO pvp_ratings (pid, elo, games, wins, losses, draws, updated_at)
-       VALUES (?, ?, 0, 0, 0, 0, ?)
-       ON CONFLICT(pid) DO UPDATE SET elo = excluded.elo, updated_at = excluded.updated_at`,
-      [pid, elo, new Date().toISOString()],
+      `INSERT INTO pvp_ratings (pid, telegram_id, elo, games, wins, losses, draws, updated_at)
+       VALUES (?, ?, ?, 0, 0, 0, 0, ?)
+       ON CONFLICT(pid) DO UPDATE SET
+         telegram_id = excluded.telegram_id,
+         elo = excluded.elo,
+         updated_at = excluded.updated_at`,
+      [pid, telegramIdOf(pid), elo, new Date().toISOString()],
     );
     return elo;
   }

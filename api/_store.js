@@ -126,6 +126,23 @@ export async function ensureSchema() {
   return schemaDone;
 }
 
+let tgColumnDone = false;
+
+/**
+ * `pvp_ratings.telegram_id` ustuni va UNIQUE indeksi.
+ *
+ * Har bir Telegram akkaunt uchun jadvalda bitta qator bo'ladi — telefon ham,
+ * kompyuter ham o'sha `telegram_id` ga tushadi. Mehmon qatorlari uchun bu
+ * ustun `NULL` (SQLite'da bir nechta `NULL` ruxsat etiladi).
+ */
+export async function ensureTelegramId() {
+  if (tgColumnDone || !storeReady()) return tgColumnDone;
+  await sql('ALTER TABLE pvp_ratings ADD COLUMN telegram_id INTEGER');
+  await sql('CREATE UNIQUE INDEX IF NOT EXISTS pvp_ratings_telegram_id ON pvp_ratings (telegram_id)');
+  tgColumnDone = true;
+  return true;
+}
+
 /**
  * Oddiy limit: bir jarayon ichida (Vercel instance) hisoblanadi.
  * Aniq kafolat emas, lekin tasodifiy spamni to'xtatadi.

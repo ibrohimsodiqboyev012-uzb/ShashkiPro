@@ -103,3 +103,22 @@ export function verifyInitData(initData, botToken = process.env.TELEGRAM_BOT_TOK
   if (!user?.id) return null;
   return { user, authDate };
 }
+
+/**
+ * Yagona o'yinchi kaliti: faqat imzosi tekshirilgan Telegram foydalanuvchisi.
+ *
+ * `initData` yo'q yoki imzo noto'g'ri bo'lsa `null` — qurilma belgisi (pid)
+ * bilan zaxira profil ochilmaydi.
+ */
+export function tgPlayer(initData) {
+  const verified = initData ? verifyInitData(String(initData)) : null;
+  const user = verified?.user;
+  if (!user?.id) return null;
+  const name =
+    String([user.first_name, user.last_name].filter(Boolean).join(' '))
+      .replace(/[\u0000-\u001f<>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40) || (user.username ? `@${user.username}` : 'O‘yinchi');
+  return { telegramId: Number(user.id), pid: `tg:${user.id}`, userId: String(user.id), name };
+}

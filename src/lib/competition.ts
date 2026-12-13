@@ -2,9 +2,8 @@
  * Reyting (leaderboard) va Arena turniri uchun mijoz.
  *
  * Server: `api/leaderboard.js` va `api/tournament.js`.
- * Kim: Telegram ichida `initData`, brauzerda qurilma belgisi (`pid`).
+ * Kim: faqat Telegram `initData` — qurilma belgisi ishlatilmaydi.
  */
-import { playerId } from './pvp';
 
 /** Viloyat/hudud ro'yxati (serverdagi `api/_regions.js` bilan bir xil). */
 export const REGIONS = [
@@ -39,7 +38,7 @@ async function post<T>(path: string, payload: Record<string, unknown>): Promise<
     const res = await fetch(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, pid: playerId(), initData: initData() }),
+      body: JSON.stringify({ ...payload, initData: initData() }),
     });
     const data = (await res.json().catch(() => null)) as (T & { ok?: boolean }) | null;
     return data ?? null;

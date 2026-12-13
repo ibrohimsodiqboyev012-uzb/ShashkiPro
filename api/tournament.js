@@ -11,7 +11,7 @@
  */
 import { normalizeRegion } from './_regions.js';
 import { clientIp, rateLimit, readJson } from './_store.js';
-import { verifyInitData } from './_tg.js';
+import { tgPlayer } from './_tg.js';
 import {
   currentTournament,
   joinTournament,
@@ -29,19 +29,10 @@ function cleanName(raw) {
     .slice(0, 40);
 }
 
+/** Faqat Telegram profili (`tg:<id>`): mehmon turnirga qo'shilmaydi. */
 function identify(body) {
-  const verified = body.initData ? verifyInitData(String(body.initData)) : null;
-  if (verified?.user?.id) {
-    const name =
-      cleanName([verified.user.first_name, verified.user.last_name].filter(Boolean).join(' ')) ||
-      (verified.user.username ? `@${verified.user.username}` : 'O‘yinchi');
-    return { pid: `tg:${verified.user.id}`, name, userId: String(verified.user.id) };
-  }
-  const raw = String(body.pid ?? '')
-    .replace(/[^a-zA-Z0-9-]/g, '')
-    .slice(0, 40);
-  if (!raw) return null;
-  return { pid: `dev:${raw}`, name: cleanName(body.name) || 'O‘yinchi', userId: null };
+  const player = tgPlayer(body.initData);
+  return player ? { ...player, userId: player.userId } : null;
 }
 
 export default async function handler(req, res) {

@@ -55,7 +55,10 @@ export interface PvpResult {
 
 const PID_KEY = 'shashki.pvp.pid';
 
-/** Brauzerda o'yinchini ajratadigan tasodifiy belgi. */
+/**
+ * Mehmon belgisi — faqat Telegram tashqarisida o'yin xonasini saqlash uchun.
+ * Profil, reyting va tarix faqat Telegram `initData` bilan aniqlanadi.
+ */
 export function playerId(): string {
   try {
     const saved = localStorage.getItem(PID_KEY);
@@ -77,6 +80,12 @@ function initData(): string {
   }
 }
 
+/** Telegram ichida `pid` yuborilmaydi: kim ekani faqat `initData` dan olinadi. */
+function body(payload: Record<string, unknown>): Record<string, unknown> {
+  const data = initData();
+  return data ? { ...payload, initData: data } : { ...payload, pid: playerId(), initData: '' };
+}
+
 async function call(payload: Record<string, unknown>): Promise<PvpResult> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 8000);
@@ -84,7 +93,7 @@ async function call(payload: Record<string, unknown>): Promise<PvpResult> {
     const res = await fetch('/api/pvp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, pid: playerId(), initData: initData() }),
+      body: JSON.stringify(body(payload)),
       signal: controller.signal,
     });
     const data = (await res.json().catch(() => null)) as
@@ -115,7 +124,7 @@ export async function fetchRating(): Promise<number | null> {
     const res = await fetch('/api/pvp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'rating', pid: playerId(), initData: initData() }),
+      body: JSON.stringify(body({ action: 'rating' })),
     });
     const data = (await res.json().catch(() => null)) as { ok?: boolean; elo?: number } | null;
     return data?.ok && Number.isFinite(data.elo) ? Number(data.elo) : null;
@@ -175,7 +184,7 @@ export async function fetchHistory(): Promise<PvpHistoryItem[]> {
     const res = await fetch('/api/pvp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'history', pid: playerId(), initData: initData() }),
+      body: JSON.stringify(body({ action: 'history' })),
     });
     const data = (await res.json().catch(() => null)) as { ok?: boolean; games?: PvpHistoryItem[] } | null;
     return data?.ok && Array.isArray(data.games) ? data.games : [];
@@ -190,7 +199,7 @@ export async function fetchHistoryGame(id: string): Promise<PvpHistoryGame | nul
     const res = await fetch('/api/pvp', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'history-game', id, pid: playerId(), initData: initData() }),
+      body: JSON.stringify(body({ action: 'history-game', id })),
     });
     const data = (await res.json().catch(() => null)) as { ok?: boolean; game?: PvpHistoryGame } | null;
     return data?.ok && data.game ? data.game : null;

@@ -6,10 +6,14 @@
  *   action: "regions"                         -> viloyatlar jangi
  *
  * Har bir o'yinchining nomi va hududi `pvp_ratings` jadvalida turadi.
+ *
+ * Kim: faqat imzosi tekshirilgan Telegram `initData` (`tg:<telegram_id>`).
+ * Bir Telegram akkaunt uchun jadvalda bitta qator bo'ladi — telefondan ham,
+ * kompyuterdan ham o'sha `telegram_id` (`UNIQUE`) topiladi.
  */
 import { normalizeRegion, REGIONS } from './_regions.js';
-import { clientIp, rateLimit, readJson, sql, storeReady } from './_store.js';
-import { verifyInitData } from './_tg.js';
+import { clientIp, ensureTelegramId, rateLimit, readJson, sql, storeReady } from './_store.js';
+import { tgPlayer } from './_tg.js';
 
 const START_ELO = 1000;
 
@@ -21,46 +25,49 @@ function cleanName(raw) {
     .slice(0, 40);
 }
 
+/** Faqat Telegram profili. Mehmon (qurilma) profili ochilmaydi. */
 function identify(body) {
-  const verified = body.initData ? verifyInitData(String(body.initData)) : null;
-  if (verified?.user?.id) {
-    const name =
-      cleanName([verified.user.first_name, verified.user.last_name].filter(Boolean).join(' ')) ||
-      (verified.user.username ? `@${verified.user.username}` : 'O‘yinchi');
-    return { pid: `tg:${verified.user.id}`, name };
-  }
-  const raw = String(body.pid ?? '')
-    .replace(/[^a-zA-Z0-9-]/g, '')
-    .slice(0, 40);
-  if (!raw) return null;
-  return { pid: `dev:${raw}`, name: cleanName(body.name) || 'O‘yinchi' };
+  return tgPlayer(body.initData);
 }
 
 let schemaDone = false;
 
+/**
+ * Jadvalni tayyorlaydi va eski dublikatlarni bir marta tozalaydi:
+ *   - `telegram_id` ustuni qo'shiladi va `tg:<id>` qatorlaridan to'ldiriladi;
+ *   - `telegram_id` ga UNIQUE indeks qo'yiladi (bitta akkaunt — bitta qator);
+ *   - `tg:` bo'lmagan mehmon (qurilma) qatorlari o'chiriladi.
+ */
 async function ready() {
   if (!storeReady()) return false;
   if (schemaDone) return true;
-  const name = await sql('ALTER TABLE pvp_ratings ADD COLUMN name TEXT');
-  const region = await sql('ALTER TABLE pvp_ratings ADD COLUMN region TEXT');
+  await sql('ALTER TABLE pvp_ratings ADD COLUMN name TEXT');
+  await sql('ALTER TABLE pvp_ratings ADD COLUMN region TEXT');
+  await ensureTelegramId();
+  await sql(
+    "UPDATE pvp_ratings SET telegram_id = CAST(substr(pid, 4) AS INTEGER) WHERE pid LIKE 'tg:%' AND telegram_id IS NULL",
+  );
+  // Mehmon (qurilma) qatorlari reytingda ko'rinmaydi — o'chiriladi.
+  await sql("DELETE FROM pvp_ratings WHERE pid NOT LIKE 'tg:%' OR telegram_id IS NULL");
   const info = await sql('PRAGMA table_info(pvp_ratings)');
   const cols = info.ok ? info.rows.map((row) => String(row[1])) : [];
-  schemaDone = cols.includes('name') && cols.includes('region');
-  return schemaDone || (name.ok && region.ok);
+  schemaDone = cols.includes('name') && cols.includes('region') && cols.includes('telegram_id');
+  return schemaDone;
 }
 
 /** Nom yoki hududni saqlaydi (reyting qatorini yaratadi). */
-async function saveProfile(pid, name, region) {
+async function saveProfile(me, name, region) {
   if (!(await ready())) return false;
   const now = new Date().toISOString();
   const res = await sql(
-    `INSERT INTO pvp_ratings (pid, elo, games, wins, losses, draws, updated_at, name, region)
-     VALUES (?, ?, 0, 0, 0, 0, ?, ?, ?)
+    `INSERT INTO pvp_ratings (pid, telegram_id, elo, games, wins, losses, draws, updated_at, name, region)
+     VALUES (?, ?, ?, 0, 0, 0, 0, ?, ?, ?)
      ON CONFLICT(pid) DO UPDATE SET
+       telegram_id = excluded.telegram_id,
        name = COALESCE(excluded.name, pvp_ratings.name),
        region = COALESCE(excluded.region, pvp_ratings.region),
        updated_at = excluded.updated_at`,
-    [pid, START_ELO, now, name || null, region || null],
+    [me.pid, me.telegramId, START_ELO, now, name || null, region || null],
   );
   return res.ok;
 }
@@ -79,7 +86,7 @@ async function topPlayers(region, limit) {
   if (!(await ready())) return [];
   const take = Math.max(1, Math.min(100, Number(limit) || 100));
   const args = [];
-  let where = 'games > 0 AND elo > 0';
+  let where = 'games > 0 AND elo > 0 AND telegram_id IS NOT NULL';
   if (region) {
     where += ' AND region = ?';
     args.push(region);
@@ -97,7 +104,7 @@ async function ownRank(pid, region) {
   if (!mine.ok || !mine.rows[0]) return null;
   const [elo, games, name, myRegion] = mine.rows[0];
   const args = [Number(elo) || START_ELO];
-  let where = 'games > 0 AND elo > ?';
+  let where = 'games > 0 AND elo > ? AND telegram_id IS NOT NULL';
   if (region) {
     where += ' AND region = ?';
     args.push(region);
@@ -118,7 +125,7 @@ async function regionTable() {
   const res = await sql(
     `SELECT region, COUNT(*) AS players, AVG(elo) AS avg_elo, SUM(MAX(elo - ${START_ELO}, 0)) AS points
      FROM pvp_ratings
-     WHERE games > 0 AND region IS NOT NULL AND region <> ''
+     WHERE games > 0 AND region IS NOT NULL AND region <> '' AND telegram_id IS NOT NULL
      GROUP BY region
      ORDER BY points DESC, avg_elo DESC`,
   );
@@ -157,7 +164,7 @@ export default async function handler(req, res) {
 
   if (action === 'profile') {
     if (!me) return res.status(401).json({ ok: false, error: 'who' });
-    const saved = await saveProfile(me.pid, cleanName(body.name) || me.name, normalizeRegion(body.region));
+    const saved = await saveProfile(me, cleanName(body.name) || me.name, normalizeRegion(body.region));
     return res.status(200).json({ ok: saved, storeReady: await ready() });
   }
 
