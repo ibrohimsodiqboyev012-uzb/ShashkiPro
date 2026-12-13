@@ -4240,9 +4240,15 @@ html[data-skin='neon'] .piece-black .crown {
    ===================================================================== */
 
 :root {
-  /* To‘liq ekranda Telegram «Закрыть» panelining balandligi shu yerda keladi.
-     Telegram bu o‘zgaruvchini bermasa, telefon status-bar masofasi qoladi. */
-  --safe-top: var(--tg-content-safe-area-inset-top, env(safe-area-inset-top, 0px));
+  /* To‘liq ekranda Telegram «X Закрыть» panelining balandligi shu yerda keladi.
+     Android Telegram `--tg-content-safe-area-inset-top` ni ba’zan 0px qaytaradi,
+     shuning uchun ikkala o‘zgaruvchi qo‘shiladi va eng kamida 52px bo‘sh joy qoladi:
+     ☰ menyu va balans panel ostiga kirmaydi. */
+  --tg-top-inset: calc(
+    var(--tg-safe-area-inset-top, 0px) +
+      var(--tg-content-safe-area-inset-top, env(safe-area-inset-top, 0px))
+  );
+  --safe-top: max(52px, var(--tg-top-inset));
   --safe-bottom: var(--tg-content-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   --fit-board: min(94vw, calc(100dvh - 292px - var(--safe-top)));
 }
