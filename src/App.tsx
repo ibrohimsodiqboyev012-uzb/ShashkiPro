@@ -20,7 +20,8 @@ import { Tv } from './components/Tv';
 import { QuickReview } from './components/QuickReview';
 import { claimReferralCoins, syncProfile } from './lib/competition';
 import { syncSkin } from './lib/skins';
-import { earnCoins, ensureProfile, isAdmin, telegramUser, useAccount } from './lib/account';
+import { earnCoins, ensureProfile, isAdmin, setElo, telegramUser, useAccount } from './lib/account';
+import { fetchRating } from './lib/pvp';
 import { useEngine } from './lib/useEngine';
 import type { ArchiveGame, EndgameStudy, Meta, OpeningsData, Puzzle } from './lib/types';
 import { START_FEN } from './engine/rules';
@@ -148,6 +149,14 @@ export default function App() {
   useEffect(() => {
     ensureProfile();
   }, []);
+
+  // ELO serverdan olinadi: baza tozalanganda qurilmadagi eski qiymat qolmaydi.
+  useEffect(() => {
+    if (!tgUser) return;
+    void fetchRating().then((elo) => {
+      if (elo !== null) setElo(elo);
+    });
+  }, [tgUser]);
 
   // Referal tangalari: serverda yig'ilgan bo'lsa bir marta olinadi.
   useEffect(() => {
