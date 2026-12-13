@@ -3337,7 +3337,7 @@ body.pvp-locked {
   gap: 4px;
   height: 100vh;
   height: var(--tg-viewport-stable-height, 100dvh);
-  padding: calc(6px + env(safe-area-inset-top, 0px)) 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  padding: calc(6px + var(--safe-top)) 8px calc(6px + var(--safe-bottom));
   overflow: hidden;
   overscroll-behavior: contain;
   background: #0b0f14;
@@ -3454,7 +3454,7 @@ body.pvp-locked {
   position: absolute;
   left: 8px;
   right: 8px;
-  top: calc(6px + env(safe-area-inset-top, 0px));
+  top: calc(6px + var(--safe-top));
   z-index: 5;
   padding: 10px 12px;
   border: 1px solid rgba(87, 201, 184, 0.5);
@@ -3466,7 +3466,7 @@ body.pvp-locked {
 .pvp-live-note {
   position: absolute;
   left: 50%;
-  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(68px + var(--safe-bottom));
   transform: translateX(-50%);
   z-index: 4;
   padding: 6px 12px;
@@ -4194,12 +4194,16 @@ html[data-skin='neon'] .piece-black .crown {
    ===================================================================== */
 
 :root {
-  --fit-board: min(94vw, calc(100dvh - 292px));
+  /* To‘liq ekranda Telegram «Закрыть» panelining balandligi shu yerda keladi.
+     Telegram bu o‘zgaruvchini bermasa, telefon status-bar masofasi qoladi. */
+  --safe-top: var(--tg-content-safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-bottom: var(--tg-content-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --fit-board: min(94vw, calc(100dvh - 292px - var(--safe-top)));
 }
 
 /* Status-bar (soat/batareya) va Telegram paneli ostiga kirmasin. */
 .topbar {
-  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  padding-top: calc(8px + var(--safe-top));
 }
 
 .app.is-game .topbar {
@@ -4210,8 +4214,9 @@ html[data-skin='neon'] .piece-black .crown {
 .app.is-game .topbar {
   flex-wrap: nowrap;
   gap: 8px;
-  height: 52px;
-  padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
+  /* Balandlik avtomatik: to‘liq ekranda Telegram panelining masofasi qo‘shiladi. */
+  height: auto;
+  padding: calc(6px + var(--safe-top)) 10px 6px;
 }
 
 .app.is-game .brand,
@@ -4257,7 +4262,7 @@ html[data-skin='neon'] .piece-black .crown {
 
 .app-menu {
   position: fixed;
-  top: calc(56px + env(safe-area-inset-top, 0px));
+  top: calc(56px + var(--safe-top));
   left: 8px;
   right: 8px;
   z-index: 70;
@@ -4512,7 +4517,7 @@ html[data-skin='neon'] .piece-black .crown {
     max-width: none;
     margin: 0;
     height: 100dvh;
-    padding: calc(6px + env(safe-area-inset-top, 0px)) 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    padding: calc(6px + var(--safe-top)) 8px calc(6px + var(--safe-bottom));
     display: flex;
     flex-direction: column;
     justify-content: space-between;

@@ -114,14 +114,29 @@ export default function App() {
     // Eski Telegram versiyalari yangi metodlarni bilmaydi — avval versiyani tekshiramiz.
     const version = Number.parseFloat(String(tg.version ?? '0')) || 0;
     if (typeof tg.ready === 'function') tg.ready();
-    // Faqat expand(): to‘liq ekran rejimi sarlavhani Telegram paneli ostiga olib qo‘yardi.
     if (typeof tg.expand === 'function') tg.expand();
     if (version >= 7.7 && typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
-    try {
-      if (version >= 7.3 && typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0b0f14');
-    } catch {
-      /* rang o‘rnatilmadi */
-    }
+    // To‘liq ekran: Telegram yuqorida o‘z «Закрыть» tugmasini ko‘rsatadi.
+    // Panel ostiga tugmalar kirmasin — CSS `--tg-content-safe-area-inset-top`
+    // ni hisobga oladi (styles.css: --safe-top).
+    const goFullscreen = () => {
+      try {
+        if (version >= 8.0 && typeof tg.requestFullscreen === 'function' && tg.isFullscreen !== true) {
+          tg.requestFullscreen();
+        }
+      } catch {
+        /* eski Telegram — expand() yetarli */
+      }
+      try {
+        if (version >= 7.3 && typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0b0f14');
+      } catch {
+        /* rang o‘rnatilmadi */
+      }
+    };
+    goFullscreen();
+    // Ba’zi versiyalar to‘liq ekranni birinchi teginishdan keyin qabul qiladi.
+    window.addEventListener('pointerdown', goFullscreen, { once: true });
+    return () => window.removeEventListener('pointerdown', goFullscreen);
   }, []);
   const engine = useEngine();
   const account = useAccount();

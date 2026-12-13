@@ -31,6 +31,15 @@
           if (version >= 7.7 && typeof tg.disableVerticalSwipes === 'function') {
             tg.disableVerticalSwipes();
           }
+          // To'liq ekran: Telegram «Закрыть» tugmasini ko'rsatadi.
+          // CSS --tg-content-safe-area-inset-top panel ostini bo'sh qoldiradi.
+          if (version >= 8.0 && typeof tg.requestFullscreen === 'function' && tg.isFullscreen !== true) {
+            try {
+              tg.requestFullscreen();
+            } catch (e) {
+              /* eski Telegram — expand() yetarli */
+            }
+          }
         }
       });
     </script>
