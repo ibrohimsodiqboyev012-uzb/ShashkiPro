@@ -1796,6 +1796,20 @@ body {
   background: #0b0f14;
 }
 
+/* Desktop (Telegram Desktop, macOS, Windows, Linux, brauzer): to‘liq PC interfeysi.
+   Tor mobil ramka (460px) olib tashlanadi — taxta, yurishlar, ustoz va sozlamalar
+   panellari kesilmaydi. Telefonlarda (html[data-device='mobile']) ixcham ramka qoladi. */
+html[data-device='desktop'] {
+  /* Telegram Desktop oynasining o‘z sarlavha qatori bor — qo‘shimcha bo‘sh joy kerak emas. */
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+}
+
+html[data-device='desktop'] .app {
+  max-width: 1280px;
+  padding: 0 18px 24px;
+}
+
 /* ------------------------------------------------------------- topbar */
 
 .topbar {
