@@ -376,12 +376,23 @@ export function puzzleBoard(fen) {
 }
 
 /** So'rovnoma (poll) savoli. */
-export const PUZZLE_QUESTION = 'To‘g‘ri yurishlar ketma-ketligini tanlang:';
+export const PUZZLE_QUESTION = 'Oqlar uchun eng kuchli 1-yurishni toping:';
 
 /** Masala rasmi manzili (statik PNG). Manzil yo'q bo'lsa — bo'sh satr. */
 export function puzzlePhotoUrl(puzzleId) {
   const base = String(process.env.TELEGRAM_WEBAPP_URL || '').trim().replace(/\/+$/, '');
   return base ? `${base}/puzzles/${puzzleId}.png` : '';
+}
+
+/** Masalaning to'g'ri birinchi yurishi (quiz varianti). */
+export function puzzleFirstMove(puzzle) {
+  return puzzle.options.find((o) => o.ok)?.move ?? puzzle.best;
+}
+
+/** Javob matni: birinchi yurish va (bo'lsa) to'liq kombinatsiya. */
+export function puzzleAnswer(puzzle) {
+  const first = puzzleFirstMove(puzzle);
+  return first === puzzle.best ? first : `${first} (to‘liq: ${puzzle.best})`;
 }
 
 /** Masala variantlari: 1 to'g'ri + 3 chalg'ituvchi. */

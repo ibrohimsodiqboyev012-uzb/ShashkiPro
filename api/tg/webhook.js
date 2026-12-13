@@ -16,6 +16,7 @@ import {
   deactivateGroup,
   esc,
   groupPlayers,
+  puzzleAnswer,
   puzzleById,
   puzzlePollById,
   recordPuzzleAnswer,
@@ -355,7 +356,7 @@ async function onPuzzleAnswer(query) {
   }
 
   if (!correct) {
-    await answerCallback(query.id, `❌ Noto‘g‘ri. To‘g‘ri javob: ${puzzle.best}`, true);
+    await answerCallback(query.id, `❌ Noto‘g‘ri. To‘g‘ri 1-yurish: ${puzzleAnswer(puzzle)}`, true);
     return;
   }
 
@@ -365,7 +366,7 @@ async function onPuzzleAnswer(query) {
     const place = MEDALS[recorded.rank - 1] ?? `${recorded.rank}.`;
     await reply(
       chatId,
-      `🎉 <b>${esc(fullName(query.from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nTo‘g‘ri javob: <code>${esc(puzzle.best)}</code>`,
+      `🎉 <b>${esc(fullName(query.from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nTo‘g‘ri 1-yurish: <code>${esc(puzzleAnswer(puzzle))}</code>`,
     );
     return;
   }
@@ -373,7 +374,7 @@ async function onPuzzleAnswer(query) {
   await answerCallback(query.id, '✅ To‘g‘ri! Lekin birinchi 3 kishi allaqachon topgan.');
   await reply(
     chatId,
-    `✅ <b>${esc(fullName(query.from))}</b> ham to‘g‘ri javob topdi: <code>${esc(puzzle.best)}</code>`,
+    `✅ <b>${esc(fullName(query.from))}</b> ham to‘g‘ri javob topdi: <code>${esc(puzzleAnswer(puzzle))}</code>`,
   );
 }
 
@@ -411,7 +412,7 @@ async function onPollAnswer(answer) {
     const place = MEDALS[recorded.rank - 1] ?? `${recorded.rank}.`;
     await reply(
       asked.chatId,
-      `🎉 <b>${esc(fullName(from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nTo‘g‘ri javob: <code>${esc(puzzle.best)}</code>`,
+      `🎉 <b>${esc(fullName(from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nTo‘g‘ri 1-yurish: <code>${esc(puzzleAnswer(puzzle))}</code>`,
     );
     return;
   }
@@ -419,7 +420,7 @@ async function onPollAnswer(answer) {
   if (!asked.chatId) return;
   await reply(
     asked.chatId,
-    `✅ <b>${esc(fullName(from))}</b> ham to‘g‘ri javob topdi: <code>${esc(puzzle.best)}</code>`,
+    `✅ <b>${esc(fullName(from))}</b> ham to‘g‘ri javob topdi: <code>${esc(puzzleAnswer(puzzle))}</code>`,
   );
 }
 

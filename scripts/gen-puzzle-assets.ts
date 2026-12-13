@@ -59,10 +59,6 @@ const rows = files.flatMap((file) => JSON.parse(readFileSync(file, 'utf8')) as D
 /* --- Tekshirish ----------------------------------------------------------- */
 
 const FILE_NAMES = 'abcdefgh';
-const sq = (name: string) => ({
-  f: FILE_NAMES.indexOf(name[0]),
-  r: Number(name[1]) - 1,
-});
 const sqName = (f: number, r: number) => `${FILE_NAMES[f]}${r + 1}`;
 const boardAt = (board: Uint8Array, f: number, r: number) => board[r * 8 + f] ?? 0;
 const onBoard = (f: number, r: number) => f >= 0 && f < 8 && r >= 0 && r < 8;
@@ -102,6 +98,13 @@ zanjir o'rtasida 8-qatorga tushadigan yurishlar olinmaydi. */
   return { move };
 }
 
+/** Yurishning faqat birinchi qadami: `c3-d4` yoki `b8:d6`. */
+function firstStep(move: ReturnType<typeof legalMoves>[number]): string {
+  const sep = move.caps.length ? ':' : '-';
+  const parts = moveNotation(move).split(sep);
+  return `${parts[0]}${sep}${parts[1]}`;
+}
+
 /** Bitta donaning oddiy (urishsiz) yurishlari: 1 dona — oldinga, damka — diagonal bo'ylab. */
 function quietOf(board: Uint8Array, f: number, r: number, king: boolean): string[] {
   const out: string[] = [];
@@ -130,35 +133,38 @@ function quietOf(board: Uint8Array, f: number, r: number, king: boolean): string
   return out;
 }
 
-/** Chalg'ituvchi variantlar: zanjirni to'xtatish va oddiy yurishlar. */
-function distractors(pos: ReturnType<typeof parseFen>, move: ReturnType<typeof legalMoves>[number]) {
-  const parts = moveNotation(move).split(':');
-  const out: string[] = [];
-  const push = (note: string) => {
-    if (!out.includes(note)) out.push(note);
+/**
+ * Variantlar bir xil uzunlikda — bitta yurish. To'g'ri javob: eng kuchli
+ * kombinatsiyani boshlab beradigan birinchi qadam. Qolganlari shu taxtadagi
+ * boshqa oq donalarning real yurishlari (ko'pi bilan 2 tasi boshqa donadan,
+ * 1 tasi uruvchi donadan — urish o'rniga oddiy yurish).
+ */
+function buildPoll(row: DbRow, pos: ReturnType<typeof parseFen>, move: ReturnType<typeof legalMoves>[number]) {
+  const correct = firstStep(move);
+  const other: string[] = [];
+  const same: string[] = [];
+  const push = (bucket: string[], step: string) => {
+    if (step === correct || bucket.includes(step)) return;
+    bucket.push(step);
   };
-  // 1) Eng ko'p uchraydigan xato: zanjirni oxirigacha urmaslik (ko'pi bilan 2 ta).
-  for (let k = parts.length - 1; k >= 2 && out.length < 2; k -= 1) push(parts.slice(0, k).join(':'));
-  // 2) Urish o'rniga oddiy yurish: avval uruvchi donaning o'zi.
-  const start = sq(parts[0]);
-  for (const note of quietOf(pos.board, start.f, start.r, pos.board[start.r * 8 + start.f] === 2)) {
-    push(note);
+  // Urishlar: boshqa donalarning urishlari (eng ko'p bo'lmagan) va shu donaning davomi.
+  for (const candidate of legalMoves(pos)) {
+    push(candidate.from === move.from ? same : other, firstStep(candidate));
   }
-  // 3) Boshqa oq donalarning oddiy yurishlari (taxtadagi haqiqiy donalar).
+  // Oddiy yurishlar: rus qoidasida urish majburiy, shuning uchun ular — tuzoq.
   for (let r = 0; r < 8; r += 1) {
     for (let f = 0; f < 8; f += 1) {
       const piece = boardAt(pos.board, f, r);
       if (piece !== 1 && piece !== 2) continue;
-      for (const note of quietOf(pos.board, f, r, piece === 2)) push(note);
+      const bucket = r * 8 + f === move.from ? same : other;
+      for (const step of quietOf(pos.board, f, r, piece === 2)) push(bucket, step);
     }
   }
-  return out;
-}
-
-/** To'g'ri javob + 3 chalg'ituvchi, barqaror tartibda. */
-function buildPoll(row: DbRow, pos: ReturnType<typeof parseFen>, move: ReturnType<typeof legalMoves>[number]) {
-  const correct = moveNotation(move);
-  const wrong = distractors(pos, move).filter((m) => m !== correct).slice(0, 3);
+  const wrong: string[] = [];
+  for (const step of [...other.slice(0, 2), ...same.slice(0, 1), ...other.slice(2), ...same.slice(1)]) {
+    if (wrong.length >= 3) break;
+    if (!wrong.includes(step)) wrong.push(step);
+  }
   if (wrong.length < 3) return null;
   const options = [correct, ...wrong];
   // Barqaror "aralashtirish": id bo'yicha bir xil tartib.
@@ -211,6 +217,11 @@ for (const { min, take } of QUOTAS) {
   chosen.push(...group.slice(0, take));
 }
 chosen.sort((a, b) => b.caps - a.caps);
+// Kvota to'lmasa (masalan, variant yetmasa), qolgan nomzodlar bilan to'ldiramiz.
+const picked = new Set(chosen.map((c) => c.fen));
+for (const candidate of candidates) {
+  if (!picked.has(candidate.fen)) chosen.push(candidate);
+}
 
 /* --- Rasm ---------------------------------------------------------------- */
 
@@ -341,7 +352,7 @@ for (let i = 0; i < ready.length; i += 1) {
     options: item.poll.options.map((move, n) => ({
       key: 'ABCD'[n],
       move,
-      ok: move === item.best,
+      ok: n === item.poll.correct,
     })),
   });
   polls[id] = item.poll;
@@ -360,6 +371,7 @@ const head = [
   " * Har masala `bun scripts/gen-puzzle-assets.ts` bilan dvigatel orqali tekshirilgan:",
   " *   • oq tomonda urish bor va eng ko'p dona uriladi (majburiy qoida);",
   ' *   • eng ko\'p urish yagona — javob bitta;',
+  " *   • variantlar — faqat birinchi qadam (`c3-d4`, `b8:d6`) — hammasi bir xil uzunlikda;",
   " *   • `fen` dagi donalar yurish bilan 100% mos.",
   ' *',
   " * @typedef {{ id: string, fen: string, theme: string, best: string,",
@@ -390,7 +402,7 @@ const pollFile = [
   ' * Quiz variantlari (avtomatik yaratilgan).',
   ' *',
   " * Manba: `bun scripts/gen-puzzle-assets.ts`. Har masalada 1 to'g'ri va",
-  " * 3 chalg'ituvchi bor; hammasi o'sha taxtadagi donalarning yurishlari.",
+  " * 3 chalg'ituvchi bor; hammasi bitta yurish va o'sha taxtadagi donalarga tegishli.",
   ' *',
   ' * @typedef {{ options: string[], correct: number }} PuzzlePoll',
   ' */',
@@ -421,7 +433,12 @@ for (const p of puzzles) {
   const ok = bests.length === 1 && moveNotation(bests[0]) === p.best;
   const chainOk = p.best.split(':').every((name, i, all) => i === all.length - 1 || name !== all[i + 1]);
   const marks = p.options.filter((o) => o.ok);
-  const pollOk = marks.length === 1 && marks[0].move === p.best && p.options.length === 4;
+  const single = p.options.every((o) => /^[a-h][1-8][-:][a-h][1-8]$/.test(o.move));
+  const pollOk =
+    marks.length === 1 &&
+    p.options.length === 4 &&
+    single &&
+    marks[0].move === firstStep(bests[0]);
   if (ok && chainOk && pollOk) passed += 1;
   else console.log(`❌ ${p.id}: yurish mos emas (${p.best})`);
 }
