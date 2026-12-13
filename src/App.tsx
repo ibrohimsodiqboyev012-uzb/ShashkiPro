@@ -241,7 +241,7 @@ export default function App() {
               🪙
             </span>
             <b>{account.coins.toLocaleString()}</b>
-            {account.pro ? <span className="pro-pill">PRO</span> : null}
+            {account.pro ? <span className="pro-pill">💎 PREMIUM</span> : null}
           </div>
 
           <button

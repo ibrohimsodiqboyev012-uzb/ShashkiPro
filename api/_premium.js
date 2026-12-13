@@ -40,10 +40,8 @@ export function premiumKey(body) {
     const who = verified.user.username ? `@${verified.user.username}` : `id:${verified.user.id}`;
     return { key: `tg:${verified.user.id}`, who, tg: true };
   }
-  const pid = String(body?.pid ?? '')
-    .replace(/[^a-zA-Z0-9-]/g, '')
-    .slice(0, 40);
-  return pid ? { key: `dev:${pid}`, who: `dev:${pid}`, tg: false } : null;
+  // Qurilma (localStorage) profili ochilmaydi: faqat tekshirilgan Telegram id.
+  return null;
 }
 
 /** Obunaning tugash vaqti (ms). Yo'q bo'lsa 0. */

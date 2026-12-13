@@ -64,7 +64,8 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
           />
           <span className="tiny muted">
             {tg?.username ? `@${tg.username} · ` : ''}
-            {wallet.pro ? `PREMIUM · ${wallet.proDays} kun qoldi` : 'Bepul profil'} · ELO {wallet.elo}
+            {wallet.pro ? <span className="pro-pill">💎 PREMIUM</span> : null}
+            {wallet.pro ? ` · ${wallet.proDays} kun qoldi` : 'Bepul profil'} · ELO {wallet.elo}
           </span>
           {badges.length ? (
             <span className="chip chip-gold" title={badges[0].place ? `${badges[0].place}-o‘rin` : ''}>

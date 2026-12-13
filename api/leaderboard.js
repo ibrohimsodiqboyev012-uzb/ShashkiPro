@@ -169,6 +169,12 @@ export default async function handler(req, res) {
   }
 
   if (action === 'top') {
+    // Har bir haqiqiy Telegram foydalanuvchisi uchun 1000 ELO / 0 partiya
+    // profil birinchi kirishda yaratiladi (qurilma profili yo'q).
+    if (me) {
+      const mine = await sql('SELECT 1 FROM pvp_ratings WHERE pid = ?', [me.pid]);
+      if (mine.ok && !mine.rows.length) await saveProfile(me, me.name, null);
+    }
     const region = normalizeRegion(body.region);
     const limit = region ? 50 : 100;
     const players = await topPlayers(region, limit);
