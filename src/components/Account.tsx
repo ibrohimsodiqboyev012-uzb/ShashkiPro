@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Panel } from './Panel';
-import { PRICE, REWARD, setProfileName, setRegion, telegramUser, useAccount } from '../lib/account';
+import { PRICE, REWARD, referralLink, setProfileName, setRegion, telegramUser, useAccount } from '../lib/account';
 import { REGIONS, fetchArena, type ArenaBadge } from '../lib/competition';
 import { STREAK_REWARDS, nextReward, streakToday, useStreak } from '../lib/streak';
 import { SKINS, applySkin, buySkin, isUnlocked, skinPrice, useSkins, type SkinId } from '../lib/skins';
@@ -33,6 +33,44 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
     setProfileName(name);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1600);
+  };
+
+  const refLink = referralLink();
+  const [copied, setCopied] = useState(false);
+
+  /** Referal havolani Telegram ulashish oynasida ochadi. */
+  const shareReferral = () => {
+    if (!refLink) return;
+    const text = 'Shashki Pro — rus shashkasi. Havola orqali kiring: birinchi partiyadan keyin ikkalamizga tanga beriladi.';
+    const url = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent(text)}`;
+    try {
+      const tg = (window as unknown as {
+        Telegram?: { WebApp?: { openTelegramLink?: (u: string) => void; openLink?: (u: string) => void } };
+      }).Telegram?.WebApp;
+      if (tg?.openTelegramLink) {
+        tg.openTelegramLink(url);
+        return;
+      }
+      if (tg?.openLink) {
+        tg.openLink(url);
+        return;
+      }
+    } catch {
+      /* ignore */
+    }
+    window.open(url, '_blank');
+  };
+
+  /** Havolani nusxalaydi. */
+  const copyReferral = async () => {
+    if (!refLink) return;
+    try {
+      await navigator.clipboard.writeText(refLink);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* clipboard bloklangan: havolani qo'lda nusxalash mumkin */
+    }
   };
 
   /** Skin tanlash: ochiq bo'lsa qo'llanadi, yopiq bo'lsa sotib olinadi. */
@@ -103,6 +141,39 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
         <button className="btn btn-mini" onClick={onHistory}>
           📜 O‘yinlar tarixi
         </button>
+      </div>
+
+      <div className="acct-sec">
+        <h4>🎁 Do‘stni taklif qilish</h4>
+        {refLink ? (
+          <>
+            <label className="admin-field">
+              <span className="tiny muted">Havola — do‘stingiz shu orqali botga kirsin</span>
+              <input
+                className="acct-input"
+                readOnly
+                value={refLink}
+                onFocus={(e) => e.currentTarget.select()}
+              />
+            </label>
+            <div className="row">
+              <button className="btn btn-mini btn-primary" onClick={shareReferral}>
+                Ulashish
+              </button>
+              <button className="btn btn-mini" onClick={() => void copyReferral()}>
+                {copied ? 'Nusxalandi' : 'Nusxa olish'}
+              </button>
+            </div>
+            <p className="tiny muted" style={{ margin: '6px 0 0' }}>
+              Taklif qilgan odamga +100, yangi odamga +50 tanga. Bonus birinchi partiyadan keyin beriladi va
+              faqat botga birinchi marta kirgan odam uchun.
+            </p>
+          </>
+        ) : (
+          <p className="tiny muted" style={{ margin: 0 }}>
+            Referal havola faqat Telegram ichida ko‘rinadi.
+          </p>
+        )}
       </div>
 
       <div className="acct-coins">

@@ -227,6 +227,19 @@ export function telegramUser(): TgUser | null {
   }
 }
 
+/** Bot nomi — referal havola uchun. */
+const BOT_USERNAME = 'ShashkiProbot';
+
+/**
+ * Referal havola: `t.me/<bot>?start=ref_<telegram_id>`.
+ * Faqat Telegram ichida ishlaydi (qurilma profili uchun `null`).
+ */
+export function referralLink(): string | null {
+  const user = telegramUser();
+  if (!user) return null;
+  return `https://t.me/${BOT_USERNAME}?start=ref_${user.id}`;
+}
+
 /** Admin Telegram id lari — server bilan bir xil (api/_codes.js). */
 const ADMIN_IDS = ['9092651308'];
 
