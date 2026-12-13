@@ -25,7 +25,6 @@ export async function tgCall(method, payload = {}, token = process.env.TELEGRAM_
 /** Bot buyruqlar menyusi (guruh va shaxsiy chat uchun). */
 export const BOT_COMMANDS = [
   { command: 'play', description: 'Guruhdagi do‘stlarni shashkaga chorlash' },
-  { command: 'masala', description: 'Bugungi taktik shashka masalasi' },
   { command: 'top', description: 'Guruhning Top-10 shashkachilari' },
   { command: 'stat', description: 'Mening reytingim va statistikam' },
   { command: 'turnir', description: 'Haftalik arena turniri' },

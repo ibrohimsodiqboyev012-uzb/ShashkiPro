@@ -142,7 +142,6 @@ report(
   await call('setMyCommands', {
     commands: [
       { command: 'play', description: 'Guruhdagi do‘stlarni shashkaga chorlash' },
-      { command: 'masala', description: 'Bugungi taktik shashka masalasi' },
       { command: 'top', description: 'Guruhning Top-10 shashkachilari' },
       { command: 'stat', description: 'Mening reytingim va statistikam' },
       { command: 'turnir', description: 'Haftalik arena turniri' },
@@ -157,7 +156,6 @@ report(
     scope: { type: 'all_group_chats' },
     commands: [
       { command: 'play', description: 'Guruhdagi do‘stlarni shashkaga chorlash' },
-      { command: 'masala', description: 'Bugungi taktik shashka masalasi' },
       { command: 'top', description: 'Guruhning Top-10 shashkachilari' },
       { command: 'stat', description: 'Mening reytingim va statistikam' },
       { command: 'turnir', description: 'Haftalik arena turniri' },

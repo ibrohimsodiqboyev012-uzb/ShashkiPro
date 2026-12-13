@@ -1,15 +1,46 @@
 /**
- * GET /api/tg/cron — har kuni 20:00 (Toshkent, UTC+5) kunlik masala.
+ * GET /api/tg/cron — har kuni 11:00 (Toshkent, UTC+5) kunlik masala.
  *
- * `vercel.json` dagi `crons` yozuvi bu manzilni 15:00 UTC da chaqiradi.
- * Har bir faol guruhga bitta masala yuboriladi; takroriy yuborishdan
- * `tg_daily` jadvali saqlaydi.
+ * Vercel cron vaqtni faqat UTC bilan yozadi, shuning uchun `vercel.json` da
+ * `0 6 * * *` turadi (06:00 UTC = 11:00 Asia/Tashkent).
+ *
+ * Har bir faol guruhga bitta masala yuboriladi. Takroriy yuborishdan
+ * `tg_daily` jadvali saqlaydi: kalit (chat_id, YYYY-MM-DD) — server qayta
+ * ishga tushsa ham o'sha kuni dublikat ketmaydi. Bot guruhdan chiqarilgan
+ * bo'lsa, guruh `tg_groups.active = 0` bilan ro'yxatdan olinadi (keyingi
+ * kunlarda urinilmaydi) va qolgan guruhlarga yuborish davom etadi.
  *
  * Xavfsizlik: `CRON_SECRET` qo'yilgan bo'lsa, `Authorization: Bearer <secret>`
  * talab qilinadi (Vercel cron shu sarlavhani o'zi yuboradi).
  */
-import { activeGroups, dailyPuzzle, dailySent, markDailySent, sendPuzzle, tashkentDate } from '../_botdata.js';
+import {
+  activeGroups,
+  dailyPuzzle,
+  dailySent,
+  deactivateGroup,
+  markDailySent,
+  sendPuzzle,
+  tashkentDate,
+} from '../_botdata.js';
 import { maintain } from '../_tournament.js';
+
+/** Telegram xatolari: bot guruhda yo'q yoki guruh o'chirilgan. */
+const GONE_ERRORS = [
+  'chat not found',
+  'bot was kicked',
+  'bot is not a member',
+  'bot was blocked',
+  'user is deactivated',
+  'group chat is deactivated',
+  'peer_id_invalid',
+  'group chat was upgraded',
+];
+
+/** Xato matni guruh yo'qligini bildiradimi. */
+function groupGone(error) {
+  const text = String(error ?? '').toLowerCase();
+  return GONE_ERRORS.some((needle) => text.includes(needle));
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -33,21 +64,33 @@ export default async function handler(req, res) {
 
   const day = tashkentDate();
   const groups = await activeGroups();
+  const errors = [];
+  const removed = [];
   let sent = 0;
   let skipped = 0;
-  const errors = [];
 
   for (const group of groups) {
-    if (await dailySent(group.chatId, day)) {
-      skipped += 1;
-      continue;
-    }
-    const result = await sendPuzzle(group.chatId);
-    if (result.ok) {
-      sent += 1;
-      await markDailySent(group.chatId, day, result.puzzle.id, result.messageId);
-    } else {
-      errors.push(group.chatId);
+    try {
+      // Bugun bu guruhga yuborilganmi (dublikat himoyasi).
+      if (await dailySent(group.chatId, day)) {
+        skipped += 1;
+        continue;
+      }
+      const result = await sendPuzzle(group.chatId);
+      if (result.ok) {
+        sent += 1;
+        await markDailySent(group.chatId, day, result.puzzle.id, result.messageId);
+        continue;
+      }
+      // Bot guruhdan chiqarilgan: ro'yxatdan o'chiramiz, davom etamiz.
+      if (groupGone(result.error)) {
+        await deactivateGroup(group.chatId);
+        removed.push(group.chatId);
+        continue;
+      }
+      errors.push({ chatId: group.chatId, error: String(result.error ?? 'send-failed') });
+    } catch (err) {
+      errors.push({ chatId: group.chatId, error: String(err) });
     }
   }
 
@@ -58,6 +101,8 @@ export default async function handler(req, res) {
     groups: groups.length,
     sent,
     skipped,
+    removed: removed.length,
     failed: errors.length,
+    errors: errors.slice(0, 10),
   });
 }

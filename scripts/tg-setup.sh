@@ -53,7 +53,7 @@ echo
 
 echo "4/4  setMyCommands"
 curl -sS -X POST "https://api.telegram.org/bot${TOKEN}/setMyCommands" \
-  --data-urlencode 'commands=[{"command":"play","description":"Guruhdagi do‘stlarni shashkaga chorlash"},{"command":"masala","description":"Bugungi taktik shashka masalasi"},{"command":"top","description":"Guruhning Top-10 shashkachilari"},{"command":"stat","description":"Mening reytingim va statistikam"},{"command":"turnir","description":"Haftalik arena turniri"},{"command":"help","description":"O‘yin qoidalari va yordam"},{"command":"start","description":"O‘yinni ochish"}]'
+  --data-urlencode 'commands=[{"command":"play","description":"Guruhdagi do‘stlarni shashkaga chorlash"},{"command":"top","description":"Guruhning Top-10 shashkachilari"},{"command":"stat","description":"Mening reytingim va statistikam"},{"command":"turnir","description":"Haftalik arena turniri"},{"command":"help","description":"O‘yin qoidalari va yordam"},{"command":"start","description":"O‘yinni ochish"}]'
 echo
 
 echo "tayyor. Vercel env: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBAPP_URL, TELEGRAM_WEBHOOK_SECRET, GEMINI_API_KEY"

@@ -6,8 +6,9 @@
  *   TELEGRAM_WEBAPP_URL      (https://<domen>) — o'yin Mini App manzili
  *   TELEGRAM_WEBHOOK_SECRET  (scripts/tg-setup.sh bilan bir xil qiymat)
  *
- * Buyruqlar: /play, /masala, /top, /stat, /help, /start.
- * Guruhlar `tg_groups` jadvalida saqlanadi; kunlik masala `api/tg/cron.js` da.
+ * Buyruqlar: /play, /top, /stat, /help, /start.
+ * Guruhlar `tg_groups` jadvalida saqlanadi; kunlik masala `api/tg/cron.js` da
+ * har kuni 11:00 (Toshkent) avtomatik yuboriladi — qo'lda buyruq yo'q.
  *
  * Webhook'ni o'rnatish: `bash scripts/tg-setup.sh` (tekshirish: getWebhookInfo).
  */
@@ -24,7 +25,6 @@ import {
   saveGroup,
   saveGroupPlayer,
   saveUser,
-  sendPuzzle,
   startAppUrl,
   titleOf,
   userNames,
@@ -43,7 +43,6 @@ const START_TEXT = [
   '',
   '<b>Buyruqlar</b>',
   '/play — guruhda jang yaratish',
-  '/masala — kunlik taktik masala',
   '/top — reyting jadvali',
   '/stat — mening reytingim',
   '/help — qo‘llanma',
@@ -64,7 +63,6 @@ const HELP_TEXT = [
   '',
   '<b>Buyruqlar</b>',
   '/play — guruhdagi do‘stlarni shashkaga chorlash',
-  '/masala — bugungi taktik masala',
   '/top — guruhning Top-10 shashkachilari',
   '/stat — mening reytingim va statistikam',
   '/turnir — haftalik arena turniri',
@@ -221,11 +219,6 @@ async function cmdTournament(message) {
   await reply(message.chat.id, text, {
     reply_markup: { inline_keyboard: [[{ text: '🏟 Turnirga kirish', url: link }]] },
   });
-}
-
-async function cmdPuzzle(message) {
-  const result = await sendPuzzle(message.chat.id, { manual: true });
-  if (!result.ok) await reply(message.chat.id, '⚠️ Masala yuborilmadi. Birozdan so‘ng qayta urinib ko‘ring.');
 }
 
 async function cmdStat(message) {
@@ -492,8 +485,6 @@ export default async function handler(req, res) {
     const url = webappUrl();
     if (command === '/play') {
       await cmdPlay(message);
-    } else if (command === '/masala' || command === '/puzzle') {
-      await cmdPuzzle(message);
     } else if (command === '/turnir' || command === '/tournament') {
       await cmdTournament(message);
     } else if (command === '/top') {

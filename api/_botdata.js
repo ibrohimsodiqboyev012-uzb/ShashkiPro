@@ -321,7 +321,7 @@ export async function announceChallengeResult(room) {
     const delta = nextElo(winElo, loseElo, 1) - winElo;
     text = `🏆 <b>${winName}</b> <b>${loseName}</b>ni yengdi! (${delta >= 0 ? '+' : ''}${delta} ELO)`;
   }
-  text += '\n\nYana jang: /play · Masala: /masala';
+  text += '\n\nYana jang: /play · Reyting: /top';
 
   await tgCall('sendMessage', {
     chat_id: challenge.chatId,
@@ -346,8 +346,6 @@ export function puzzleById(id) {
 
 /** Kunlik masala kaliti: bitta masala — bitta javob. */
 export const dailyKey = (date, puzzleId) => `d:${date}:${puzzleId}`;
-/** Guruhda /masala bilan yuborilgan masala kaliti. */
-export const manualKey = (chatId, puzzleId) => `m:${chatId}:${puzzleId}`;
 
 /** FEN dan oddiy matnli taxta (Telegram `<pre>` uchun). */
 export function puzzleBoard(fen) {
@@ -522,12 +520,12 @@ export async function recentUsers(limit = 200) {
 }
 
 /**
- * Kunlik (yoki /masala bilan so'ralgan) masalani chatga yuboradi:
- * avval taxta rasmi, keyin o'sha rasmga javob qilib quiz so'rovnomasi.
+ * Kunlik masalani chatga yuboradi: avval taxta rasmi, keyin o'sha rasmga
+ * javob qilib quiz so'rovnomasi. Faqat cron (`api/tg/cron.js`) chaqiradi.
  */
-export async function sendPuzzle(chatId, { manual = false, date = tashkentDate() } = {}) {
+export async function sendPuzzle(chatId, { date = tashkentDate() } = {}) {
   const puzzle = dailyPuzzle(date);
-  const key = manual ? manualKey(chatId, puzzle.id) : dailyKey(date, puzzle.id);
+  const key = dailyKey(date, puzzle.id);
   const caption = [
     '🧩 <b>KUN MASALASI: Oqlar boshlaydi va yutadi!</b>',
     `<i>Mavzu: ${esc(puzzle.theme)}</i>`,
@@ -550,7 +548,9 @@ export async function sendPuzzle(chatId, { manual = false, date = tashkentDate()
       });
 
   const messageId = sent.data?.result?.message_id ?? null;
-  if (!sent.ok || !messageId) return { ok: false, puzzle, messageId: null, pollId: null };
+  if (!sent.ok || !messageId) {
+    return { ok: false, puzzle, messageId: null, pollId: null, error: sent.error ?? 'send-failed' };
+  }
 
   const poll = puzzlePoll(puzzle);
   const asked = await tgCall('sendPoll', {
@@ -576,7 +576,7 @@ export async function sendPuzzle(chatId, { manual = false, date = tashkentDate()
     });
   }
 
-  return { ok: true, puzzle, messageId, pollId };
+  return { ok: true, puzzle, messageId, pollId, error: null };
 }
 
 /** Mini App havolasi (startapp parametri bilan). */
