@@ -86,7 +86,8 @@ function startRoom(): string | null {
     const tg = (window as any).Telegram?.WebApp;
     const params = new URLSearchParams(window.location.search);
     const raw = String(tg?.initDataUnsafe?.start_param ?? '') || params.get('startapp') || params.get('room') || '';
-    const match = raw.trim().match(/^(?:room_)?([A-Za-z0-9]{4,8})$/);
+    // `room_123456` (bot menyusi), `join_123456` (guruhdagi jang havolasi).
+    const match = raw.trim().match(/^(?:room_|join_)?([A-Za-z0-9]{4,8})$/);
     return match ? match[1].toUpperCase() : null;
   } catch {
     return null;

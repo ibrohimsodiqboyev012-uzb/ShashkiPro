@@ -30,13 +30,22 @@ import {
 } from '../_botdata.js';
 import { acceptChallengeRoom, addElo, createChallengeRoom, globalTop, playerStats, ratingsFor } from '../pvp.js';
 import { currentTournament, maintain, tournamentView } from '../_tournament.js';
-import { ensureBotCommands, tgCall, verifyInitData } from '../_tg.js';
+import { ensureBotCommands, tgBotUsername, tgCall, verifyInitData } from '../_tg.js';
 
 const START_TEXT = [
   '♟️ <b>Shashki Pro</b> — rus shashkasi akademiyasi.',
   '',
-  'O‘yin, 7000+ masala, real PDN bazasi va AI ustoz — hammasi bitta ilovada.',
-  'Pastdagi tugma orqali oching.',
+  '<b>Qanday o‘ynaladi</b>',
+  '1. Guruhda /play yozing — bot jang yaratadi.',
+  '2. «⚪ Oq dona bilan o‘ynash» tugmasini bosing.',
+  '3. Mini App ochiladi — partiya o‘zi boshlanadi.',
+  '',
+  '<b>Buyruqlar</b>',
+  '/play — guruhda jang yaratish',
+  '/masala — kunlik taktik masala',
+  '/top — reyting jadvali',
+  '/stat — mening reytingim',
+  '/help — qo‘llanma',
 ].join('\n');
 
 const HELP_TEXT = [
@@ -44,9 +53,13 @@ const HELP_TEXT = [
   '',
   '• Oq tomon birinchi yuradi.',
   '• Urish majburiy: olish imkoni bo‘lsa, olish shart.',
-  '• Oddiy tosh faqat oldinga uradi, orqaga ham sakrab tosh oladi.',
+  '• Urish ketma-ket davom etadi: yana urish mumkin bo‘lsa, navbat o‘tmaydi.',
   '• Oxirgi qatorga yetgan tosh damka bo‘ladi va istalgan masofaga yuradi.',
   '• Maqsad: raqibning hamma toshini olish yoki uni yurishsiz qoldirish.',
+  '',
+  '<b>Guruhda o‘ynash</b>',
+  '/play — bot jang yaratadi va Mini App havolasini beradi.',
+  'Havolani bosgan birinchi o‘yinchi oq dona bilan kiradi.',
   '',
   '<b>Buyruqlar</b>',
   '/play — guruhdagi do‘stlarni shashkaga chorlash',
@@ -68,8 +81,31 @@ function webappUrl() {
   return String(process.env.TELEGRAM_WEBAPP_URL || '').trim().replace(/\/+$/, '');
 }
 
-function playKeyboard(url) {
-  return { inline_keyboard: [[{ text: '♟ O‘yinni boshlash', web_app: { url } }]] };
+/**
+ * Telegram Mini App direct link: `t.me/<bot>/<app>?startapp=<param>`.
+ * Bu havola Mini App’ni Telegram ichida ochadi (brauzer emas).
+ */
+async function miniAppLink(param = '') {
+  const username = await tgBotUsername();
+  const app =
+    String(process.env.TELEGRAM_WEBAPP_SHORT_NAME || 'app')
+      .trim()
+      .replace(/^\/+|\/+$/g, '') || 'app';
+  const query = param ? `?startapp=${encodeURIComponent(param)}` : '';
+  return `https://t.me/${username}/${app}${query}`;
+}
+
+/**
+ * Mini App tugmasi. Guruhda `web_app` tugmasi ishlamaydi, shuning uchun
+ * u yerda t.me havolasi (`url`) ishlatiladi.
+ */
+async function miniAppKeyboard(isGroup, startParam = '') {
+  if (isGroup) {
+    return { inline_keyboard: [[{ text: '♟ Mini App’ni ochish', url: await miniAppLink(startParam) }]] };
+  }
+  const base = webappUrl();
+  if (!base) return undefined;
+  return { inline_keyboard: [[{ text: '♟ Mini App’ni ochish', web_app: { url: base } }]] };
 }
 
 async function reply(chatId, text, extra = {}) {
@@ -88,42 +124,56 @@ async function answerCallback(id, text, alert = false) {
 
 /* --- Buyruqlar ------------------------------------------------------------ */
 
-async function cmdStart(message, url) {
-  const keyboard = url ? playKeyboard(url) : undefined;
+function isGroupChat(chat) {
+  return chat?.type === 'group' || chat?.type === 'supergroup';
+}
+
+async function cmdStart(message) {
+  const keyboard = await miniAppKeyboard(isGroupChat(message.chat));
   await reply(message.chat.id, START_TEXT, keyboard ? { reply_markup: keyboard } : {});
 }
 
-async function cmdHelp(message, url) {
-  const keyboard = url ? playKeyboard(url) : undefined;
+async function cmdHelp(message) {
+  const keyboard = await miniAppKeyboard(isGroupChat(message.chat));
   await reply(message.chat.id, HELP_TEXT, keyboard ? { reply_markup: keyboard } : {});
 }
 
-async function cmdPlay(message, url) {
+async function cmdPlay(message) {
   const chat = message.chat;
   const from = message.from ?? {};
   if (!from.id || from.is_bot) return;
   const name = fullName(from);
-  const isGroup = chat.type === 'group' || chat.type === 'supergroup';
 
-  if (!isGroup) {
+  if (!isGroupChat(chat)) {
+    const keyboard = await miniAppKeyboard(false);
     await reply(
       chat.id,
-      '⚔️ PVP jangni boshlash uchun Mini App’ni oching. Guruhda /play yozsangiz, do‘stlaringizni chaqirasiz.',
-      url ? { reply_markup: playKeyboard(url) } : {},
+      [
+        '♟ Jangni boshlash uchun Mini App’ni oching.',
+        'Do‘stlaringiz bilan o‘ynash uchun guruhda /play yozing — bot jang yaratadi.',
+      ].join('\n'),
+      keyboard ? { reply_markup: keyboard } : {},
     );
     return;
   }
 
-  const room = await createChallengeRoom({ userId: from.id, name, minutes: 5, inc: 3 });
-  const sent = await reply(
-    chat.id,
-    `⚔️ <b>${esc(name)}</b> (ELO ${room.whiteElo}) shashka jangiga chorlamoqda! Kim qabul qiladi?`,
-    {
-      reply_markup: {
-        inline_keyboard: [[{ text: '🤝 Jangni qabul qilish', callback_data: `ch:acc:${room.id}` }]],
-      },
+  // Chaqiruvchi qora dona bilan o‘ynaydi; oq o‘rindiq raqib uchun bo‘sh qoladi.
+  const room = await createChallengeRoom({ userId: from.id, name, minutes: 5, inc: 3, side: 'black' });
+  const link = await miniAppLink(`join_${room.id}`);
+
+  const text = [
+    '♟ <b>Shashka O‘yini</b> — Yangi jang!',
+    `⚫ Qora dona: <b>${esc(name)}</b>`,
+    '⚪ Oq dona: Kutilmoqda...',
+    '👇 O‘yinga kirish uchun tugmani bosing:',
+  ].join('\n');
+
+  const sent = await reply(chat.id, text, {
+    reply_markup: {
+      inline_keyboard: [[{ text: '⚪ Oq dona bilan o‘ynash (Mini App)', url: link }]],
     },
-  );
+  });
+
   await saveChallenge({
     roomId: room.id,
     chatId: chat.id,
@@ -429,7 +479,7 @@ export default async function handler(req, res) {
     const command = text.trim().split(/\s+/)[0].replace(/@.*$/, '').toLowerCase();
     const url = webappUrl();
     if (command === '/play') {
-      await cmdPlay(message, url);
+      await cmdPlay(message);
     } else if (command === '/masala' || command === '/puzzle') {
       await cmdPuzzle(message);
     } else if (command === '/turnir' || command === '/tournament') {
@@ -439,11 +489,12 @@ export default async function handler(req, res) {
     } else if (command === '/stat' || command === '/stats') {
       await cmdStat(message);
     } else if (command === '/help') {
-      await cmdHelp(message, url);
+      await cmdHelp(message);
+    } else if (command === '/start' || command.startsWith('/')) {
+      // Guruhda ham, shaxsiy chatda ham /start qo‘llanmani beradi.
+      await cmdStart(message);
     } else if (!url) {
       await reply(chatId, '⚙️ Ilova manzili sozlanmagan (TELEGRAM_WEBAPP_URL).');
-    } else if (command === '/start' || command.startsWith('/')) {
-      await cmdStart(message, url);
     }
   }
 

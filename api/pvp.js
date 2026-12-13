@@ -938,12 +938,21 @@ export default async function handler(req, res) {
   if (!room) return res.status(404).json({ ok: false, error: 'not-found', message: 'Xona topilmadi.' });
 
   if (action === 'join') {
-    if (room.black === me.pid) return res.status(200).json({ ok: true, room: view(room, me.pid) });
-    if (!room.black && room.status === 'waiting') {
+    if (room.black === me.pid || room.white === me.pid) {
+      return res.status(200).json({ ok: true, room: view(room, me.pid) });
+    }
+    // Bo‘sh o‘rindiq bo‘lsa, o‘sha yerga o‘tiramiz (chaqiruvda oq yoki qora bo‘sh bo‘ladi).
+    if (room.status === 'waiting' && (!room.black || !room.white)) {
       const startedAt = new Date().toISOString();
-      room.black = me.pid;
-      room.black_name = me.name;
-      room.black_elo = await ratingOf(me.pid);
+      if (!room.black) {
+        room.black = me.pid;
+        room.black_name = me.name;
+        room.black_elo = await ratingOf(me.pid);
+      } else {
+        room.white = me.pid;
+        room.white_name = me.name;
+        room.white_elo = await ratingOf(me.pid);
+      }
       room.status = 'playing';
       room.turn_at = startedAt;
       room.white_seen = startedAt;
@@ -951,7 +960,6 @@ export default async function handler(req, res) {
       await saveRoom(room);
       return res.status(200).json({ ok: true, room: view(room, me.pid) });
     }
-    if (room.white === me.pid) return res.status(200).json({ ok: true, room: view(room, me.pid) });
     return res.status(409).json({ ok: false, error: 'full', message: 'Xona to‘la.' });
   }
 
@@ -1332,7 +1340,7 @@ export async function spectatorView(id) {
 const tgPid = (userId) => `tg:${userId}`;
 
 /** Guruhda /play: chaqiruvchi uchun yangi xona (oq tomon). */
-export async function createChallengeRoom({ userId, name, minutes = 5, inc = 3 }) {
+export async function createChallengeRoom({ userId, name, minutes = 5, inc = 3, side = 'white' }) {
   const pid = tgPid(userId);
   const myElo = await ratingOf(pid);
   let id = roomCode();
@@ -1348,8 +1356,20 @@ export async function createChallengeRoom({ userId, name, minutes = 5, inc = 3 }
     myElo,
     { isPrivate: true },
   );
+  // Chaqiruvchi qora dona bilan o‘ynasa, oq o‘rindiq raqib uchun bo‘sh qoladi.
+  if (side === 'black') {
+    const now = new Date().toISOString();
+    room.black = room.white;
+    room.black_name = room.white_name;
+    room.black_elo = room.white_elo;
+    room.white = null;
+    room.white_name = null;
+    room.white_elo = START_ELO;
+    room.white_seen = now;
+    room.black_seen = now;
+  }
   await saveRoom(room);
-  return { id: room.id, white: room.white_name, whiteElo: myElo };
+  return { id: room.id, white: room.white_name, black: room.black_name, side: side === 'black' ? 'black' : 'white' };
 }
 
 /** Guruhdagi chaqiruvni qabul qilish (qabul qiluvchi — qora tomon). */
@@ -1357,16 +1377,24 @@ export async function acceptChallengeRoom({ roomId, userId, name }) {
   const room = await loadRoom(String(roomId ?? '').toUpperCase().slice(0, 8));
   if (!room) return { error: 'not-found', message: 'Jang topilmadi yoki muddati tugagan.' };
   const pid = tgPid(userId);
-  if (room.white === pid) return { error: 'self', message: 'O‘zingizning chaqiruvingizni qabul qila olmaysiz.' };
-  if (room.black === pid) return { ok: true, room: view(room, pid) };
-  if (room.status !== 'waiting' || room.black) {
+  if (room.white === pid || room.black === pid) return { ok: true, room: view(room, pid) };
+  if (room.status !== 'waiting' || (!room.black && !room.white)) {
     return { error: 'full', message: 'Bu jangni boshqa o‘yinchi allaqachon qabul qilgan.' };
   }
-  room.black = pid;
-  room.black_name = cleanName(name) || 'Raqib';
-  room.black_elo = await ratingOf(pid);
+  const startedAt = new Date().toISOString();
+  if (!room.black) {
+    room.black = pid;
+    room.black_name = cleanName(name) || 'Raqib';
+    room.black_elo = await ratingOf(pid);
+  } else {
+    room.white = pid;
+    room.white_name = cleanName(name) || 'Raqib';
+    room.white_elo = await ratingOf(pid);
+  }
   room.status = 'playing';
-  room.turn_at = new Date().toISOString();
+  room.turn_at = startedAt;
+  room.white_seen = startedAt;
+  room.black_seen = startedAt;
   await saveRoom(room);
   return { ok: true, room: view(room, pid) };
 }

@@ -166,6 +166,24 @@ report('getMyCommands', await call('getMyCommands'));
 report('getMyShortDescription', await call('getMyShortDescription'));
 report('getMyDescription', await call('getMyDescription'));
 
+console.log('\n--- bot sozlamalari ---');
+const me = await call('getMe');
+if (me.data?.ok) {
+  console.log(
+    me.data.result?.can_read_all_group_messages
+      ? 'guruh xabarlari: ochiq ✓ (privacy Disabled)'
+      : 'guruh xabarlari: yopiq ✗ — BotFather → /setprivacy → Disable, keyin botni guruhdan chiqarib qayta qo‘shing.',
+  );
+}
+const username = me.data?.result?.username || String(env.TELEGRAM_BOT_USERNAME || '').trim() || '<bot>';
+const appName = String(env.TELEGRAM_WEBAPP_SHORT_NAME || 'app').trim() || 'app';
+console.log(`Mini App havolasi: https://t.me/${username}/${appName}?startapp=join_<id>`);
+console.log(
+  appName === 'app'
+    ? 'Diqqat: bu nom BotFather’da ro‘yxatdan o‘tgan bo‘lishi kerak (BotFather → /newapp).'
+    : `Diqqat: «${appName}» nomi BotFather’da ro‘yxatdan o‘tgan bo‘lishi kerak.`,
+);
+
 console.log(
   '\ntayyor. Vercel env: TELEGRAM_BOT_TOKEN, TELEGRAM_WEBAPP_URL, TELEGRAM_WEBHOOK_SECRET, GEMINI_API_KEY, GROQ_API_KEY',
 );
@@ -200,7 +218,7 @@ async function adminChat() {
     const hook = await call('setWebhook', {
       url: `${WEBAPP}/api/tg/webhook`,
       secret_token: SECRET,
-      allowed_updates: ['message', 'poll_answer'],
+      allowed_updates: ['message', 'callback_query', 'my_chat_member', 'chat_member', 'poll_answer'],
     });
     report('setWebhook (qaytarildi)', hook);
   } else {
