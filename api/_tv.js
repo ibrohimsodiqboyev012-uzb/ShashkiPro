@@ -17,7 +17,7 @@
  */
 import { clientIp, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { verifyInitData } from './_tg.js';
-import { liveRooms, spectatorView } from './pvp.js';
+import { liveRooms, spectatorView } from './_pvp.js';
 
 /** Taxta ustida chiqadigan reaksiyalar. */
 const EMOJIS = ['🔥', '👏', '😱', '😂'];

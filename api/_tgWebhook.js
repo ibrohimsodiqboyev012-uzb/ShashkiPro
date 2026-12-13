@@ -28,11 +28,11 @@ import {
   startAppUrl,
   titleOf,
   userNames,
-} from '../_botdata.js';
-import { acceptChallengeRoom, addElo, createChallengeRoom, globalTop, playerStats, ratingsFor } from '../pvp.js';
-import { bindReferrer, userExists } from '../_referral.js';
-import { currentTournament, maintain, tournamentView } from '../_tournament.js';
-import { ensureBotCommands, tgBotUsername, tgCall, verifyInitData } from '../_tg.js';
+} from './_botdata.js';
+import { acceptChallengeRoom, addElo, createChallengeRoom, globalTop, playerStats, ratingsFor } from './_pvp.js';
+import { bindReferrer, userExists } from './_referral.js';
+import { currentTournament, maintain, tournamentView } from './_tournament.js';
+import { ensureBotCommands, tgBotUsername, tgCall, verifyInitData } from './_tg.js';
 
 const START_TEXT = [
   '♟️ <b>Shashki Pro</b> — rus shashkasi akademiyasi.',

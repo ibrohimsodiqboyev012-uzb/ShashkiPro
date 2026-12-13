@@ -3,7 +3,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
-  "functions": { "api/coach.js": { "maxDuration": 60 }, "api/tg/cron.js": { "maxDuration": 60 } },
+  "functions": { "api/[...route].js": { "maxDuration": 60 } },
   "crons": [{ "path": "/api/tg/cron", "schedule": "0 6 * * *" }],
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }

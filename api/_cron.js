@@ -21,8 +21,8 @@ import {
   markDailySent,
   sendPuzzle,
   tashkentDate,
-} from '../_botdata.js';
-import { maintain } from '../_tournament.js';
+} from './_botdata.js';
+import { maintain } from './_tournament.js';
 
 /** Telegram xatolari: bot guruhda yo'q yoki guruh o'chirilgan. */
 const GONE_ERRORS = [

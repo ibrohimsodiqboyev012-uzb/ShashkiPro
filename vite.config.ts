@@ -2,13 +2,13 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { coachChat, coachStatus } from './api/_coachCore.js';
 import { premiumStatus } from './api/_premium.js';
-import feedbackHandler from './api/feedback.js';
-import promoHandler from './api/promo.js';
-import adminHandler from './api/admin.js';
-import pvpHandler from './api/pvp.js';
-import leaderboardHandler from './api/leaderboard.js';
-import tournamentHandler from './api/tournament.js';
-import tvHandler from './api/tv.js';
+import feedbackHandler from './api/_feedback.js';
+import promoHandler from './api/_promo.js';
+import adminHandler from './api/_admin.js';
+import pvpHandler from './api/_pvp.js';
+import leaderboardHandler from './api/_leaderboard.js';
+import tournamentHandler from './api/_tournamentApi.js';
+import tvHandler from './api/_tv.js';
 
 /**
  * Ustoz AI dev proksisi: brauzer `/api/coach` ga murojaat qiladi, kalit esa
