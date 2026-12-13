@@ -215,15 +215,18 @@ export default function App() {
   return (
     <div className={`app tab-${tab}${isGame ? ' is-game' : ''}`}>
       <header className="topbar">
-        <button
-          type="button"
-          className="menu-btn"
-          onClick={() => setMenu((open) => !open)}
-          aria-label="Menyu"
-          aria-expanded={menu}
-        >
-          ☰
-        </button>
+        <div className="topbar-leading">
+          <button
+            type="button"
+            className="menu-btn"
+            onClick={() => setMenu((open) => !open)}
+            aria-label="Menyu"
+            aria-expanded={menu}
+          >
+            ☰
+          </button>
+          {account.pro ? <span className="pro-pill pro-pill-header">💎 PREMIUM</span> : null}
+        </div>
         <div className="brand">
           <div className="logo" aria-hidden="true">
             <svg viewBox="0 0 24 24">
@@ -261,7 +264,6 @@ export default function App() {
               🪙
             </span>
             <b>{account.coins.toLocaleString()}</b>
-            {account.pro ? <span className="pro-pill">💎 PREMIUM</span> : null}
           </div>
 
           <button

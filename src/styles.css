@@ -4277,7 +4277,21 @@ html[data-skin='neon'] .piece-black .crown {
 }
 
 /* Taxta sahifalarida yuqori panel bitta qator: ☰ va tangalar. */
+.topbar-leading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.pro-pill-header {
+  font-size: 9px;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
 .app.is-game .topbar {
+  justify-content: space-between;
   flex-wrap: nowrap;
   gap: 8px;
   /* Balandlik avtomatik: to‘liq ekranda Telegram panelining masofasi qo‘shiladi. */
