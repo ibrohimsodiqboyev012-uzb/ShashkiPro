@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Board } from './Board';
-import { type Move, applyMove, moveNotation, parseFen, parseMove, toFen } from '../engine/rules';
+import { type Move, BLACK, applyMove, moveNotation, parseFen, parseMove, toFen } from '../engine/rules';
 import { PRICE, charge } from '../lib/account';
 
 interface Props {
@@ -21,6 +21,8 @@ export function PuzzleRunner({ fen, line, onSolved, header, footer, solvedLabel,
   const [tries, setTries] = useState(0);
   const [hint, setHint] = useState<string | null>(null);
   const [hintNote, setHintNote] = useState<string | null>(null);
+  // Masala qora yurishi bilan boshlansa, doska avtomatik aylanadi.
+  const [flipped, setFlipped] = useState(() => parseFen(fen).turn === BLACK);
   const solvedRef = useRef(false);
 
   useEffect(() => {
@@ -30,6 +32,7 @@ export function PuzzleRunner({ fen, line, onSolved, header, footer, solvedLabel,
     setTries(0);
     setHint(null);
     setHintNote(null);
+    setFlipped(parseFen(fen).turn === BLACK);
     solvedRef.current = false;
   }, [fen]);
 
@@ -83,7 +86,13 @@ export function PuzzleRunner({ fen, line, onSolved, header, footer, solvedLabel,
   return (
     <div className="board-col">
       {header}
-      <Board fen={cur} onMove={onMove} interactive={state !== 'solved'} dim={state === 'solved'} />
+      <Board
+        fen={cur}
+        onMove={onMove}
+        interactive={state !== 'solved'}
+        dim={state === 'solved'}
+        flipped={flipped}
+      />
       <div className="row">
         <span className="chip">{turn === 1 ? 'Oq yurishi' : 'Qora yurishi'}</span>
         {line.length > 1 ? <span className="chip">Yechim: {Math.ceil(line.length / 2)} yurish</span> : null}

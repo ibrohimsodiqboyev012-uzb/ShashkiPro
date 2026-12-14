@@ -58,6 +58,7 @@ export function ReelsStudio({ onClose }: { onClose: () => void }) {
   const [steps, setSteps] = useState<Step[]>([]);
   const [lastMove, setLastMove] = useState<Move | null>(null);
   const [comboStartMove, setComboStartMove] = useState<number | null>(null);
+  const [flipped, setFlipped] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   const pos = useMemo(() => parseFen(fen), [fen]);
@@ -182,8 +183,11 @@ export function ReelsStudio({ onClose }: { onClose: () => void }) {
               <button className="btn btn-mini" onClick={toggleTurn}>
                 Navbat: {turn === WHITE ? 'Oq' : 'Qora'}
               </button>
+              <button className="btn btn-mini" onClick={() => setFlipped((v) => !v)} title="Doskani aylantirish">
+                🔄 Aylantirish{flipped ? ' (qora pastda)' : ''}
+              </button>
             </div>
-            <Board fen={fen} onMove={onMove} lastMove={lastMove} />
+            <Board fen={fen} onMove={onMove} lastMove={lastMove} flipped={flipped} />
             <p className="tiny muted" style={{ margin: '8px 0 0' }}>
               Oq yoki qora toshni bosing. Urish majburiy. Ketma-ket urishda har bir katakni navbat bilan
               bosing. Damkaga chiqish avtomatik ishlaydi.
