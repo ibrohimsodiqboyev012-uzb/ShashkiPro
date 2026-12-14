@@ -556,18 +556,6 @@ export const PUZZLES = [
   },
   {
     id: "q46",
-    fen: "W:Wc1,Wg1K,Wh4:Bc3,Bf4,Bc5,Bc7",
-    theme: "G‘alvir",
-    best: "g1:b6:d8",
-    options: [
-      { key: "A", move: "c1-d2", ok: false },
-      { key: "B", move: "g1:a7", ok: false },
-      { key: "C", move: "c1-b2", ok: false },
-      { key: "D", move: "g1:b6", ok: true },
-    ],
-  },
-  {
-    id: "q47",
     fen: "W:Wd2,We3,Wc5:Bf4,Bh4,Bf6,Bc7",
     theme: "Tuzoq",
     best: "e3:g5:e7",
@@ -579,7 +567,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q48",
+    id: "q47",
     fen: "W:Wc1,Wg1,Wd2,Wc3,We3,Wg3,Wh4:Ba3,Bd4,Be5,Bb6,Bf6,Bh6,Bb8",
     theme: "G‘alvir",
     best: "e3:c5:a7",
@@ -591,7 +579,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q49",
+    id: "q48",
     fen: "W:Wa1,Wd2,Wh2,Wa3,Wc3,Wg3,Wh4,Wg5:Bb4,Ba5,Be5,Bb6,Bd6,Bf6,Be7,Bb8",
     theme: "G‘alvir",
     best: "a3:c5:a7",
@@ -603,7 +591,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q50",
+    id: "q49",
     fen: "W:Wf2,Wa3,Wc3,We3,Wf4,Wa5,Wg5:Bc5,Bb6,Bd6,Bh6,Be7,Bd8",
     theme: "G‘alvir",
     best: "a5:c7:e5",
@@ -615,7 +603,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q51",
+    id: "q50",
     fen: "W:Wa1,Wc1,Wg1,We3,Wd4,Wf4,Wa5:Bc5,Be5,Bd6,Bc7,Bg7,Bh8",
     theme: "G‘alvir",
     best: "d4:b6:d8",
@@ -627,7 +615,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q52",
+    id: "q51",
     fen: "W:Wd4,Wh4,Wa5:Bb4,Bg5,Ba7,Be7",
     theme: "Tuzoq",
     best: "h4:f6:d8",
@@ -639,7 +627,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q53",
+    id: "q52",
     fen: "W:Wa1,Wc1,We1,Wd2,Wh6,Wd8K:Ba3,Be3,Bg3,Bb4,Ba5,Bg7,Bf8,Bh8",
     theme: "G‘alvir",
     best: "d2:f4:h2",
@@ -651,7 +639,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q54",
+    id: "q53",
     fen: "W:Wc1,Wb2,Wh2,We3,Wd4,Wh6:Ba3,Bh4,Bc5,Bd6,Bc7,Bh8",
     theme: "G‘alvir",
     best: "d4:b6:d8",
@@ -663,7 +651,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q55",
+    id: "q54",
     fen: "W:Wc1K,Wa7K:Bd2,Ba3K,Be7",
     theme: "G‘alvir",
     best: "c1:g5:d8",
@@ -675,7 +663,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q56",
+    id: "q55",
     fen: "W:Wc1,We1,Wg1,Wb2,Wd2,We3,Wa5,Wh6:Bf4,Bc5,Be5,Bf6,Bc7,Bg7,Bb8,Bf8,Bh8",
     theme: "Tuzoq",
     best: "e3:g5:e7",
@@ -687,7 +675,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q57",
+    id: "q56",
     fen: "W:Wg1,Wa3,Wc3:Bg3,Bd4,Bd6,Bg7",
     theme: "Tuzoq",
     best: "c3:e5:c7",
@@ -699,7 +687,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q58",
+    id: "q57",
     fen: "W:Wc1,Wg1,Wf2,We3,Wg3,Wf4,Wa5:Ba3,Bb4,Bh4,Be5,Bg5,Bh6,Be7",
     theme: "G‘alvir",
     best: "f4:d6:f8",
@@ -711,7 +699,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q59",
+    id: "q58",
     fen: "W:Wa1,Wc1,We1,Wg1,Wd2,Wa3,Wc3,Wb4:Bf4,Ba5,Bc5,Bh6,Bc7,Be7,Bd8,Bf8,Bh8",
     theme: "Tuzoq",
     best: "b4:d6:b8",
@@ -723,7 +711,7 @@ export const PUZZLES = [
     ],
   },
   {
-    id: "q60",
+    id: "q59",
     fen: "W:Wb2,Wh2,Wc3,Wh4,Wa5,Wh6:Bg3,Bd4,Bc5,Bf6,Be7",
     theme: "G‘alvir",
     best: "c3:e5:g7",
@@ -732,6 +720,18 @@ export const PUZZLES = [
       { key: "B", move: "c3-b4", ok: false },
       { key: "C", move: "h4:f2", ok: false },
       { key: "D", move: "c3:e5", ok: true },
+    ],
+  },
+  {
+    id: "q60",
+    fen: "W:We1,Wg1,Wd2,Wf2,Wa3,Wc3,Wd4:Bf4,Bh4,Ba5,Be5,Bb6,Bh6,Bg7,Bb8",
+    theme: "Tuzoq",
+    best: "d4:f6:h8",
+    options: [
+      { key: "A", move: "g1-h2", ok: false },
+      { key: "B", move: "d4-c5", ok: false },
+      { key: "C", move: "d2-e3", ok: false },
+      { key: "D", move: "d4:f6", ok: true },
     ],
   },
 ];

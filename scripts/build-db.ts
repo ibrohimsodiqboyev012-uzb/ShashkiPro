@@ -383,6 +383,28 @@ async function buildPuzzles(games: GameRec[]) {
   return puzzles;
 }
 
+/**
+ * Keeps only positions with a mandatory capture and exactly one maximum
+ * capture. The solution then has one clear answer, so the UI never accepts
+ * an alternative move.
+ */
+function strictPuzzles(puzzles: Puzzle[]): Puzzle[] {
+  const kept: Puzzle[] = [];
+  for (const puzzle of puzzles) {
+    const pos = parseFen(puzzle.fen);
+    const captures = legalMoves(pos).filter((m) => m.caps.length > 0);
+    if (!captures.length) continue;
+    const max = Math.max(...captures.map((m) => m.caps.length));
+    const bests = captures.filter((m) => m.caps.length === max);
+    if (bests.length !== 1) continue;
+    const best = moveNotation(bests[0]);
+    if (puzzle.best !== best) continue;
+    kept.push({ ...puzzle, best, line: [best], caps: max });
+  }
+  log(`strict puzzles: ${kept.length}/${puzzles.length} have one maximum capture`);
+  return kept;
+}
+
 /* ----------------------------------------------------------------- openings */
 
 interface ClassicOpening {
@@ -593,7 +615,7 @@ async function main() {
   const games = await loadGames();
   if (!games.length) throw new Error('no corpus: run npm run fetch:pdn first');
 
-  const puzzles = await buildPuzzles(games);
+  const puzzles = strictPuzzles(await buildPuzzles(games));
   const openings = await buildOpenings(games, puzzles);
   const endgames = await buildEndgames(games);
 

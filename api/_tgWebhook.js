@@ -15,6 +15,7 @@
 import {
   botStartApp,
   deactivateGroup,
+  ensureDailyPuzzle,
   esc,
   groupPlayers,
   puzzleAnswer,
@@ -484,6 +485,12 @@ export default async function handler(req, res) {
   let firstSeen = false;
   if (chat && (chat.type === 'group' || chat.type === 'supergroup')) {
     await saveGroup(chat);
+    // Cron ishlamay qolsa, kunlik masala guruhdagi birinchi xabarda yuboriladi.
+    try {
+      await ensureDailyPuzzle(chat.id);
+    } catch {
+      /* masala yuborilmasa ham xabar qayta ishlanadi */
+    }
     if (message.from && !message.from.is_bot) {
       await saveUser(message.from);
       await saveGroupPlayer(chat.id, message.from);

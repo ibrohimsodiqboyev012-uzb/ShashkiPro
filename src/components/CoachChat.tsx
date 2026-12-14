@@ -137,7 +137,7 @@ export function CoachChat({ engine, live, openings, side, onArrow, onClose }: Pr
       last = applyMove(last, mv);
     }
     const lastFen = toFen(last);
-    const res = await engine.analyze(lastFen, 12, 1200);
+    const res = await engine.analyze(lastFen, 14, 2000);
     const turn = parseFen(lastFen).turn;
     const whitePov = turn === WHITE ? res.score : -res.score;
     coachSay(

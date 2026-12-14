@@ -521,7 +521,8 @@ export async function recentUsers(limit = 200) {
 
 /**
  * Kunlik masalani chatga yuboradi: avval taxta rasmi, keyin o'sha rasmga
- * javob qilib quiz so'rovnomasi. Faqat cron (`api/tg/cron.js`) chaqiradi.
+ * javob qilib quiz so'rovnomasi. Cron (`api/tg/cron.js`) chaqiradi, shuningdek
+ * cron ishlamay qolsa, guruhdagi birinchi xabarda zaxira sifatida chaqiriladi.
  */
 export async function sendPuzzle(chatId, { date = tashkentDate() } = {}) {
   const puzzle = dailyPuzzle(date);
@@ -532,20 +533,23 @@ export async function sendPuzzle(chatId, { date = tashkentDate() } = {}) {
   ].join('\n');
 
   const photoUrl = puzzlePhotoUrl(puzzle.id);
-  const sent = photoUrl
+  let sent = photoUrl
     ? await tgCall('sendPhoto', {
         chat_id: chatId,
         photo: photoUrl,
         caption,
         parse_mode: 'HTML',
       })
-    : // Rasm manzili sozlanmagan bo'lsa, matnli taxta bilan yuboramiz.
-      await tgCall('sendMessage', {
-        chat_id: chatId,
-        text: `${caption}\n<pre>${puzzleBoard(puzzle.fen)}</pre>`,
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-      });
+    : { ok: false, data: null, error: 'no-photo-url' };
+  // Rasm yuborilmasa (noto'g'ri URL, ruxsat yo'q), matnli taxtaga o'tamiz.
+  if (!sent.ok || !sent.data?.result?.message_id) {
+    sent = await tgCall('sendMessage', {
+      chat_id: chatId,
+      text: `${caption}\n<pre>${puzzleBoard(puzzle.fen)}</pre>`,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+    });
+  }
 
   const messageId = sent.data?.result?.message_id ?? null;
   if (!sent.ok || !messageId) {
@@ -577,6 +581,20 @@ export async function sendPuzzle(chatId, { date = tashkentDate() } = {}) {
   }
 
   return { ok: true, puzzle, messageId, pollId, error: null };
+}
+
+/**
+ * Cron ishlamay qolsa ham kunlik masala yetib borishini ta'minlaydi.
+ * Faqat 11:00 (Toshkent) dan keyin va kuniga bir marta yuboradi.
+ */
+export async function ensureDailyPuzzle(chatId, now = Date.now()) {
+  const date = tashkentDate(now);
+  const localHour = new Date(now + TASHKENT_OFFSET_MS).getUTCHours();
+  if (localHour < 11) return { ok: false, reason: 'early' };
+  if (await dailySent(chatId, date)) return { ok: false, reason: 'already-sent' };
+  const result = await sendPuzzle(chatId, { date });
+  if (result.ok) await markDailySent(chatId, date, result.puzzle.id, result.messageId);
+  return result;
 }
 
 /** Mini App havolasi (startapp parametri bilan). */

@@ -56,7 +56,7 @@ export function GameReview({ game, engine, onClose }: Props) {
       for (let i = 0; i < game.fens.length; i++) {
         if (cancelled.current) return;
         const fen = game.fens[i];
-        const res = await engineRef.current.analyze(fen, 9, 450);
+        const res = await engineRef.current.analyze(fen, 10, 650);
         if (cancelled.current) return;
         const turn = parseFen(fen).turn;
         out.push({ score: turn === WHITE ? res.score : -res.score, best: res.move });

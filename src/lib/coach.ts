@@ -134,7 +134,7 @@ export async function coachReply(question: string, ctx: CoachContext): Promise<C
   }
 
   if (has(q, /(xato|blunder|nima qildim|yomon yur|tahlil)/)) {
-    const res = await ctx.analyze(ctx.fen, 10, 900);
+    const res = await ctx.analyze(ctx.fen, 12, 1600);
     const best = res.move;
     return {
       text: best
@@ -145,7 +145,7 @@ export async function coachReply(question: string, ctx: CoachContext): Promise<C
   }
 
   if (has(q, /(baho|evaluate|holat|kim yut|afzallik|o‘yin qanday|hisob)/)) {
-    const res = await ctx.analyze(ctx.fen, 10, 900);
+    const res = await ctx.analyze(ctx.fen, 12, 1600);
     const whitePov = pos.turn === WHITE ? res.score : -res.score;
     const diff = mat.white - mat.black;
     const materialText =
@@ -161,7 +161,7 @@ export async function coachReply(question: string, ctx: CoachContext): Promise<C
   }
 
   if (has(q, /(eng yaxshi|qaysi yurish|maslahat|nima yur|yurish ayt|best|tavsiya|qanday yur)/)) {
-    const res = await ctx.analyze(ctx.fen, 14, 1600);
+    const res = await ctx.analyze(ctx.fen, 16, 2800);
     if (!res.move) return { text: 'Bu pozitsiyada qonuniy yurish yo‘q — partiya tugagan.' };
     const move = parseMove(pos, res.move);
     const whitePov = pos.turn === WHITE ? res.score : -res.score;
@@ -176,7 +176,7 @@ export async function coachReply(question: string, ctx: CoachContext): Promise<C
   }
 
   if (has(q, /(nega|why|izohla|tushuntir)/)) {
-    const res = await ctx.analyze(ctx.fen, 12, 1200);
+    const res = await ctx.analyze(ctx.fen, 14, 2200);
     if (!res.move) return { text: 'Tushuntirish uchun pozitsiya kerak.' };
     const line = res.pv.slice(0, 4).join(' ');
     const whitePov = pos.turn === WHITE ? res.score : -res.score;
@@ -190,7 +190,7 @@ export async function coachReply(question: string, ctx: CoachContext): Promise<C
   }
 
   // friendly fallback
-  const res = await ctx.analyze(ctx.fen, 8, 600);
+  const res = await ctx.analyze(ctx.fen, 10, 1200);
   const whitePov = pos.turn === WHITE ? res.score : -res.score;
   return {
     text:

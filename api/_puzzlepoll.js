@@ -280,93 +280,93 @@ export const PUZZLE_POLLS = {
     "a3:c5",
   ] },
   q46: { correct: 3, options: [
-    "c1-d2",
-    "g1:a7",
-    "c1-b2",
-    "g1:b6",
-  ] },
-  q47: { correct: 3, options: [
     "d2-c3",
     "e3-d4",
     "c5-b6",
     "e3:g5",
   ] },
-  q48: { correct: 3, options: [
+  q47: { correct: 3, options: [
     "c1-b2",
     "e3-f4",
     "g1-f2",
     "e3:c5",
   ] },
-  q49: { correct: 3, options: [
+  q48: { correct: 3, options: [
     "a1-b2",
     "d2-e3",
     "c3-d4",
     "a3:c5",
   ] },
-  q50: { correct: 3, options: [
+  q49: { correct: 3, options: [
     "f2-g3",
     "c3-b4",
     "a3-b4",
     "a5:c7",
   ] },
-  q51: { correct: 3, options: [
+  q50: { correct: 3, options: [
     "a1-b2",
     "c1-b2",
     "d4:f6",
     "d4:b6",
   ] },
-  q52: { correct: 3, options: [
+  q51: { correct: 3, options: [
     "d4-c5",
     "d4-e5",
     "a5:c3",
     "h4:f6",
   ] },
-  q53: { correct: 3, options: [
+  q52: { correct: 3, options: [
     "c1-b2",
     "d2-c3",
     "a1-b2",
     "d2:f4",
   ] },
-  q54: { correct: 3, options: [
+  q53: { correct: 3, options: [
     "b2-c3",
     "d4-e5",
     "c1-d2",
     "d4:b6",
   ] },
-  q55: { correct: 3, options: [
+  q54: { correct: 3, options: [
     "a7-b6",
     "c1:e3",
     "a7-b8",
     "c1:g5",
   ] },
-  q56: { correct: 3, options: [
+  q55: { correct: 3, options: [
     "g1-f2",
     "e3-d4",
     "e1-f2",
     "e3:g5",
   ] },
-  q57: { correct: 3, options: [
+  q56: { correct: 3, options: [
     "g1-h2",
     "c3-b4",
     "g1-f2",
     "c3:e5",
   ] },
-  q58: { correct: 3, options: [
+  q57: { correct: 3, options: [
     "a5:c3",
     "c1-b2",
     "c1-d2",
     "f4:d6",
   ] },
-  q59: { correct: 3, options: [
+  q58: { correct: 3, options: [
     "c1-b2",
     "e1-f2",
     "a1-b2",
     "b4:d6",
   ] },
-  q60: { correct: 3, options: [
+  q59: { correct: 3, options: [
     "h2:f4",
     "c3-b4",
     "h4:f2",
     "c3:e5",
+  ] },
+  q60: { correct: 3, options: [
+    "g1-h2",
+    "d4-c5",
+    "d2-e3",
+    "d4:f6",
   ] },
 };

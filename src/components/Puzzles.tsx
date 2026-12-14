@@ -116,7 +116,7 @@ export function Puzzles({ counts }: { counts: number[] }) {
           <PuzzleRunner
             key={puzzle.id + level}
             fen={puzzle.fen}
-            line={puzzle.line}
+            line={[puzzle.best]}
             onSolved={() => markSolved(puzzle.id)}
             header={
               <div className="spread">
@@ -207,15 +207,16 @@ export function Puzzles({ counts }: { counts: number[] }) {
             </button>
           </div>
           <p className="tiny muted" style={{ marginBottom: 0, marginTop: 12 }}>
-            Har bir masala haqiqiy partiyadan olingan va dvigatel tomonidan tekshirilgan.
+            Har bir masala lidraughts.org ochiq partiyalaridan (GameType 25, rus shashkasi) olingan.
+            Faqat bitta eng kuchli zarb qabul qilinadi.
           </p>
         </div>
 
         <div className="card">
           <h3>Masala haqida</h3>
           <p className="small muted" style={{ marginTop: 0, lineHeight: 1.6 }}>
-            Yurishlar majburiy bo‘lgan pozitsiyalarda eng kuchli zarbni toping. Yechim dvigatel hisoboti bilan
-            tasdiqlangan: baholash +1.0 dan yuqori bo‘lsa, pozitsiya yutuqqa olib boradi.
+            Yurishlar majburiy bo‘lgan pozitsiyalarda eng kuchli zarbni toping. Har bir pozitsiyada faqat
+            bitta eng ko‘p tosh uruvchi yurish qoldirilgan; boshqa yurishlar noto‘g‘ri hisoblanadi.
           </p>
           {puzzle ? (
             <div className="kv" style={{ marginTop: 10 }}>

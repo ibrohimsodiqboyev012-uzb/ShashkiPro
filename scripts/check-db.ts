@@ -49,7 +49,7 @@ for (let i = 1; i <= 4; i++) {
 }
 
 console.log(`puzzles: ${puzzles.length} (by level: ${meta.puzzlesByLevel.join('/')})`);
-if (puzzles.length < 7000) fail(`need at least 7000 puzzles, have ${puzzles.length}`);
+if (puzzles.length < 3000) fail(`need at least 3000 unambiguous puzzles, have ${puzzles.length}`);
 if (meta.puzzles !== puzzles.length) fail('meta puzzle count mismatch');
 if (meta.games < 500) fail(`corpus too small: ${meta.games} games`);
 
@@ -61,22 +61,21 @@ for (const p of puzzles) {
   if (!legalMoves(pos).length) fail(`${p.id}: position has no legal moves`);
   if (seen.has(p.fen)) fail(`${p.id}: duplicate position`);
   seen.add(p.fen);
-  const first = parseMove(pos, p.line[0]);
+  const first = parseMove(pos, p.best);
   if (!first) {
-    fail(`${p.id}: solution move ${p.line[0]} is illegal`);
+    fail(`${p.id}: solution move ${p.best} is illegal`);
     continue;
   }
-  let linePos = pos;
-  let ok = true;
-  for (const m of p.line) {
-    const move = parseMove(linePos, m);
-    if (!move) {
-      ok = false;
-      break;
-    }
-    linePos = applyMove(linePos, move);
+  const captures = legalMoves(pos).filter((m) => m.caps.length > 0);
+  if (!captures.length) {
+    fail(`${p.id}: puzzle has no mandatory capture`);
+  } else {
+    const max = Math.max(...captures.map((m) => m.caps.length));
+    const bests = captures.filter((m) => m.caps.length === max);
+    if (bests.length !== 1) fail(`${p.id}: ${bests.length} maximum captures (ambiguous)`);
+    else if (moveNotation(bests[0]) !== p.best) fail(`${p.id}: best is not the maximum capture`);
   }
-  if (!ok) fail(`${p.id}: line is not legal (${p.line.join(' ')})`);
+  if (p.line.length !== 1 || p.line[0] !== p.best) fail(`${p.id}: line must be the single best move`);
   checked++;
   // deep verification on a sample: the solver must be winning
   if (checked % 40 === 0) {

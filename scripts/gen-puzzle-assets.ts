@@ -8,7 +8,7 @@
  *   3) `api/_puzzlepoll.js` — har masala uchun 4 variantli quiz ro'yxati
  *      (1 to'g'ri + 3 chalg'ituvchi, hammasi o'sha taxtadagi yurishlar).
  *
- * Manba: `public/data/puzzles-1..4.json` (7 000 ta haqiqiy o'yin).
+ * Manba: `public/data/puzzles-1..4.json` (tekshirilgan, yagona javobli masalalar).
  * Har nomzod dvigatel bilan tekshiriladi:
  *   • yurish oq tomonda;
  *   • urish bor va eng ko'p dona uriladi (rus shashkasining majburiy qoidasi);
@@ -22,6 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { legalMoves, moveNotation, parseFen } from '../src/engine/rules';
+import { search } from '../src/engine/ai';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'puzzles');
@@ -325,6 +326,12 @@ const ready: {
 for (const item of chosen) {
   if (ready.length >= COUNT) break;
   const pos = parseFen(item.fen);
+  // Dvigatel ham aynan shu yurishni eng kuchli deb tasdiqlasin.
+  const check = search(pos, { depth: 10, timeMs: 500 });
+  if (!check.move || check.score < 150 || moveNotation(check.move) !== moveNotation(item.move)) {
+    rejected['engine'] = (rejected['engine'] ?? 0) + 1;
+    continue;
+  }
   const poll = buildPoll({ fen: item.fen }, pos, item.move);
   if (!poll) {
     rejected['no-options'] = (rejected['no-options'] ?? 0) + 1;

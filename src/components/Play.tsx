@@ -241,8 +241,8 @@ export function Play({
     commit(base, move, '');
     const afterFen = toFen(applyMove(base, move));
     // deeper than the bot's own search: shallow scores make every move look equal
-    const depth = 9;
-    const ms = twoPlayer ? 600 : 700;
+    const depth = 11;
+    const ms = twoPlayer ? 900 : 1200;
     Promise.all([engine.analyze(baseFen, depth, ms), engine.analyze(afterFen, depth, ms)])
       .then(([pre, post]) => {
         const loss = lossBetween(pre.score, post.score);
@@ -312,7 +312,7 @@ export function Play({
     setEvalDepth(0);
     // refresh the eval bar for the position we jumped to
     engine
-      .analyze(target, 6, 400)
+      .analyze(target, 8, 800)
       .then((res) => {
         const turn = parseFen(target).turn;
         setEvalScore(turn === WHITE ? res.score : -res.score);
@@ -322,7 +322,7 @@ export function Play({
   };
 
   const hint = async () => {
-    const res = await engine.analyze(fen, 10, 1500);
+    const res = await engine.analyze(fen, 14, 3000);
     if (!res.move) return;
     const move = parseMove(pos, res.move);
     if (move) setHintArrow({ from: move.from, to: move.to });
@@ -370,10 +370,9 @@ export function Play({
           <div className="pl-main">
             <div className="pl-name">
               {twoPlayer ? (flipped ? 'Oq o‘yinchi' : 'Qora o‘yinchi') : levelInfo.name}
-              {twoPlayer ? null : <span className="tag">{levelInfo.elo}</span>}
             </div>
             <div className="tiny muted">
-              {twoPlayer ? (turnMine ? 'Yurish navbati sizda' : 'Kutmoqda') : thinking ? 'Chuqur o‘ylayapti…' : evalDepth ? `Chuqurlik ${evalDepth}` : 'Minimax + Alpha-Beta'}
+              {twoPlayer ? (turnMine ? 'Yurish navbati sizda' : 'Kutmoqda') : thinking ? 'Chuqur o‘ylayapti…' : evalDepth ? `Chuqurlik ${evalDepth}` : 'Kuchli dvigatel'}
             </div>
           </div>
           <div className={`eval-chip ${shownEval >= 0 ? 'pos' : 'neg'}`}>{scoreText}</div>
@@ -596,13 +595,13 @@ export function Play({
                           title={locked ? 'PREMIUM kerak' : undefined}
                         >
                           <b>{locked ? '🔒' : l.id}</b>
-                          {l.elo.replace('~', '')}
+                          {l.name}
                         </button>
                       );
                     })}
                   </div>
                   <div className="tiny muted" style={{ marginTop: 6 }}>
-                    {levelInfo.name} · {levelInfo.elo} Elo
+                    {levelInfo.name}
                   </div>
                   {lockNote ? (
                     <div className="card" style={{ marginTop: 10, padding: 12 }}>

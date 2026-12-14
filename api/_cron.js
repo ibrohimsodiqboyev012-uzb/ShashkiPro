@@ -52,7 +52,10 @@ export default async function handler(req, res) {
   const secret = String(process.env.CRON_SECRET || '').trim();
   if (secret) {
     const header = String(req.headers['authorization'] || '');
-    if (header !== `Bearer ${secret}`) return res.status(403).json({ ok: false, error: 'forbidden' });
+    const querySecret = String(req.query?.secret || '');
+    if (header !== `Bearer ${secret}` && querySecret !== secret) {
+      return res.status(403).json({ ok: false, error: 'forbidden' });
+    }
   }
 
   // Turnirlar: haftalik jadval va tugaganlarni yopish (mukofot + e'lon).

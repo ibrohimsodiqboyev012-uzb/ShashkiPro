@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-07T11:12:18.321Z",
+  "generatedAt": "2026-12-14T13:12:03.204Z",
   "source": "lidraughts.org open game exports (Russian draughts, GameType 25)",
   "games": 9758,
   "positions": 573121,
-  "puzzles": 7000,
+  "puzzles": 3579,
   "puzzlesByLevel": [
-    1750,
-    1750,
-    1750,
-    1750
+    591,
+    1193,
+    938,
+    857
   ],
   "openings": 52,
   "openingPositions": 17056,

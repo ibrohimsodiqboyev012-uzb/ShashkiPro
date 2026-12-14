@@ -110,7 +110,7 @@ export function FreeBoard({
     setBusy(true);
     clearAnalysis();
     try {
-      const res = await engine.analyze(fen, 12, 1600);
+      const res = await engine.analyze(fen, 16, 2800);
       const mv = res.move ? parseMove(pos, res.move) : null;
       if (!res.move || !mv) {
         setNote('Bu pozitsiyada qonuniy yurish yo‘q — toshlarni tekshiring.');

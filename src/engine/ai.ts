@@ -17,7 +17,7 @@ import {
 } from './rules';
 
 const MAN = 100;
-const KING = 320;
+const KING = 380;
 const MATE = 1_000_000;
 
 const PIECE_SLOTS = 5; // 0..4
@@ -47,6 +47,33 @@ export function evaluate(pos: Position): number {
   return evaluateWhite(pos);
 }
 
+/** Empty squares a king controls along its four diagonals. */
+function kingMobility(board: Uint8Array, sq: number): number {
+  let squares = 0;
+  for (const [df, dr] of [
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ] as const) {
+    let f = fileOf(sq) + df;
+    let r = rankOf(sq) + dr;
+    while (f >= 0 && f < 8 && r >= 0 && r < 8) {
+      const target = r * 8 + f;
+      if (board[target] !== 0) break;
+      squares++;
+      f += df;
+      r += dr;
+    }
+  }
+  return squares;
+}
+
+/** Long diagonals a1-h8 and h1-a8: the strongest roads for a flying king. */
+function onLongDiagonal(sq: number): boolean {
+  return fileOf(sq) === rankOf(sq) || fileOf(sq) + rankOf(sq) === 7;
+}
+
 /** Static evaluation in centipawns, positive = white is better. */
 export function evaluateWhite(pos: Position): number {
   let white = 0;
@@ -64,22 +91,27 @@ export function evaluateWhite(pos: Position): number {
     const file = fileOf(sq);
     if (isKingPiece(p)) {
       let v = KING;
-      // centralisation, activity; locked to the rim a king is much weaker
+      // Flying king: every open diagonal square is real space and control.
+      v += kingMobility(board, sq) * 4;
+      // The long diagonals are the main roads in Russian draughts.
+      if (onLongDiagonal(sq)) v += 26;
       const centre = 3.5;
       const dist = Math.abs(file - centre) + Math.abs(rank - centre);
-      v += Math.round((7 - dist) * 4.5);
-      if (file === 0 || file === 7 || rank === 0 || rank === 7) v -= 18;
+      v += Math.round((7 - dist) * 4);
+      if (file === 0 || file === 7 || rank === 0 || rank === 7) v -= 22;
       if (isWhite) white += v;
       else black += v;
     } else {
       let v = MAN;
       const advance = isWhite ? rank : 7 - rank;
-      v += advance * 6;
-      if (advance >= 5) v += 18;
-      if (advance === 6) v += 26; // one step from promotion
-      if (file >= 2 && file <= 5) v += 4;
+      v += advance * 8;
+      if (advance >= 5) v += 22;
+      if (advance === 6) v += 34; // one step from promotion
+      if (file >= 2 && file <= 5) v += 7;
+      if (file >= 3 && file <= 4) v += 4; // central files
+      if (file === 0 || file === 7) v -= 8; // rim man has fewer moves
       if ((isWhite && rank === 0) || (!isWhite && rank === 7)) {
-        v += 6; // back-row guard
+        v += 10; // back-row guard: stops an enemy king raid
         if (isWhite) whiteBack++;
         else blackBack++;
       }
@@ -89,11 +121,13 @@ export function evaluateWhite(pos: Position): number {
   }
   let score = white - black;
   // keeping both back-row guards is worth a little more than raw material
-  score += (whiteBack - blackBack) * 4;
+  score += (whiteBack - blackBack) * 5;
   // when ahead, trading pieces is good: squeeze the opponent
   const diff = white - black;
-  if (diff > 120) score += Math.round((24 - pieces) * 4);
-  else if (diff < -120) score -= Math.round((24 - pieces) * 4);
+  if (diff > 120) score += Math.round((24 - pieces) * 5);
+  else if (diff < -120) score -= Math.round((24 - pieces) * 5);
+  // small tempo bonus: the side to move can improve its position first
+  score += pos.turn === WHITE ? 6 : -6;
   return score;
 }
 
@@ -225,7 +259,7 @@ class Searcher {
       else if (entry.flag === 2 && entry.score < beta) beta = entry.score;
       if (alpha >= beta) return entry.score;
     }
-    if (depth <= 0) return this.quiesce(turn, alpha, beta, 8);
+    if (depth <= 0) return this.quiesce(turn, alpha, beta, 24);
 
     const moves = legalMoves(pos);
     if (!moves.length) return -MATE + ply;
@@ -264,6 +298,8 @@ class Searcher {
     }
     if (bestMove && !this.stopped) {
       const flag: 0 | 1 | 2 = bestScore <= originalAlpha ? 2 : bestScore >= beta ? 1 : 0;
+      // A hard cap keeps the table small in long browser searches.
+      if (this.tt.size > 400_000) this.tt.clear();
       this.tt.set(hash, { depth, score: bestScore, flag, move: bestMove, hash });
     }
     return bestScore === -Infinity ? evaluateWhite(pos) * turn : bestScore;
@@ -365,11 +401,11 @@ export function search(pos: Position, options: SearchOptions = {}): SearchResult
 }
 
 export const LEVELS = [
-  { id: 1, name: 'Yangi boshlovchi', elo: '~800', depth: 4, weak: 0.6, timeMs: 300, minMs: 400 },
-  { id: 2, name: 'Havaskor', elo: '~1200', depth: 8, weak: 0.28, timeMs: 800, minMs: 500 },
-  { id: 3, name: "Klub o'yinchisi", elo: '~1600', depth: 22, weak: 0, timeMs: 3000, minMs: 800 },
-  { id: 4, name: 'Usta', elo: '~2000', depth: 24, weak: 0, timeMs: 5000, minMs: 900 },
-  { id: 5, name: 'Grossmeyster', elo: '~2400', depth: 28, weak: 0, timeMs: 9000, minMs: 1000 },
+  { id: 1, name: 'Boshlang‘ich', depth: 4, weak: 0.55, timeMs: 300, minMs: 400 },
+  { id: 2, name: 'Havaskor', depth: 8, weak: 0.22, timeMs: 900, minMs: 500 },
+  { id: 3, name: 'Kuchli', depth: 24, weak: 0, timeMs: 4500, minMs: 800 },
+  { id: 4, name: 'Professional', depth: 30, weak: 0, timeMs: 7000, minMs: 900 },
+  { id: 5, name: 'Grossmeyster', depth: 34, weak: 0, timeMs: 12000, minMs: 1000 },
 ] as const;
 
 export { MATE, MAN, KING };
