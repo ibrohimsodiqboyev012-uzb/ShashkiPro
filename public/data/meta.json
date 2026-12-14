@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-14T13:50:24.249Z",
-  "source": "lidraughts.org open game exports (Russian draughts, GameType 25), quiet-start combinations",
-  "games": 9758,
-  "positions": 573121,
-  "puzzles": 1974,
+  "generatedAt": "2026-12-14T14:56:50.098Z",
+  "source": "lidraughts.org open game exports (Russian draughts, GameType 25) + Plus600 tournament base, quiet-start combinations",
+  "games": 289087,
+  "positions": 14778449,
+  "puzzles": 7859,
   "puzzlesByLevel": [
-    504,
-    336,
-    792,
-    342
+    2000,
+    1859,
+    2000,
+    2000
   ],
   "openings": 52,
   "openingPositions": 17056,

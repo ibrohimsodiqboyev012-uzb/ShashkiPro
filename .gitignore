@@ -15,3 +15,7 @@ android/app/src/main/assets/public/
 android/app/build/
 android/.gradle/
 *.log
+
+# Og'ir xom baza (lokalda saqlanadi, repoga qo'shilmaydi)
+data/raw/lidraughts/zz-plus600-*.pdn
+.tmp/

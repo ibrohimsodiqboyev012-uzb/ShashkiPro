@@ -15,6 +15,10 @@
  *
  * `line` = [tinch yurish, raqib urishi, bizning zarb, ...] — to'liq davom.
  *
+ * Manba: `data/raw/lidraughts/*.pdn` — lidraughts.org rus shashkasi eksportlari va
+ * Plus600 turnir bazasi (plus600.ru, `PDN games` papkasi). Katta baza fayli
+ * `zz-plus600-*.pdn` repoga qo'shilmaydi (.gitignore), uni yana yuklab olish mumkin.
+ *
  * Ishga tushirish:
  *   bun scripts/refine-puzzles.ts --shard=0/8     (parallel shard)
  *   bun scripts/refine-puzzles.ts --merge         (shardlarni birlashtirish)
@@ -37,7 +41,8 @@ import { search } from '../src/engine/ai';
 const DATA = path.resolve('public', 'data');
 const RAW = path.resolve('data/raw/lidraughts');
 const TMP = path.resolve('.tmp', 'puzzles');
-const MAX_PER_LEVEL = 900;
+const MAX_PER_LEVEL = 2200; // per shard
+const MAX_PER_LEVEL_MERGED = 2000; // per level after merge (up to 8000 in total)
 
 interface Puzzle {
   id: string;
@@ -111,7 +116,7 @@ async function merge() {
 
   for (let level = 0; level < 4; level += 1) {
     byLevel[level].sort((a, b) => b.score - a.score || b.caps - a.caps);
-    byLevel[level] = byLevel[level].slice(0, MAX_PER_LEVEL);
+    byLevel[level] = byLevel[level].slice(0, MAX_PER_LEVEL_MERGED);
     total += byLevel[level].length;
   }
 
@@ -141,15 +146,35 @@ async function merge() {
   await fs.writeFile(path.join(DATA, 'tactics.json'), JSON.stringify(tactics), 'utf8');
 
   const meta = JSON.parse(await fs.readFile(path.join(DATA, 'meta.json'), 'utf8')) as Meta;
+  const corpus = await corpusStats();
   meta.generatedAt = new Date().toISOString();
   meta.puzzles = byLevel.flat().length;
   meta.puzzlesByLevel = byLevel.map((list) => list.length);
+  meta.games = corpus.games;
+  meta.positions = corpus.positions;
   meta.source =
-    'lidraughts.org open game exports (Russian draughts, GameType 25), quiet-start combinations';
+    'lidraughts.org open game exports (Russian draughts, GameType 25) + Plus600 tournament base, quiet-start combinations';
   await fs.writeFile(path.join(DATA, 'meta.json'), `${JSON.stringify(meta, null, 2)}\n`, 'utf8');
 
   console.log(`jami: ${meta.puzzles} (${meta.puzzlesByLevel.join('/')})`);
   console.log(`taktika: ${tactics.length}`);
+}
+
+/** Counts the games and positions actually parsed from the raw corpus. */
+async function corpusStats(): Promise<{ games: number; positions: number }> {
+  const files = (await fs.readdir(RAW)).filter((f) => f.endsWith('.pdn')).sort();
+  let games = 0;
+  let positions = 0;
+  for (const file of files) {
+    const text = await fs.readFile(path.join(RAW, file), 'utf8');
+    for (const game of splitGames(text)) {
+      if (!(game.tags.GameType ?? game.tags.Gametype ?? '25').startsWith('25')) continue;
+      if (game.moves.length < 10) continue;
+      games += 1;
+      positions += game.moves.length;
+    }
+  }
+  return { games, positions };
 }
 
 /** Replays the line on the rules engine; returns the final position or null. */
@@ -291,7 +316,7 @@ async function run() {
       // 3) engine: m1 must be the best move, and clearly better than every other move
       const res = search(pos, { depth: 8, timeMs: 320 });
       const unique = checkUnique(pos, m1, res.score);
-      if (!res.move || res.depth < 4 || res.score < 180 || !sameMove(res.move, m1) || !unique) {
+      if (!res.move || res.depth < 4 || res.score < 140 || !sameMove(res.move, m1) || !unique) {
         rejected += 1;
         pos = applyMove(pos, m1);
         continue;
