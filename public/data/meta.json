@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-14T14:56:50.098Z",
+  "generatedAt": "2026-12-14T15:42:46.438Z",
   "source": "lidraughts.org open game exports (Russian draughts, GameType 25) + Plus600 tournament base, quiet-start combinations",
   "games": 289087,
   "positions": 14778449,
-  "puzzles": 7859,
+  "puzzles": 8000,
   "puzzlesByLevel": [
     2000,
-    1859,
+    2000,
     2000,
     2000
   ],

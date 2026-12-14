@@ -123,8 +123,13 @@ export function Puzzles({ counts }: { counts: number[] }) {
                 <div className="puzzle-meta">
                   <span className="badge-soft badge-gold">{LEVELS[puzzle.level - 1]?.name ?? 'Masala'}</span>
                   <span className="badge-soft">{puzzle.theme}</span>
-                  <span className="badge-soft badge-teal">+{(puzzle.score / 100).toFixed(1)}</span>
+                  <span className="badge-soft badge-teal">
+                    {puzzle.score >= 5000 ? 'To‘liq yutish' : `+${(puzzle.score / 100).toFixed(1)}`}
+                  </span>
                   <span className="badge-soft">{puzzle.caps} tosh uriladi</span>
+                  {puzzle.line.length > 3 ? (
+                    <span className="badge-soft badge-gold">{Math.ceil(puzzle.line.length / 2)} yurishli davom</span>
+                  ) : null}
                 </div>
                 <span className="tiny muted">#{idx + 1} / {pool.length}</span>
               </div>

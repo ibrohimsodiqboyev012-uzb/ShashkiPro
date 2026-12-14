@@ -101,23 +101,28 @@ function sameMove(a: Move, b: Move) {
 async function merge() {
   const files = (await fs.readdir(TMP)).filter((f) => f.startsWith('shard-') && f.endsWith('.json'));
   const seen = new Set<string>();
-  const byLevel: Puzzle[][] = [[], [], [], []];
-  let total = 0;
+  const ready: Puzzle[] = [];
 
   for (const file of files) {
     const rows = JSON.parse(await fs.readFile(path.join(TMP, file), 'utf8')) as Puzzle[];
     for (const row of rows) {
       if (seen.has(row.fen)) continue;
       seen.add(row.fen);
-      const level = levelOf(row.score, row.caps);
-      byLevel[level - 1].push({ ...row, level });
+      const next = { ...row, line: deepen(row) };
+      if (!parseLine(next)) continue;
+      ready.push(next);
     }
   }
 
-  for (let level = 0; level < 4; level += 1) {
-    byLevel[level].sort((a, b) => b.score - a.score || b.caps - a.caps);
-    byLevel[level] = byLevel[level].slice(0, MAX_PER_LEVEL_MERGED);
-    total += byLevel[level].length;
+  // Daraja endi qat'iy: eng ko'p tosh uriladigan, davomi eng uzun va bahosi eng
+  // baland masalalar 4-darajaga tushadi. Shunday qilib «Grossmeyster» bo'limida
+  // haqiqatan eng qiyin kombinatsiyalar qoladi.
+  ready.sort((a, b) => difficulty(b) - difficulty(a));
+  const byLevel: Puzzle[][] = [[], [], [], []];
+  const total = Math.min(ready.length, MAX_PER_LEVEL_MERGED * 4);
+  for (let i = 0; i < total; i += 1) {
+    const level = 4 - Math.floor(i / MAX_PER_LEVEL_MERGED);
+    byLevel[level - 1].push({ ...ready[i], level });
   }
 
   // ids and final re-check of the forced line
@@ -197,6 +202,40 @@ function parseLine(puzzle: Puzzle): Position | null {
     pos = applyMove(pos, move);
   }
   return pos;
+}
+
+/**
+ * Yechimni davom ettiradi: raqibning majburiy javobi va bizning navbatdagi
+ * zarbimiz. Davom uzun bo'lsa, masala oldindan ko'rishni talab qiladi va
+ * boshlang'ich o'yinchi uchun oson bo'lmaydi.
+ */
+function deepen(puzzle: Puzzle): string[] {
+  const line = [...puzzle.line];
+  let pos = parseLine(puzzle);
+  if (!pos) return line;
+  for (let round = 0; round < 2; round += 1) {
+    const moves = legalMoves(pos);
+    if (moves.length !== 1 || !moves[0].caps.length) break;
+    const reply = moves[0];
+    const after = applyMove(pos, reply);
+    const ours = legalMoves(after).filter((m) => m.caps.length > 0);
+    if (!ours.length) break;
+    const max = Math.max(...ours.map((m) => m.caps.length));
+    const bests = ours.filter((m) => m.caps.length === max);
+    if (max < 2 || bests.length !== 1) break;
+    line.push(moveNotation(reply), moveNotation(bests[0]));
+    pos = applyMove(after, bests[0]);
+  }
+  return line;
+}
+
+/**
+ * Qiyinlik kaliti: raqibning butun kuchini yutadigan kombinatsiya eng yuqorida
+ * turadi, keyin urilgan toshlar soni, davom uzunligi va dvigatel bahosi.
+ */
+function difficulty(p: Puzzle): number {
+  const wipe = p.score >= 5000 ? 1 : 0;
+  return wipe * 600 + p.caps * 100 + (p.line.length - 3) * 90 + Math.min(1500, p.score) / 10;
 }
 
 const fenCache = new Map<string, Position>();
