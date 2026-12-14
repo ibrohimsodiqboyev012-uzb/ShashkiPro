@@ -212,7 +212,7 @@ export function Puzzles({ counts }: { counts: number[] }) {
             </button>
           </div>
           <p className="tiny muted" style={{ marginBottom: 0, marginTop: 12 }}>
-            Har bir masala lidraughts.org ochiq partiyalaridan (GameType 25, rus shashkasi) olingan.
+            Masalalar lidraughts.org ochiq partiyalaridan va 64.damki.net kompozitsiyalaridan olingan.
 Yechim bir necha yurishdan iborat va faqat bitta to‘g‘ri boshlanishi bor.
           </p>
         </div>

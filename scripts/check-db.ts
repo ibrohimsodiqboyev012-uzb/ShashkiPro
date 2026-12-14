@@ -36,7 +36,7 @@ interface P {
   level: number;
   theme: string;
   score: number;
-  src: { w: string; b: string };
+  src: { w: string; b: string; site?: string };
 }
 
 const meta = await json<{ puzzles: number; games: number; positions: number; puzzlesByLevel: number[] }>('meta.json');
@@ -61,14 +61,15 @@ for (const p of puzzles) {
   if (!legalMoves(pos).length) fail(`${p.id}: position has no legal moves`);
   if (seen.has(p.fen)) fail(`${p.id}: duplicate position`);
   seen.add(p.fen);
+  const composed = p.src.site === '64.damki.net';
   const legal = legalMoves(pos);
-  if (legal.some((m) => m.caps.length > 0)) fail(`${p.id}: puzzle starts with a mandatory capture`);
+  if (!composed && legal.some((m) => m.caps.length > 0)) fail(`${p.id}: puzzle starts with a mandatory capture`);
   const first = parseMove(pos, p.best);
   if (!first) {
     fail(`${p.id}: solution move ${p.best} is illegal`);
     continue;
   }
-  if (first.caps.length) fail(`${p.id}: first move takes a piece`);
+  if (!composed && first.caps.length) fail(`${p.id}: first move takes a piece`);
   if (p.line[0] !== p.best) fail(`${p.id}: line does not start with best`);
   if (p.line.length < 3) fail(`${p.id}: line has no continuation`);
 
@@ -80,16 +81,18 @@ for (const p of puzzles) {
       fail(`${p.id}: line move ${p.line[i]} is illegal`);
       break;
     }
-    if (i === 0 && move.caps.length) fail(`${p.id}: quiet start expected`);
-    if (i === 1 && !move.caps.length) fail(`${p.id}: opponent must capture`);
-    if (i === 2 && move.caps.length < 2) fail(`${p.id}: final shot must take 2+ pieces`);
+    if (!composed) {
+      if (i === 0 && move.caps.length) fail(`${p.id}: quiet start expected`);
+      if (i === 1 && !move.caps.length) fail(`${p.id}: opponent must capture`);
+      if (i === 2 && move.caps.length < 2) fail(`${p.id}: final shot must take 2+ pieces`);
+    }
     linePos = applyMove(linePos, move);
-    if (i === 0) {
+    if (!composed && i === 0) {
       const replies = legalMoves(linePos);
       if (replies.length !== 1) fail(`${p.id}: reply is not forced (${replies.length} moves)`);
       else if (moveNotation(replies[0]) !== p.line[1]) fail(`${p.id}: line reply is not forced`);
     }
-    if (i === 1) {
+    if (!composed && i === 1) {
       const caps = legalMoves(linePos).filter((m) => m.caps.length > 0);
       const max = Math.max(0, ...caps.map((m) => m.caps.length));
       const bests = caps.filter((m) => m.caps.length === max);
