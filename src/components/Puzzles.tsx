@@ -116,7 +116,7 @@ export function Puzzles({ counts }: { counts: number[] }) {
           <PuzzleRunner
             key={puzzle.id + level}
             fen={puzzle.fen}
-            line={[puzzle.best]}
+            line={puzzle.line}
             onSolved={() => markSolved(puzzle.id)}
             header={
               <div className="spread">
@@ -208,15 +208,16 @@ export function Puzzles({ counts }: { counts: number[] }) {
           </div>
           <p className="tiny muted" style={{ marginBottom: 0, marginTop: 12 }}>
             Har bir masala lidraughts.org ochiq partiyalaridan (GameType 25, rus shashkasi) olingan.
-            Faqat bitta eng kuchli zarb qabul qilinadi.
+Yechim bir necha yurishdan iborat va faqat bitta to‘g‘ri boshlanishi bor.
           </p>
         </div>
 
         <div className="card">
           <h3>Masala haqida</h3>
           <p className="small muted" style={{ marginTop: 0, lineHeight: 1.6 }}>
-            Yurishlar majburiy bo‘lgan pozitsiyalarda eng kuchli zarbni toping. Har bir pozitsiyada faqat
-            bitta eng ko‘p tosh uruvchi yurish qoldirilgan; boshqa yurishlar noto‘g‘ri hisoblanadi.
+            Masala tinch yurish bilan boshlanadi: birinchi yurishingiz hech qanday tosh urmaydi. Raqib
+            majburan urishga o‘tadi, keyin siz zarb bilan javob berasiz. Davom dvigatel bilan tekshirilgan
+            va faqat bitta to‘g‘ri boshlanishi bor; boshqa yurishlar noto‘g‘ri hisoblanadi.
           </p>
           {puzzle ? (
             <div className="kv" style={{ marginTop: 10 }}>

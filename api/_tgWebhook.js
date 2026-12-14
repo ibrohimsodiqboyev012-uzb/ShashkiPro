@@ -373,7 +373,7 @@ async function onPuzzleAnswer(query) {
   }
 
   if (!correct) {
-    await answerCallback(query.id, `❌ Noto‘g‘ri. To‘g‘ri 1-yurish: ${puzzleAnswer(puzzle)}`, true);
+    await answerCallback(query.id, `❌ Noto‘g‘ri. Yechim: ${puzzleAnswer(puzzle)}`, true);
     return;
   }
 
@@ -383,7 +383,7 @@ async function onPuzzleAnswer(query) {
     const place = MEDALS[recorded.rank - 1] ?? `${recorded.rank}.`;
     await reply(
       chatId,
-      `🎉 <b>${esc(fullName(query.from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nTo‘g‘ri 1-yurish: <code>${esc(puzzleAnswer(puzzle))}</code>`,
+      `🎉 <b>${esc(fullName(query.from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nYechim: <code>${esc(puzzleAnswer(puzzle))}</code>`,
     );
     return;
   }
@@ -429,7 +429,7 @@ async function onPollAnswer(answer) {
     const place = MEDALS[recorded.rank - 1] ?? `${recorded.rank}.`;
     await reply(
       asked.chatId,
-      `🎉 <b>${esc(fullName(from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nTo‘g‘ri 1-yurish: <code>${esc(puzzleAnswer(puzzle))}</code>`,
+      `🎉 <b>${esc(fullName(from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nYechim: <code>${esc(puzzleAnswer(puzzle))}</code>`,
     );
     return;
   }

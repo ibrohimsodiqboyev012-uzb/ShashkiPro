@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-14T13:12:03.204Z",
-  "source": "lidraughts.org open game exports (Russian draughts, GameType 25)",
+  "generatedAt": "2026-12-14T13:50:24.249Z",
+  "source": "lidraughts.org open game exports (Russian draughts, GameType 25), quiet-start combinations",
   "games": 9758,
   "positions": 573121,
-  "puzzles": 3579,
+  "puzzles": 1974,
   "puzzlesByLevel": [
-    591,
-    1193,
-    938,
-    857
+    504,
+    336,
+    792,
+    342
   ],
   "openings": 52,
   "openingPositions": 17056,

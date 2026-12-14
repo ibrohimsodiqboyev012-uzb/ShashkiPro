@@ -307,7 +307,7 @@ function Tactics({ tactics }: { tactics: Puzzle[] }) {
       <PuzzleRunner
         key={puzzle.id}
         fen={puzzle.fen}
-                    line={[puzzle.best]}
+        line={puzzle.line}
         header={
           <div className="puzzle-meta">
             <span className="badge-soft badge-gold">{puzzle.theme}</span>

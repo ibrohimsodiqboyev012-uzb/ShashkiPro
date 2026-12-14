@@ -554,7 +554,7 @@ input[type='search'] {
 
 .levels {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 6px;
 }
 
@@ -562,13 +562,17 @@ input[type='search'] {
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.02);
   border-radius: 10px;
-  padding: 8px 4px;
+  padding: 8px 6px;
   font-size: 11.5px;
   color: var(--muted);
   display: flex;
   flex-direction: column;
   gap: 2px;
   align-items: center;
+  min-width: 0;
+  text-align: center;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .levels button b {
@@ -1252,7 +1256,7 @@ input[type='search'] {
     display: none;
   }
   .levels {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   }
   .brand h1 {
     font-size: 17px;
@@ -2398,7 +2402,7 @@ html[data-device='desktop'] .app {
 }
 
 .aside-body .levels button {
-  padding: 7px 2px;
+  padding: 7px 4px;
   font-size: 10.5px;
 }
 

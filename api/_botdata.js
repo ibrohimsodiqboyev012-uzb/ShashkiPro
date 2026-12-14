@@ -387,8 +387,10 @@ export function puzzleFirstMove(puzzle) {
   return puzzle.options.find((o) => o.ok)?.move ?? puzzle.best;
 }
 
-/** Javob matni: birinchi yurish va (bo'lsa) to'liq kombinatsiya. */
+/** Javob matni: birinchi yurish va butun majburiy davom. */
 export function puzzleAnswer(puzzle) {
+  const line = Array.isArray(puzzle.line) ? puzzle.line.filter(Boolean) : [];
+  if (line.length > 1) return line.join(' → ');
   const first = puzzleFirstMove(puzzle);
   return first === puzzle.best ? first : `${first} (to‘liq: ${puzzle.best})`;
 }
