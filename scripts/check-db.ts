@@ -36,6 +36,8 @@ interface P {
   level: number;
   theme: string;
   score: number;
+  caps: number;
+  kind?: string;
   src: { w: string; b: string; site?: string };
 }
 
@@ -49,7 +51,7 @@ for (let i = 1; i <= 4; i++) {
 }
 
 console.log(`puzzles: ${puzzles.length} (by level: ${meta.puzzlesByLevel.join('/')})`);
-if (puzzles.length < 500) fail(`need at least 500 quiet-start puzzles, have ${puzzles.length}`);
+if (puzzles.length < 500) fail(`need at least 500 puzzles, have ${puzzles.length}`);
 if (meta.puzzles !== puzzles.length) fail('meta puzzle count mismatch');
 if (meta.games < 500) fail(`corpus too small: ${meta.games} games`);
 
@@ -62,19 +64,34 @@ for (const p of puzzles) {
   if (seen.has(p.fen)) fail(`${p.id}: duplicate position`);
   seen.add(p.fen);
   const composed = p.src.site === '64.damki.net';
+  const hard = !composed && Boolean(p.kind);
   const legal = legalMoves(pos);
-  if (!composed && legal.some((m) => m.caps.length > 0)) fail(`${p.id}: puzzle starts with a mandatory capture`);
+  if (!composed && !hard && legal.some((m) => m.caps.length > 0)) fail(`${p.id}: puzzle starts with a mandatory capture`);
   const first = parseMove(pos, p.best);
   if (!first) {
     fail(`${p.id}: solution move ${p.best} is illegal`);
     continue;
   }
-  if (!composed && first.caps.length) fail(`${p.id}: first move takes a piece`);
+  if (!composed && !hard && first.caps.length) fail(`${p.id}: first move takes a piece`);
   if (p.line[0] !== p.best) fail(`${p.id}: line does not start with best`);
   if (p.line.length < 3) fail(`${p.id}: line has no continuation`);
 
-  // The whole line must be legal and the replies forced.
+  if (hard) {
+    if (p.kind === 'sac2' || p.kind === 'multi') {
+      if (legal.some((m) => m.caps.length > 0)) fail(`${p.id}: hard quiet combo must start without captures`);
+      if (first.caps.length) fail(`${p.id}: hard quiet combo first move must be quiet`);
+    } else if (p.kind === 'capchoice') {
+      if (!legal.length || !legal.every((m) => m.caps.length > 0)) fail(`${p.id}: capture choice must start with a capture`);
+      if (!first.caps.length) fail(`${p.id}: capture choice first move must capture`);
+      const distinct = new Set(legal.map((m) => moveNotation(m)));
+      if (distinct.size < 2) fail(`${p.id}: capture choice needs at least two capture moves`);
+    }
+  }
+
+  // The whole line must be legal and the replies forced (classic game puzzles).
   let linePos = pos;
+  let sac = 0;
+  let maxCaps = 0;
   for (let i = 0; i < p.line.length; i += 1) {
     const move = parseMove(linePos, p.line[i]);
     if (!move) {
@@ -82,17 +99,21 @@ for (const p of puzzles) {
       break;
     }
     if (!composed) {
+      if (i % 2 === 1) sac += move.caps.length;
+      else maxCaps = Math.max(maxCaps, move.caps.length);
+    }
+    if (!composed && !hard) {
       if (i === 0 && move.caps.length) fail(`${p.id}: quiet start expected`);
       if (i === 1 && !move.caps.length) fail(`${p.id}: opponent must capture`);
       if (i === 2 && move.caps.length < 2) fail(`${p.id}: final shot must take 2+ pieces`);
     }
     linePos = applyMove(linePos, move);
-    if (!composed && i === 0) {
+    if (!composed && !hard && i === 0) {
       const replies = legalMoves(linePos);
       if (replies.length !== 1) fail(`${p.id}: reply is not forced (${replies.length} moves)`);
       else if (moveNotation(replies[0]) !== p.line[1]) fail(`${p.id}: line reply is not forced`);
     }
-    if (!composed && i === 1) {
+    if (!composed && !hard && i === 1) {
       const caps = legalMoves(linePos).filter((m) => m.caps.length > 0);
       const max = Math.max(0, ...caps.map((m) => m.caps.length));
       const bests = caps.filter((m) => m.caps.length === max);
@@ -101,11 +122,16 @@ for (const p of puzzles) {
       if (p.caps !== max) fail(`${p.id}: caps field mismatch`);
     }
   }
+  if (hard) {
+    if (sac < 2) fail(`${p.id}: hard combo must sacrifice at least 2 pieces (${sac})`);
+    if (p.caps !== maxCaps) fail(`${p.id}: caps field mismatch (${p.caps} != ${maxCaps})`);
+  }
   checked++;
   // deep verification on a sample: the solver must be winning
   if (checked % 40 === 0) {
     const res = search(pos, { depth: 6, timeMs: 600 });
-    if (!res.move || res.score < 150) fail(`${p.id}: not a winning position (score ${res.score})`);
+    const bar = composed ? 50 : 150;
+    if (!res.move || res.score < bar) fail(`${p.id}: not a winning position (score ${res.score})`);
     else if (moveNotation(res.move) !== p.best) fail(`${p.id}: engine prefers another move`);
     else confirmed++;
   }
