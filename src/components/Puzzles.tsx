@@ -17,10 +17,9 @@ interface Puzzle {
 }
 
 const LEVELS = [
-  { id: 1, name: 'Oson', hint: 'Boshlovchilar uchun' },
-  { id: 2, name: "O'rta", hint: 'Havaskorlar uchun' },
-  { id: 3, name: 'Qiyin', hint: 'Klub darajasi' },
-  { id: 4, name: 'Grossmeyster', hint: 'Eng o‘tkir zarbalar' },
+  { id: 1, name: 'Oson', hint: '4-5 yurishli aniq kombinatsiya' },
+  { id: 2, name: "O'rta", hint: '6-7 yurishli ko‘p bosqichli qurbonlik va damka zarbasi' },
+  { id: 3, name: 'Qiyin', hint: '8-10 yurishli chuqur etyud va murakkab zanjirli zarba' },
 ];
 
 const STORE = 'shashki.solved.v1';
@@ -127,9 +126,7 @@ export function Puzzles({ counts }: { counts: number[] }) {
                     {puzzle.score >= 5000 ? 'To‘liq yutish' : `+${(puzzle.score / 100).toFixed(1)}`}
                   </span>
                   <span className="badge-soft">{puzzle.caps} tosh uriladi</span>
-                  {puzzle.line.length > 3 ? (
-                    <span className="badge-soft badge-gold">{Math.ceil(puzzle.line.length / 2)} yurishli davom</span>
-                  ) : null}
+                  <span className="badge-soft badge-gold">{Math.ceil(puzzle.line.length / 2)} yurishli kombinatsiya</span>
                 </div>
                 <span className="tiny muted">#{idx + 1} / {pool.length}</span>
               </div>
@@ -212,17 +209,17 @@ export function Puzzles({ counts }: { counts: number[] }) {
             </button>
           </div>
           <p className="tiny muted" style={{ marginBottom: 0, marginTop: 12 }}>
-            Masalalar lidraughts.org ochiq partiyalaridan va 64.damki.net kompozitsiyalaridan olingan.
-Yechim bir necha yurishdan iborat va faqat bitta to‘g‘ri boshlanishi bor.
+            Masalalar 64.damki.net kompozitsiyalari, v-damki.com etyudlari va lidraughts.org ochiq
+            partiyalaridan olingan. Har bir masala dvigatel bilan tekshirilgan: yechim yagona.
           </p>
         </div>
 
         <div className="card">
           <h3>Masala haqida</h3>
           <p className="small muted" style={{ marginTop: 0, lineHeight: 1.6 }}>
-            Masala tinch yurish bilan boshlanadi: birinchi yurishingiz hech qanday tosh urmaydi. Raqib
-            majburan urishga o‘tadi, keyin siz zarb bilan javob berasiz. Davom dvigatel bilan tekshirilgan
-            va faqat bitta to‘g‘ri boshlanishi bor; boshqa yurishlar noto‘g‘ri hisoblanadi.
+            Masala tinch yurish bilan boshlanadi: siz ataylab tosh qurbon qilasiz, raqib majburan
+            urishga o‘tadi, so‘ng siz zanjirli zarb bilan javob berasiz. Har bir yurishingiz dvigatel
+            bilan tekshirilgan: faqat bitta mutlaq to‘g‘ri yechim bor, boshqa yurishlar noto‘g‘ri.
           </p>
           {puzzle ? (
             <div className="kv" style={{ marginTop: 10 }}>

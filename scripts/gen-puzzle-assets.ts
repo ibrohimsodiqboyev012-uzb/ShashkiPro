@@ -8,7 +8,7 @@
  *   3) `api/_puzzlepoll.js` — har masala uchun 4 variantli quiz ro'yxati
  *      (1 to'g'ri + 3 chalg'ituvchi, hammasi o'sha taxtadagi yurishlar).
  *
- * Manba: `public/data/puzzles-1..4.json` (tekshirilgan, tinch yurish bilan
+ * Manba: `public/data/puzzles-1..3.json` (tekshirilgan, tinch yurish bilan
  * boshlanadigan va davomi berilgan masalalar).
  * Har nomzod dvigatel bilan tekshiriladi:
  *   • yurish oq tomonda va pozitsiyada urish YO'Q — birinchi yurish tinch;
@@ -55,7 +55,7 @@ const PAD = (SIZE - BOARD) / 2; // 76
 
 /** @typedef {{ id?: string, fen: string, best?: string, line?: string[], theme?: string }} DbRow */
 
-const files = [1, 2, 3, 4].map((n) => join(ROOT, 'public', 'data', `puzzles-${n}.json`));
+const files = [1, 2, 3].map((n) => join(ROOT, 'public', 'data', `puzzles-${n}.json`));
 const rows = files.flatMap((file) => JSON.parse(readFileSync(file, 'utf8')) as DbRow[]);
 
 /* --- Tekshirish ----------------------------------------------------------- */

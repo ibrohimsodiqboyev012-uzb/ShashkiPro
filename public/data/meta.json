@@ -1,14 +1,13 @@
 {
-  "generatedAt": "2026-12-15T11:52:07.252Z",
-  "source": "lidraughts.org open game exports + Plus600 tournament base (hard 2+ sacrifice combos) + 64.damki.net compositions",
+  "generatedAt": "2026-12-15T12:34:42.598Z",
+  "source": "64.damki.net (Russian draughts compositions) + v-damki.com studies + lidraughts.org/Plus600 games; deep 4-10 move combinations, engine-verified unique solutions",
   "games": 289087,
   "positions": 14778449,
-  "puzzles": 5122,
+  "puzzles": 445,
   "puzzlesByLevel": [
-    1222,
-    1300,
-    1300,
-    1300
+    285,
+    113,
+    47
   ],
   "openings": 52,
   "openingPositions": 17056,
