@@ -30,8 +30,8 @@ import {
   titleOf,
   userNames,
 } from './_botdata.js';
-import { acceptChallengeRoom, addElo, createChallengeRoom, globalTop, playerStats, ratingsFor } from './_pvp.js';
-import { bindReferrer, userExists } from './_referral.js';
+import { acceptChallengeRoom, createChallengeRoom, globalTop, playerStats, ratingsFor } from './_pvp.js';
+import { bindReferrer, creditCoins, userExists } from './_referral.js';
 import { currentTournament, maintain, tournamentView } from './_tournament.js';
 import { ensureBotCommands, tgBotUsername, tgCall, verifyInitData } from './_tg.js';
 
@@ -72,6 +72,8 @@ const HELP_TEXT = [
 ].join('\n');
 
 const MEDALS = ['🥇', '🥈', '🥉'];
+/** Kunlik masala to'g'ri yechilganda mini app hisobiga qo'shiladigan tanga. */
+const PUZZLE_REWARD_COINS = 10;
 
 function fullName(from) {
   const name = [from?.first_name, from?.last_name].filter(Boolean).join(' ').trim();
@@ -377,26 +379,14 @@ async function onPuzzleAnswer(query) {
     return;
   }
 
-  if (recorded.rank >= 1 && recorded.rank <= 3) {
-    await addElo(query.from.id, 10);
-    await answerCallback(query.id, '✅ To‘g‘ri! +10 ELO');
-    const place = MEDALS[recorded.rank - 1] ?? `${recorded.rank}.`;
-    await reply(
-      chatId,
-      `🎉 <b>${esc(fullName(query.from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nYechim: <code>${esc(puzzleAnswer(puzzle))}</code>`,
-    );
-    return;
-  }
-
-  await answerCallback(query.id, '✅ To‘g‘ri! Lekin birinchi 3 kishi allaqachon topgan.');
-  await reply(
-    chatId,
-    `✅ <b>${esc(fullName(query.from))}</b> ham to‘g‘ri javob topdi: <code>${esc(puzzleAnswer(puzzle))}</code>`,
-  );
+  // Guruhga e'lon qilmaymiz: faqat mini app hisobiga tanga qo'shamiz.
+  await creditCoins(`tg:${query.from.id}`, PUZZLE_REWARD_COINS);
+  await answerCallback(query.id, `✅ To‘g‘ri! +${PUZZLE_REWARD_COINS} tanga mini app hisobingizda.`);
 }
 
 /**
- * Quiz so'rovnomasi javobi: to'g'ri javobni birinchi topgan 3 kishiga +10 ELO.
+ * Quiz so'rovnomasi javobi: to'g'ri javob uchun mini app hisobiga 10 tanga.
+ * Guruhga hech qanday xabar yuborilmaydi.
  * Telegram `poll_answer` hodisasini faqat anonim bo'lmagan so'rovnoma uchun
  * yuboradi — shuning uchun poll `is_anonymous: false` bilan tashlanadi.
  */
@@ -423,22 +413,8 @@ async function onPollAnswer(answer) {
   });
   if (recorded.already || !correct) return;
 
-  if (recorded.rank >= 1 && recorded.rank <= 3) {
-    await addElo(from.id, 10);
-    if (!asked.chatId) return;
-    const place = MEDALS[recorded.rank - 1] ?? `${recorded.rank}.`;
-    await reply(
-      asked.chatId,
-      `🎉 <b>${esc(fullName(from))}</b> masalani yechdi! ${place} ${recorded.rank}-o‘rin · +10 ELO\nYechim: <code>${esc(puzzleAnswer(puzzle))}</code>`,
-    );
-    return;
-  }
-
-  if (!asked.chatId) return;
-  await reply(
-    asked.chatId,
-    `✅ <b>${esc(fullName(from))}</b> ham to‘g‘ri javob topdi: <code>${esc(puzzleAnswer(puzzle))}</code>`,
-  );
+  // Guruhga e'lon qilmaymiz: to'g'ri javob uchun mini app hisobiga tanga.
+  await creditCoins(`tg:${from.id}`, PUZZLE_REWARD_COINS);
 }
 
 /* --- Asosiy handler ------------------------------------------------------- */

@@ -123,6 +123,16 @@ export async function payReferralAfterGame(pid) {
   return true;
 }
 
+/** Serverda tanga yig'adi (Mini App `/api/referral` claim orqali oladi). */
+export async function creditCoins(pid, amount) {
+  const key = String(pid ?? '').trim();
+  const add = Math.floor(Number(amount) || 0);
+  if (!key || add <= 0) return false;
+  if (!(await db())) return false;
+  const res = await addPending(key, add);
+  return Boolean(res.ok);
+}
+
 /** Kirgan foydalanuvchi serverda yig'ilgan referal tangalarini oladi. */
 export async function claimCoins(initData) {
   const me = tgPlayer(initData);
