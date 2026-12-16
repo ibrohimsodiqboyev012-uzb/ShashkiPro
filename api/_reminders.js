@@ -1,9 +1,10 @@
 /**
  * Kunlik eslatma: botga /start bosgan foydalanuvchilarga o‘yinga chorlov.
  *
- * Cron (`api/tg/cron.js`) chaqiradi. Har bir foydalanuvchiga kuniga bir marta
- * xabar yuboriladi; bot shaxsiy chatga yoza olmasa (bloklangan/o‘chirilgan),
- * foydalanuvchi ro‘yxatdan chiqariladi.
+ * Cron (`api/tg/cron.js`) chaqiradi. Har bir foydalanuvchiga kuniga bir marta,
+ * 19:00 (Toshkent) dan keyin xabar yuboriladi. Matn har kuni o‘zgaradi
+ * (bir nechta tayyor matndan navbatma-navbat tanlanadi). Bot shaxsiy chatga
+ * yoza olmasa (bloklangan/o‘chirilgan), foydalanuvchi ro‘yxatdan chiqariladi.
  */
 import {
   activeReminderUsers,
@@ -14,16 +15,77 @@ import {
 } from './_botdata.js';
 import { tgCall } from './_tg.js';
 
-/** Eslatma yuborish vaqti (Toshkent): 10:00. */
-export const REMINDER_SEND_MINUTE = 10 * 60;
+/** Eslatma yuborish vaqti (Toshkent): 19:00. */
+export const REMINDER_SEND_MINUTE = 19 * 60;
 
-export const REMINDER_TEXT = [
-  '♟ <b>Shashki Pro</b> — vaqt o‘yinga!',
-  '',
-  'Bugun shashka o‘ynab reytingingizni oshiring, kunlik masalani yeching va AI Ustoz bilan mashq qiling.',
-  '',
-  'Sizni o‘yinga chorlaymiz — pastdagi tugma bilan Mini App’ni oching!',
-].join('\n');
+/** Kunlik eslatma matnlari — har kuni boshqasi yuboriladi. */
+export const REMINDER_TEXTS = [
+  [
+    '♟ <b>Shashki Pro</b> — vaqt o‘yinga!',
+    '',
+    'Bugun shashka o‘ynab reytingingizni oshiring, kunlik masalani yeching va AI Ustoz bilan mashq qiling.',
+    '',
+    'Sizni o‘yinga chorlaymiz — pastdagi tugma bilan Mini App’ni oching!',
+  ].join('\n'),
+  [
+    '⏰ <b>Shashka tanaffusi vaqti!</b>',
+    '',
+    'Bir partiya — fikrni charxlaydi. Do‘stlaringizni guruhda chaqiring yoki AI Ustoz bilan mashq qiling.',
+    '',
+    'Boshlash uchun tugmani bosing.',
+  ].join('\n'),
+  [
+    '🧩 <b>Bugungi masala sizni kutmoqda!</b>',
+    '',
+    'Yangi chuqur kombinatsiyani yechib tanga yig‘ing. Siz buni uddalaysiz!',
+    '',
+    'Masalani ochish uchun tugmani bosing.',
+  ].join('\n'),
+  [
+    '🏆 <b>Reytingingizni oshirish vaqti keldi!</b>',
+    '',
+    'PvP o‘ynab raqiblarni yenging, haftalik turnirda qatnashing yoki masalalar bilan mashq qiling.',
+    '',
+    'O‘yinga kirish uchun tugmani bosing.',
+  ].join('\n'),
+  [
+    '♟ <b>Shashkachi, sizni sog‘indik!</b>',
+    '',
+    'Bugun kamida bitta mashq qilib, seriyangizni davom ettiring. Tangalar va AI Ustoz sizni kutmoqda.',
+    '',
+    'Mini App’ni ochish uchun tugmani bosing.',
+  ].join('\n'),
+  [
+    '🔥 <b>Kunlik mashqni unutmadingizmi?</b>',
+    '',
+    'Bir necha daqiqa mashq — kelajakdagi g‘alabalarning boshlanishi. Bugungi masalani sinab ko‘ring!',
+    '',
+    'Boshlash uchun tugmani bosing.',
+  ].join('\n'),
+  [
+    '♟ <b>Shashki Pro sizni o‘yinga chaqiradi!</b>',
+    '',
+    'Guruhda /play yozib do‘stlaringizni jangga chorlang yoki yangi masalalarni yeching.',
+    '',
+    'Pastdagi tugma orqali Mini App’ni oching.',
+  ].join('\n'),
+  [
+    '⚡ <b>Yangi g‘alabalar vaqti keldi!</b>',
+    '',
+    'Bugun o‘z reytingingizni sinab ko‘ring: PvP, turnir yoki chuqur masalalar — hammasi bitta ilovada.',
+    '',
+    'O‘yinga kirish uchun tugmani bosing.',
+  ].join('\n'),
+];
+
+/** Sana va foydalanuvchi bo‘yicha matn tanlaydi (ketma-ket kunlarda takrorlanmaydi). */
+export function reminderTextFor(day, userId) {
+  const dayNum = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000) || 0;
+  const shift = Number(String(userId ?? '').slice(-3)) || 0;
+  const count = REMINDER_TEXTS.length;
+  const index = (((dayNum % count) + shift) % count + count) % count;
+  return REMINDER_TEXTS[index];
+}
 
 /** Telegram xatolari: bot foydalanuvchiga shaxsiy chatda yoza olmaydi. */
 const GONE_ERRORS = [
@@ -68,7 +130,7 @@ export async function sendReminders({ day = tashkentDate(), limit = 500, userIds
       users.slice(i, i + CHUNK).map(async (userId) => {
         const sent = await tgCall('sendMessage', {
           chat_id: userId,
-          text: REMINDER_TEXT,
+          text: reminderTextFor(day, userId),
           parse_mode: 'HTML',
           disable_web_page_preview: true,
           reply_markup: replyMarkup,

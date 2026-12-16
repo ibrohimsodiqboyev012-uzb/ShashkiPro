@@ -2,9 +2,9 @@
  * GET /api/tg/cron — har kuni 09:00 (Toshkent, UTC+5) kunlik masala.
  *
  * Vercel cron vaqtni faqat UTC bilan yozadi, shuning uchun `vercel.json` da
- * `0 4 * * *` turadi (04:00 UTC = 09:00 Asia/Tashkent). Zaxira: `0 5 * * *`,
- * `0 6 * * *`. 10:00 (Toshkent) dan keyin botga /start bosgan foydalanuvchilarga
- * kunlik o‘yin eslatmasi ham yuboriladi.
+ * `0 4 * * *` turadi (04:00 UTC = 09:00 Asia/Tashkent). Zaxira: `0 5 * * *`.
+ * 19:00 (Toshkent) da botga /start bosgan foydalanuvchilarga kunlik o‘yin
+ * eslatmasi yuboriladi: `0 14 * * *` (14:00 UTC = 19:00), zaxira `0 15 * * *`.
  *
  * Har bir faol guruhga bitta masala yuboriladi. Takroriy yuborishdan
  * `tg_daily` jadvali saqlaydi: kalit (chat_id, YYYY-MM-DD) — server qayta
@@ -111,7 +111,7 @@ export default async function handler(req, res) {
     }
   }
 
-  // Botga /start bosgan foydalanuvchilarga kunlik eslatma (10:00 Toshkentdan keyin).
+  // Botga /start bosgan foydalanuvchilarga kunlik eslatma (19:00 Toshkentdan keyin).
   let reminder = { ok: true, reminded: 0, failed: 0, errors: [] };
   try {
     reminder = await sendReminders({ day });
