@@ -4,17 +4,15 @@
  *
  *   1) `public/puzzles/<id>.png` — haqiqiy 8x8 rus shashkasi taxtasi rasmi
  *      (chetlarida a–h va 1–8 koordinatalari, oq/qora donalar va damkalar);
- *   2) `api/_puzzles.js` — 60 ta tekshirilgan masala (FEN + to'g'ri yurish);
+ *   2) `api/_puzzles.js` — 60 ta chuqur tekshirilgan masala (FEN + to'liq yechim);
  *   3) `api/_puzzlepoll.js` — har masala uchun 4 variantli quiz ro'yxati
- *      (1 to'g'ri + 3 chalg'ituvchi, hammasi o'sha taxtadagi yurishlar).
+ *      (1 to'g'ri + 3 chalg'ituvchi, hammasi birinchi yurish qadami).
  *
- * Manba: `public/data/puzzles-1..3.json` (tekshirilgan, tinch yurish bilan
- * boshlanadigan va davomi berilgan masalalar).
- * Har nomzod dvigatel bilan tekshiriladi:
- *   • yurish oq tomonda va pozitsiyada urish YO'Q — birinchi yurish tinch;
- *   • raqibning javobi majburiy va YAGONA urish;
- *   • bizning zarbimiz kamida 2 tosh oladi va yagona eng ko'p urish;
- *   • bazadagi `line` to'liq va qonuniy, `best` esa uning birinchi yurishi.
+ * Manba: `public/data/puzzles-1..3.json` — yangi chuqur baza:
+ *   • tinch boshlanish (urish majburiyati yo'q, birinchi yurish urmaydi);
+ *   • yurishlar soni 7–19 yarim yurish (Oson 4–5, O'rta 6–7, Qiyin 8–10);
+ *   • kamida 2 tosh qurbonligi va 2+ toshli zanjirli zarb;
+ *   • birinchi yurish dvigatel bilan tekshiriladi: yagona eng kuchli.
  *
  * Ishga tushirish: `bun scripts/gen-puzzle-assets.ts`
  */
@@ -29,6 +27,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'public', 'puzzles');
 /** Nechta masala yasaladi (kuniga bittasi aylanadi). */
 const COUNT = 60;
+/** Darajalar bo'yicha kvota: kunlik masalada osonroq va o'rta ko'proq bo'lsin. */
+const LEVEL_TAKE: Record<number, number> = { 1: 25, 2: 22, 3: 13 };
+const LEVEL_NAME: Record<number, string> = { 1: 'Oson', 2: "O'rta", 3: 'Qiyin' };
 
 const C = {
   bg: '#140e09',
@@ -53,10 +54,12 @@ const PAD = (SIZE - BOARD) / 2; // 76
 
 /* --- Manba ---------------------------------------------------------------- */
 
-/** @typedef {{ id?: string, fen: string, best?: string, line?: string[], theme?: string }} DbRow */
+/** @typedef {{ id?: string, fen: string, best?: string, line?: string[], theme?: string, level?: number, caps?: number, score?: number }} DbRow */
 
 const files = [1, 2, 3].map((n) => join(ROOT, 'public', 'data', `puzzles-${n}.json`));
-const rows = files.flatMap((file) => JSON.parse(readFileSync(file, 'utf8')) as DbRow[]);
+const rows = files.flatMap((file, idx) =>
+  (JSON.parse(readFileSync(file, 'utf8')) as DbRow[]).map((row) => ({ ...row, level: row.level ?? idx + 1 })),
+);
 
 /* --- Tekshirish ----------------------------------------------------------- */
 
@@ -66,8 +69,8 @@ const boardAt = (board: Uint8Array, f: number, r: number) => board[r * 8 + f] ??
 const onBoard = (f: number, r: number) => f >= 0 && f < 8 && r >= 0 && r < 8;
 
 /**
- * Pozitsiyani tekshiradi va yagona to'g'ri yurishni qaytaradi.
- * @returns {{ move: ReturnType<typeof legalMoves>[number] } | { error: string }}
+ * Yangi chuqur masalani tekshiradi va birinchi yurishni qaytaradi.
+ * @returns {{ move: ReturnType<typeof legalMoves>[number], line: string[], caps: number } | { error: string }}
  */
 function solve(row: DbRow) {
   let pos;
@@ -81,37 +84,36 @@ function solve(row: DbRow) {
   if (legal.length < 4) return { error: 'few-options' };
   if (legal.some((m) => m.caps.length > 0)) return { error: 'capture-start' };
   const line = Array.isArray(row.line) ? row.line.map(String) : [];
-  if (line.length < 3) return { error: 'line' };
+  if (line.length < 7 || line.length % 2 === 0) return { error: 'line' };
 
   const lineMoves = [];
   let cur = pos;
-  for (const token of line) {
-    const move = parseMove(cur, token);
+  let sac = 0;
+  let maxOur = 0;
+  let finalCaps = 0;
+  for (let i = 0; i < line.length; i += 1) {
+    const move = parseMove(cur, line[i]);
     if (!move) return { error: 'line-illegal' };
     lineMoves.push(move);
+    if (i === 0 && move.caps.length) return { error: 'quiet' };
+    if (i % 2 === 0) {
+      maxOur = Math.max(maxOur, move.caps.length);
+      if (i === line.length - 1) finalCaps = move.caps.length;
+    } else {
+      sac += move.caps.length;
+    }
     cur = applyMove(cur, move);
   }
-  if (lineMoves[0].caps.length) return { error: 'quiet' };
-  if (!lineMoves[1].caps.length) return { error: 'reply' };
-  if (lineMoves[2].caps.length < 2) return { error: 'single' };
-
-  const afterFirst = applyMove(pos, lineMoves[0]);
-  const replies = legalMoves(afterFirst);
-  if (replies.length !== 1) return { error: 'not-forced' };
-  if (moveNotation(replies[0]) !== moveNotation(lineMoves[1])) return { error: 'forced' };
-
-  const shots = legalMoves(applyMove(afterFirst, lineMoves[1])).filter((m) => m.caps.length > 0);
-  const max = Math.max(0, ...shots.map((m) => m.caps.length));
-  const best = shots.filter((m) => m.caps.length === max);
-  if (best.length !== 1) return { error: 'ambiguous' };
-  if (moveNotation(best[0]) !== moveNotation(lineMoves[2])) return { error: 'not-max' };
+  if (sac < 2) return { error: 'sacrifice' };
+  if (maxOur < 2) return { error: 'chain' };
+  if (finalCaps < 1) return { error: 'final' };
+  if (legalMoves(cur).some((m) => m.caps.length > 0)) return { error: 'end-capture' };
 
   const move = lineMoves[0];
   const note = moveNotation(move);
   const recorded = (row.best ?? '').trim();
   if (recorded && recorded !== note) return { error: 'mismatch' };
-  if (pos.board.reduce((n, v) => n + (v ? 1 : 0), 0) > 20) return { error: 'crowded' };
-  return { move, line: lineMoves.map(moveNotation) };
+  return { move, line: lineMoves.map(moveNotation), caps: maxOur };
 }
 
 /** Yurishning faqat birinchi qadami: `c3-d4` yoki `b8:d6`. */
@@ -121,44 +123,13 @@ function firstStep(move: ReturnType<typeof legalMoves>[number]): string {
   return `${parts[0]}${sep}${parts[1]}`;
 }
 
-/** Bitta donaning oddiy (urishsiz) yurishlari: 1 dona — oldinga, damka — diagonal bo'ylab. */
-function quietOf(board: Uint8Array, f: number, r: number, king: boolean): string[] {
-  const out: string[] = [];
-  const dirs: number[][] = king
-    ? [
-        [-1, 1],
-        [1, 1],
-        [-1, -1],
-        [1, -1],
-      ]
-    : [
-        [-1, 1],
-        [1, 1],
-      ];
-  for (const [df, dr] of dirs) {
-    let nf = f + df;
-    let nr = r + dr;
-    while (onBoard(nf, nr)) {
-      if (boardAt(board, nf, nr)) break;
-      out.push(`${sqName(f, r)}-${sqName(nf, nr)}`);
-      if (!king) break;
-      nf += df;
-      nr += dr;
-    }
-  }
-  return out;
-}
-
 /**
- * Variantlar bir xil uzunlikda — bitta yurish. To'g'ri javob: eng kuchli
- * kombinatsiyani boshlab beradigan birinchi qadam. Qolganlari shu taxtadagi
- * boshqa oq donalarning real yurishlari (ko'pi bilan 2 tasi boshqa donadan,
- * 1 tasi uruvchi donadan — urish o'rniga oddiy yurish).
+ * Variantlar bir xil uzunlikda — bitta yurish. To'g'ri javob: yagona eng
+ * kuchli yurishning birinchi qadami. Qolganlari shu taxtadagi boshqa qonuniy
+ * tinch yurishlar.
  */
-function buildPoll(pos: ReturnType<typeof parseFen>, move: ReturnType<typeof legalMoves>[number]) {
+function buildPoll(pos: ReturnType<typeof parseFen>, move: ReturnType<typeof legalMoves>[number], seedKey: string) {
   const correct = firstStep(move);
-  /* Pozitsiyada urish yo'q, shuning uchun barcha qonuniy yurishlar tinch.
-     Chalg'ituvchilar — boshqa donalarning real tinch yurishlari. */
   const wrong: string[] = [];
   for (const candidate of legalMoves(pos)) {
     const step = firstStep(candidate);
@@ -167,9 +138,9 @@ function buildPoll(pos: ReturnType<typeof parseFen>, move: ReturnType<typeof leg
   }
   if (wrong.length < 3) return null;
   const options = [correct, ...wrong.slice(0, 3)];
-  // Barqaror "aralashtirish": id bo'yicha bir xil tartib.
+  // Barqaror "aralashtirish": pozitsiya bo'yicha bir xil tartib.
   let seed = 0;
-  const text = `${correct}${options.join('')}`;
+  const text = `${seedKey}${options.join('')}`;
   for (const ch of text) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
   for (let i = options.length - 1; i > 0; i -= 1) {
     seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -183,7 +154,7 @@ function buildPoll(pos: ReturnType<typeof parseFen>, move: ReturnType<typeof leg
 
 const rejected: Record<string, number> = {};
 const seenFen = new Set<string>();
-type Item = { fen: string; theme: string; move: ReturnType<typeof legalMoves>[number]; caps: number; line: string[] };
+type Item = { fen: string; theme: string; level: number; move: ReturnType<typeof legalMoves>[number]; caps: number; line: string[]; score: number };
 const candidates: Item[] = [];
 
 for (const row of rows) {
@@ -194,34 +165,45 @@ for (const row of rows) {
     rejected[solved.error] = (rejected[solved.error] ?? 0) + 1;
     continue;
   }
+  const level = Number(row.level) || 1;
+  if (!LEVEL_TAKE[level]) continue;
+  const pos = parseFen(fen);
+  // Dvigatel ham aynan shu birinchi yurishni eng kuchli deb tasdiqlasin.
+  const depth = level === 1 ? 10 : level === 2 ? 12 : 14;
+  const timeMs = level === 1 ? 450 : level === 2 ? 900 : 1600;
+  const check = search(pos, { depth, timeMs });
+  if (!check.move || check.score < 100 || moveNotation(check.move) !== moveNotation(solved.move)) {
+    rejected['engine'] = (rejected['engine'] ?? 0) + 1;
+    continue;
+  }
   seenFen.add(fen);
   candidates.push({
     fen,
     theme: String(row.theme ?? '').trim() || 'Kombinatsiya',
+    level,
     move: solved.move,
-    caps: solved.line[2].split(':').length - 1,
+    caps: solved.caps,
     line: solved.line,
+    score: check.score,
   });
 }
 
-/** Uzun zanjirlar kam bo'lgani uchun ularni alohida kvota bilan olamiz. */
-const QUOTAS = [
-  { min: 4, take: 18 },
-  { min: 3, take: 24 },
-  { min: 2, take: 18 },
-];
+// Har darajadan kvota bo'yicha tanlaymiz: uzun zarb va yuqori baho birinchi.
 const chosen: Item[] = [];
-for (const { min, take } of QUOTAS) {
-  const group = candidates.filter(
-    (c) => c.caps === min || (min === 4 && c.caps > 4),
-  );
-  chosen.push(...group.slice(0, take));
+for (const level of [1, 2, 3]) {
+  const group = candidates
+    .filter((c) => c.level === level)
+    .sort((a, b) => b.caps - a.caps || b.score - a.score || a.fen.localeCompare(b.fen));
+  chosen.push(...group.slice(0, LEVEL_TAKE[level]));
 }
-chosen.sort((a, b) => b.caps - a.caps);
-// Kvota to'lmasa (masalan, variant yetmasa), qolgan nomzodlar bilan to'ldiramiz.
+// Kvota to'lmasa (masalan, nomzod kam bo'lsa), boshqa darajalar bilan to'ldiramiz.
 const picked = new Set(chosen.map((c) => c.fen));
 for (const candidate of candidates) {
-  if (!picked.has(candidate.fen)) chosen.push(candidate);
+  if (chosen.length >= COUNT) break;
+  if (!picked.has(candidate.fen)) {
+    chosen.push(candidate);
+    picked.add(candidate.fen);
+  }
 }
 
 /* --- Rasm ---------------------------------------------------------------- */
@@ -327,24 +309,24 @@ const ready: {
 for (const item of chosen) {
   if (ready.length >= COUNT) break;
   const pos = parseFen(item.fen);
-  // Dvigatel ham aynan shu yurishni eng kuchli deb tasdiqlasin.
-  const check = search(pos, { depth: 10, timeMs: 500 });
-  if (!check.move || check.score < 150 || moveNotation(check.move) !== moveNotation(item.move)) {
-    rejected['engine'] = (rejected['engine'] ?? 0) + 1;
-    continue;
-  }
-  const poll = buildPoll(pos, item.move);
+  const poll = buildPoll(pos, item.move, item.fen);
   if (!poll) {
     rejected['no-options'] = (rejected['no-options'] ?? 0) + 1;
     continue;
   }
-  ready.push({ fen: item.fen, theme: item.theme, best: moveNotation(item.move), line: item.line, poll });
+  ready.push({
+    fen: item.fen,
+    theme: `${LEVEL_NAME[item.level] ?? 'Masala'} · ${item.theme}`,
+    best: moveNotation(item.move),
+    line: item.line,
+    poll,
+  });
 }
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
-/** @type {{ id: string, fen: string, theme: string, best: string, options: { key: string, move: string, ok: boolean }[] }[]} */
+/** @type {{ id: string, fen: string, theme: string, best: string, line: string[], options: { key: string, move: string, ok: boolean }[] }[]} */
 const puzzles = [];
 /** @type {Record<string, { options: string[], correct: number }>} */
 const polls = {};
@@ -376,11 +358,11 @@ const head = [
   '/**',
   ' * Kunlik masalalar (Telegram bot) — TEKSHIRILGAN.',
   ' *',
-  " * Manba: `public/data/puzzles-1..4.json` (haqiqiy o'yin pozitsiyalari).",
+  " * Manba: `public/data/puzzles-1..3.json` (yangi chuqur baza: 4–10 yurishli kombinatsiyalar).",
   " * Har masala `bun scripts/gen-puzzle-assets.ts` bilan dvigatel orqali tekshirilgan:",
   " *   • oq tomonda urish yo'q — birinchi yurish tinch;",
-  " *   • `line` — tinch yurish, raqibning majburiy urishi va bizning zarbimiz;",
-  " *   • variantlar — faqat birinchi qadam (`c3-d4`, `b8:d6`) — hammasi bir xil uzunlikda;",
+  " *   • `line` — to'liq chuqur yechim (4–10 yurish), birinchi yurish yagona eng kuchli;",
+  " *   • variantlar — faqat birinchi qadam (`c3-d4`) — hammasi bir xil uzunlikda;",
   " *   • `fen` dagi donalar yurish bilan 100% mos.",
   ' *',
   " * @typedef {{ id: string, fen: string, theme: string, best: string, line: string[],",
@@ -395,9 +377,9 @@ for (const p of puzzles) {
   head.push(`    id: ${JSON.stringify(p.id)},`);
   head.push(`    fen: ${JSON.stringify(p.fen)},`);
   head.push(`    theme: ${JSON.stringify(p.theme)},`);
-      head.push(`    best: ${JSON.stringify(p.best)},`);
-    head.push(`    line: ${JSON.stringify(p.line)},`);
-    head.push('    options: [');
+  head.push(`    best: ${JSON.stringify(p.best)},`);
+  head.push(`    line: ${JSON.stringify(p.line)},`);
+  head.push('    options: [');
   for (const o of p.options) {
     head.push(`      { key: ${JSON.stringify(o.key)}, move: ${JSON.stringify(o.move)}, ok: ${o.ok} },`);
   }
@@ -433,21 +415,42 @@ writeFileSync(join(ROOT, 'api', '_puzzlepoll.js'), pollFile.join('\n'), 'utf8');
 console.log(`nomzod: ${rows.length}, tanlandi: ${puzzles.length}`);
 console.log(`rad etildi: ${JSON.stringify(rejected)}`);
 
-/* Yakuniy nazorat: har masalada javob — yagona eng ko'p urish, donalar taxtada. */
+/* Yakuniy nazorat: chuqur yechim qonuniy, qurbonlik 2+, zanjir 2+, variantlar to'g'ri. */
 let passed = 0;
+let maxOurAll = 0;
 for (const p of puzzles) {
   const pos = parseFen(p.fen);
   const legal = legalMoves(pos);
   const first = parseMove(pos, p.best);
-  const ok =
-    Boolean(first) &&
-    legal.length >= 4 &&
-    !legal.some((m) => m.caps.length > 0) &&
-    first.caps.length === 0 &&
-    p.line.length >= 3 &&
+  let ok = Boolean(first) && legal.length >= 4 && !legal.some((m) => m.caps.length > 0) && first.caps.length === 0;
+  let sac = 0;
+  let maxOur = 0;
+  let finalCaps = 0;
+  let cur = pos;
+  for (let i = 0; ok && i < p.line.length; i += 1) {
+    const mv = parseMove(cur, p.line[i]);
+    if (!mv) {
+      ok = false;
+      break;
+    }
+    if (i % 2 === 0) {
+      maxOur = Math.max(maxOur, mv.caps.length);
+      if (i === p.line.length - 1) finalCaps = mv.caps.length;
+    } else {
+      sac += mv.caps.length;
+    }
+    cur = applyMove(cur, mv);
+  }
+  ok =
+    ok &&
+    p.line.length >= 7 &&
+    p.line.length % 2 === 1 &&
     p.line[0] === p.best &&
-    p.line[1].includes(':') &&
-    p.line[2].includes(':');
+    sac >= 2 &&
+    maxOur >= 2 &&
+    finalCaps >= 1 &&
+    !legalMoves(cur).some((m) => m.caps.length > 0);
+  if (ok) maxOurAll = Math.max(maxOurAll, maxOur);
   const marks = p.options.filter((o) => o.ok);
   const single = p.options.every((o) => /^[a-h][1-8][-:][a-h][1-8]$/.test(o.move));
   const pollOk =
@@ -459,7 +462,7 @@ for (const p of puzzles) {
   if (ok && pollOk) passed += 1;
   else console.log(`❌ ${p.id}: yurish mos emas (${p.best})`);
 }
-const chainMax = Math.max(...puzzles.map((p) => (p.line[2].match(/:/g) ?? []).length));
-console.log(`tekshiruv: ${passed}/${puzzles.length} masala tinch yurish bilan boshlanadi (eng uzun zarb: ${chainMax} ta dona)`);
+const longest = Math.max(0, ...puzzles.map((p) => p.line.length));
+console.log(`tekshiruv: ${passed}/${puzzles.length} masala chuqur bazadan o'tdi (eng uzun yechim: ${longest} yarim yurish, eng katta zarb: ${maxOurAll} dona)`);
 console.log(`rasm: ${puzzles.length} ta -> public/puzzles/`);
 console.log(`variant: ${Object.keys(polls).length} ta masala -> api/_puzzlepoll.js`);

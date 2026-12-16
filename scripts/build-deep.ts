@@ -254,19 +254,46 @@ function sacrificeCount(p: Puzzle): { sac: number; our: number; maxOur: number; 
 async function merge() {
   const dir = path.join(TMP, 'out');
   const files = (await fs.readdir(dir)).filter((f) => /^shard-\d+\.json$/.test(f)).sort();
-  const all: Puzzle[] = [];
-  for (const f of files) all.push(...(JSON.parse(await fs.readFile(path.join(dir, f), 'utf8')) as Puzzle[]));
+  const base: Puzzle[] = [];
+  for (const f of files) base.push(...(JSON.parse(await fs.readFile(path.join(dir, f), 'utf8')) as Puzzle[]));
 
-  // Takroriy pozitsiyalar: kuchliroq manbani (kompozitsiya) afzal ko'ramiz.
+  // Kompozitsiyalar va etyudlar birinchi navbatda (kuchliroq manba).
   const priority = (p: Puzzle) => (p.src.site === '64.damki.net' ? 0 : p.src.site === 'v-damki.com' ? 1 : 2);
-  all.sort((a, b) => priority(a) - priority(b) || b.score - a.score);
+  base.sort((a, b) => priority(a) - priority(b) || b.score - a.score);
   const seen = new Set<string>();
   const unique: Puzzle[] = [];
-  for (const p of all) {
+  for (const p of base) {
     if (seen.has(p.fen)) continue;
     seen.add(p.fen);
     unique.push(p);
   }
+
+  // O'yinlardan qazib olingan qo'shimcha chuqur kombinatsiyalar (deep2/live, deep2/topup).
+  let extraCount = 0;
+  for (const dirName of ['live', 'topup', 'relax']) {
+    const extraDir = path.join(path.dirname(TMP), 'deep2', dirName);
+    let extraFiles: string[] = [];
+    try {
+      extraFiles = (await fs.readdir(extraDir)).filter((f) => /^shard-\d+\.json$/.test(f)).sort();
+    } catch {
+      continue;
+    }
+    for (const f of extraFiles) {
+      let rows: Puzzle[] = [];
+      try {
+        rows = JSON.parse(await fs.readFile(path.join(extraDir, f), 'utf8')) as Puzzle[];
+      } catch {
+        continue;
+      }
+      for (const p of rows) {
+        if (seen.has(p.fen)) continue;
+        seen.add(p.fen);
+        unique.push(p);
+        extraCount += 1;
+      }
+    }
+  }
+  console.log(`o'yinlardan qo'shimcha: ${extraCount} ta`);
 
   const levels: Puzzle[][] = [[], [], []];
   for (const p of unique) levels[p.level - 1].push(p);

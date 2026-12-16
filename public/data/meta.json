@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-15T12:34:42.598Z",
+  "generatedAt": "2026-12-16T09:35:11.993Z",
   "source": "64.damki.net (Russian draughts compositions) + v-damki.com studies + lidraughts.org/Plus600 games; deep 4-10 move combinations, engine-verified unique solutions",
   "games": 289087,
   "positions": 14778449,
-  "puzzles": 445,
+  "puzzles": 2551,
   "puzzlesByLevel": [
-    285,
-    113,
-    47
+    1478,
+    872,
+    201
   ],
   "openings": 52,
   "openingPositions": 17056,
