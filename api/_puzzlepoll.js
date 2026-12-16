@@ -160,148 +160,148 @@ export const PUZZLE_POLLS = {
     "b4-c5",
   ] },
   q26: { correct: 3, options: [
-    "b2-a3",
-    "f2-e3",
-    "c5-b6",
-    "d2-e3",
-  ] },
-  q27: { correct: 3, options: [
-    "c1-b2",
-    "f2-g3",
-    "c1-d2",
-    "d6-c7",
-  ] },
-  q28: { correct: 3, options: [
     "d4-e5",
     "c5-b6",
     "g3-f4",
     "g3-h4",
   ] },
-  q29: { correct: 3, options: [
+  q27: { correct: 3, options: [
     "e1-f2",
     "e3-d4",
     "e3-f4",
     "e1-d2",
   ] },
-  q30: { correct: 3, options: [
+  q28: { correct: 3, options: [
     "e1-f2",
     "b2-c3",
     "e1-d2",
     "b2-a3",
   ] },
-  q31: { correct: 3, options: [
+  q29: { correct: 3, options: [
     "c1-d2",
     "e1-d2",
     "c1-b2",
     "a3-b4",
   ] },
-  q32: { correct: 3, options: [
+  q30: { correct: 3, options: [
     "g1-f2",
     "c3-b4",
     "e3-f4",
     "g1-h2",
   ] },
-  q33: { correct: 3, options: [
+  q31: { correct: 3, options: [
     "e1-d2",
     "f2-g3",
     "h2-g3",
     "a1-b2",
   ] },
-  q34: { correct: 3, options: [
+  q32: { correct: 3, options: [
     "a1-b2",
     "c1-b2",
     "g1-h2",
     "e3-d4",
   ] },
-  q35: { correct: 3, options: [
+  q33: { correct: 3, options: [
     "d2-c3",
     "f4-g5",
     "h4-g5",
     "f4-e5",
   ] },
-  q36: { correct: 3, options: [
+  q34: { correct: 3, options: [
     "c1-b2",
     "c3-d4",
     "e1-f2",
     "b4-c5",
   ] },
-  q37: { correct: 3, options: [
+  q35: { correct: 3, options: [
     "b2-c3",
     "d2-c3",
     "f4-g5",
     "f4-e5",
   ] },
-  q38: { correct: 3, options: [
+  q36: { correct: 3, options: [
     "c1-d2",
     "c1-b2",
     "c3-d4",
     "h6-g7",
   ] },
-  q39: { correct: 3, options: [
+  q37: { correct: 3, options: [
     "d2-c3",
     "f2-g3",
     "g1-h2",
     "a3-b4",
   ] },
-  q40: { correct: 3, options: [
-    "f4-e5",
-    "c5-b6",
-    "g3-h4",
-    "a3-b4",
-  ] },
-  q41: { correct: 3, options: [
+  q38: { correct: 3, options: [
     "e1-f2",
     "c5-d6",
     "b2-a3",
     "g3-f4",
   ] },
-  q42: { correct: 3, options: [
+  q39: { correct: 3, options: [
     "e1-f2",
     "b2-a3",
     "g1-f2",
     "g3-f4",
   ] },
-  q43: { correct: 3, options: [
+  q40: { correct: 3, options: [
     "b2-a3",
     "d2-e3",
     "b2-c3",
     "f6-e7",
   ] },
-  q44: { correct: 3, options: [
+  q41: { correct: 3, options: [
     "d2-c3",
     "d4-c5",
     "d2-e3",
     "d4-e5",
   ] },
-  q45: { correct: 3, options: [
+  q42: { correct: 3, options: [
     "a1-b2",
     "c3-d4",
     "a3-b4",
     "h4-g5",
   ] },
-  q46: { correct: 3, options: [
-    "g1-f2",
-    "c3-d4",
-    "g1-h2",
-    "b4-c5",
-  ] },
-  q47: { correct: 3, options: [
+  q43: { correct: 3, options: [
     "f2-e3",
     "c3-b4",
     "a3-b4",
     "d2-e3",
   ] },
+  q44: { correct: 3, options: [
+    "a1-b2",
+    "h2-g3",
+    "g1-f2",
+    "c1-b2",
+  ] },
+  q45: { correct: 3, options: [
+    "g3-f4",
+    "h4-g5",
+    "e1-d2",
+    "e1-f2",
+  ] },
+  q46: { correct: 3, options: [
+    "f2-e3",
+    "a3-b4",
+    "d2-e3",
+    "f2-g3",
+  ] },
+  q47: { correct: 3, options: [
+    "d2-c3",
+    "f4-e5",
+    "f4-g5",
+    "e3-d4",
+  ] },
   q48: { correct: 3, options: [
+    "c1-d2",
+    "e1-d2",
+    "g1-h2",
+    "f4-g5",
+  ] },
+  q49: { correct: 3, options: [
     "c1-d2",
     "g1-h2",
     "b2-a3",
     "c3-b4",
-  ] },
-  q49: { correct: 3, options: [
-    "e1-d2",
-    "f2-g3",
-    "b2-c3",
-    "e7-d8",
   ] },
   q50: { correct: 3, options: [
     "b2-a3",
@@ -334,39 +334,39 @@ export const PUZZLE_POLLS = {
     "d4-e5",
   ] },
   q55: { correct: 3, options: [
+    "c1-d2",
+    "c1-b2",
+    "e1-d2",
+    "e3-d4",
+  ] },
+  q56: { correct: 3, options: [
     "d2-c3",
     "d2-e3",
     "c1-b2",
     "d4-c5",
   ] },
-  q56: { correct: 3, options: [
+  q57: { correct: 3, options: [
+    "a1-b2",
+    "c3-d4",
+    "c3-b4",
+    "a3-b4",
+  ] },
+  q58: { correct: 3, options: [
+    "e1-f2",
+    "a3-b4",
+    "e1-d2",
+    "g3-f4",
+  ] },
+  q59: { correct: 3, options: [
     "e1-f2",
     "b2-c3",
     "e1-d2",
     "g3-h4",
   ] },
-  q57: { correct: 3, options: [
-    "e1-f2",
-    "d2-e3",
-    "c3-d4",
-    "h6-g7",
-  ] },
-  q58: { correct: 3, options: [
+  q60: { correct: 3, options: [
     "e3-d4",
     "f4-e5",
     "c1-b2",
     "d2-c3",
-  ] },
-  q59: { correct: 3, options: [
-    "g1-h2",
-    "a3-b4",
-    "c3-d4",
-    "g3-h4",
-  ] },
-  q60: { correct: 3, options: [
-    "f2-g3",
-    "c3-b4",
-    "c3-d4",
-    "f4-g5",
   ] },
 };

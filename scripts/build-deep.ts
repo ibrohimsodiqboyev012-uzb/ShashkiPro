@@ -270,7 +270,7 @@ async function merge() {
 
   // O'yinlardan qazib olingan qo'shimcha chuqur kombinatsiyalar (deep2/live, deep2/topup).
   let extraCount = 0;
-  for (const dirName of ['live', 'topup', 'relax']) {
+  for (const dirName of ['live', 'topup', 'relax', 'hard']) {
     const extraDir = path.join(path.dirname(TMP), 'deep2', dirName);
     let extraFiles: string[] = [];
     try {

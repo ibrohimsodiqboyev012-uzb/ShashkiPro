@@ -68,6 +68,8 @@ const args = new Map(
 );
 
 const RELAX_FINAL = args.get('relaxFinal') === '1';
+const STRICT = args.get('strict') === '1';
+const onlyLevels = args.get('levels') ? new Set(args.get('levels')!.split(',').map(Number)) : null;
 const same = (a: Move, b: Move) => moveNotation(a) === moveNotation(b);
 
 /** Har bir bizning yurish yagona eng kuchli ekanini tekshiradi. */
@@ -77,11 +79,11 @@ function uniqueBest(pos: Position, chosen: Move, depth: number, timeMs: number, 
   if (legal.length === 1) {
     return { ok: same(legal[0], chosen), score: 0 };
   }
-  const res = search(pos, { depth, timeMs });
+  const res = STRICT ? search(pos, { depth }) : search(pos, { depth, timeMs });
   if (!res.move || res.depth < 5 || !same(res.move, chosen)) return { ok: false, score: 0 };
   for (const alt of legal) {
     if (same(alt, chosen)) continue;
-    const altRes = search(applyMove(pos, alt), { depth: 6, timeMs: 120 });
+    const altRes = STRICT ? search(applyMove(pos, alt), { depth: 6 }) : search(applyMove(pos, alt), { depth: 6, timeMs: 120 });
     if (-altRes.score >= res.score - margin) return { ok: false, score: 0 };
   }
   return { ok: true, score: Math.round(res.score) };
@@ -101,6 +103,7 @@ function verify(c: Cand): { ok: true; puzzle: Puzzle } | { ok: false; why: strin
   if (!legal0.length || legal0.some((m) => m.caps.length > 0)) return { ok: false, why: 'tinch emas' };
 
   const solverMoves: Move[] = [];
+  const solverPositions: Position[] = [];
   const canonicalLine: string[] = [];
   let sac = 0;
   let our = 0;
@@ -115,6 +118,7 @@ function verify(c: Cand): { ok: true; puzzle: Puzzle } | { ok: false; why: strin
     if (i % 2 === 0) {
       if (i === 0 && move.caps.length) return { ok: false, why: 'birinchi urish' };
       solverMoves.push(move);
+      solverPositions.push(pos);
       our += move.caps.length;
       maxOur = Math.max(maxOur, move.caps.length);
       if (move.promoted) promoted = true;
@@ -131,6 +135,17 @@ function verify(c: Cand): { ok: true; puzzle: Puzzle } | { ok: false; why: strin
   const endLegal = legalMoves(pos);
   if (endLegal.some((m) => m.caps.length > 0)) return { ok: false, why: 'yakun urishda' };
 
+  // Tez oldindan tekshiruv: barcha bizning yurishlar sayozroq qidiruvda ham
+  // eng kuchli bo'lsin. Bu nomzodlarni to'liq chuqur tekshiruvdan oldin elakdan o'tkazadi.
+  if (STRICT) {
+    for (let k = 0; k < solverMoves.length; k += 1) {
+      const posK = solverPositions[k];
+      const legalK = legalMoves(posK);
+      if (legalK.length <= 1) continue;
+      const quick = search(posK, { depth: 8 });
+      if (!quick.move || !same(quick.move, solverMoves[k])) return { ok: false, why: 'prefilter' };
+    }
+  }
   const mainDepth = level === 1 ? 10 : level === 2 ? 12 : 14;
   const mainTime = level === 1 ? 450 : level === 2 ? 900 : 1600;
   let checkPos = parseFen(c.fen);
@@ -266,6 +281,7 @@ async function main() {
           const L = j - i + 1;
           const level = LEN_LEVEL[L];
           if (!isSolver || !level) continue;
+          if (onlyLevels && !onlyLevels.has(level)) continue;
           if (sac < 2 || maxOur < 2 || our <= sac) continue;
           if (m.caps.length < (RELAX_FINAL ? 1 : 2)) continue;
           const endLegal = legalMoves(positions[j + 1]);
@@ -300,14 +316,16 @@ async function main() {
   }
 
   // Yaxshi nomzodlarni oldinga chiqaramiz: raqib zanjiri bor, tarmoqlanish kam, qurbonlik ko'p.
+  const offset = Number(args.get('offset') ?? '0');
   for (const level of [1, 2, 3] as const) {
     byLevel[level].sort(
       (a, b) =>
         b.chainOpp - a.chainOpp ||
         a.branch - b.branch ||
-        b.our - b.sac - (a.our - a.sac) ||
+        b.our - a.sac - (a.our - a.sac) ||
         b.our - a.our,
     );
+    if (offset > 0) byLevel[level] = byLevel[level].slice(offset);
     if (byLevel[level].length > cap) byLevel[level].length = cap;
   }
   console.log(`shard ${shard}: candidates E${byLevel[1].length} M${byLevel[2].length} H${byLevel[3].length}`);
