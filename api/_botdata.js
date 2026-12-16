@@ -4,6 +4,7 @@
  * Baza: Turso (`TURSO_*`). Baza bo'lmasa ma'lumot xotirada saqlanadi — o'sha
  * server nusxasi ishlaguncha. Kunlik masalalar ro'yxati `api/_puzzles.js` da.
  */
+import crypto from 'node:crypto';
 import { nextElo } from './_elo.js';
 import { PUZZLE_POLLS } from './_puzzlepoll.js';
 import { ensureSchema, sql, storeReady } from './_store.js';
@@ -334,10 +335,14 @@ export async function announceChallengeResult(room) {
 
 /* --- Masalalar ------------------------------------------------------------ */
 
-/** Bugungi masala (Toshkent sanasi bo'yicha). */
+/**
+ * Bugungi masala (Toshkent sanasi bo'yicha): sanadan olingan tasodifiy tanlov.
+ * Barcha guruhlar o'sha kuni bir xil masalani oladi.
+ */
 export function dailyPuzzle(date = tashkentDate()) {
-  const index = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000) % PUZZLES.length;
-  return PUZZLES[(index + PUZZLES.length) % PUZZLES.length];
+  const digest = crypto.createHash('sha256').update(`shashki-daily:${date}`).digest();
+  const index = digest.readUInt32BE(0) % PUZZLES.length;
+  return PUZZLES[index];
 }
 
 export function puzzleById(id) {
@@ -585,12 +590,12 @@ export async function sendPuzzle(chatId, { date = tashkentDate() } = {}) {
   return { ok: true, puzzle, messageId, pollId, error: null };
 }
 
-/** Kunlik masala yuborish vaqti (Toshkent): 15:50. */
-export const DAILY_SEND_MINUTE = 15 * 60 + 50;
+/** Kunlik masala yuborish vaqti (Toshkent): 09:00. */
+export const DAILY_SEND_MINUTE = 9 * 60;
 
 /**
  * Cron ishlamay qolsa ham kunlik masala yetib borishini ta'minlaydi.
- * Faqat 15:50 (Toshkent) dan keyin va kuniga bir marta yuboradi.
+ * Faqat 09:00 (Toshkent) dan keyin va kuniga bir marta yuboradi.
  */
 export async function ensureDailyPuzzle(chatId, now = Date.now()) {
   const date = tashkentDate(now);

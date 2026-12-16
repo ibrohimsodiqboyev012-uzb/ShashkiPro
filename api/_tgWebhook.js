@@ -8,7 +8,7 @@
  *
  * Buyruqlar: /play, /top, /stat, /help, /start.
  * Guruhlar `tg_groups` jadvalida saqlanadi; kunlik masala `api/tg/cron.js` da
- * har kuni 15:50 (Toshkent) avtomatik yuboriladi — qo'lda buyruq yo'q.
+ * har kuni 09:00 (Toshkent) avtomatik yuboriladi — qo'lda buyruq yo'q.
  *
  * Webhook'ni o'rnatish: `bash scripts/tg-setup.sh` (tekshirish: getWebhookInfo).
  */

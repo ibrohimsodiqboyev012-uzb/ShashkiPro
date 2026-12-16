@@ -1,8 +1,8 @@
 /**
- * GET /api/tg/cron — har kuni 15:50 (Toshkent, UTC+5) kunlik masala.
+ * GET /api/tg/cron — har kuni 09:00 (Toshkent, UTC+5) kunlik masala.
  *
  * Vercel cron vaqtni faqat UTC bilan yozadi, shuning uchun `vercel.json` da
- * `50 10 * * *` turadi (10:50 UTC = 15:50 Asia/Tashkent). Zaxira: `0 11 * * *`.
+ * `0 4 * * *` turadi (04:00 UTC = 09:00 Asia/Tashkent). Zaxira: `0 5 * * *`.
  *
  * Har bir faol guruhga bitta masala yuboriladi. Takroriy yuborishdan
  * `tg_daily` jadvali saqlaydi: kalit (chat_id, YYYY-MM-DD) — server qayta
@@ -69,7 +69,7 @@ export default async function handler(req, res) {
 
   const day = tashkentDate();
   // Vercel Hobby cron soat ichida istalgan daqiqada ishga tushishi mumkin:
-  // 15:50 (Toshkent) dan oldin yubormaymiz, keyingi cron yoki xabar yuboradi.
+  // 09:00 (Toshkent) dan oldin yubormaymiz, keyingi cron yoki xabar yuboradi.
   const local = new Date(Date.now() + TASHKENT_OFFSET_MS);
   const localMinute = local.getUTCHours() * 60 + local.getUTCMinutes();
   if (localMinute < DAILY_SEND_MINUTE) {
