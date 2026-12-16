@@ -1,8 +1,8 @@
 /**
- * GET /api/tg/cron — har kuni 11:00 (Toshkent, UTC+5) kunlik masala.
+ * GET /api/tg/cron — har kuni 15:50 (Toshkent, UTC+5) kunlik masala.
  *
  * Vercel cron vaqtni faqat UTC bilan yozadi, shuning uchun `vercel.json` da
- * `0 6 * * *` turadi (06:00 UTC = 11:00 Asia/Tashkent).
+ * `50 10 * * *` turadi (10:50 UTC = 15:50 Asia/Tashkent). Zaxira: `0 11 * * *`.
  *
  * Har bir faol guruhga bitta masala yuboriladi. Takroriy yuborishdan
  * `tg_daily` jadvali saqlaydi: kalit (chat_id, YYYY-MM-DD) — server qayta

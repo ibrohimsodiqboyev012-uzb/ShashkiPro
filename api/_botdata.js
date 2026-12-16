@@ -585,14 +585,18 @@ export async function sendPuzzle(chatId, { date = tashkentDate() } = {}) {
   return { ok: true, puzzle, messageId, pollId, error: null };
 }
 
+/** Kunlik masala yuborish vaqti (Toshkent): 15:50. */
+export const DAILY_SEND_MINUTE = 15 * 60 + 50;
+
 /**
  * Cron ishlamay qolsa ham kunlik masala yetib borishini ta'minlaydi.
- * Faqat 11:00 (Toshkent) dan keyin va kuniga bir marta yuboradi.
+ * Faqat 15:50 (Toshkent) dan keyin va kuniga bir marta yuboradi.
  */
 export async function ensureDailyPuzzle(chatId, now = Date.now()) {
   const date = tashkentDate(now);
-  const localHour = new Date(now + TASHKENT_OFFSET_MS).getUTCHours();
-  if (localHour < 11) return { ok: false, reason: 'early' };
+  const local = new Date(now + TASHKENT_OFFSET_MS);
+  const localMinute = local.getUTCHours() * 60 + local.getUTCMinutes();
+  if (localMinute < DAILY_SEND_MINUTE) return { ok: false, reason: 'early' };
   if (await dailySent(chatId, date)) return { ok: false, reason: 'already-sent' };
   const result = await sendPuzzle(chatId, { date });
   if (result.ok) await markDailySent(chatId, date, result.puzzle.id, result.messageId);
