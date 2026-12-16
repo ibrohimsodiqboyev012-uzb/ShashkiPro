@@ -1,0 +1,92 @@
+/**
+ * Kunlik eslatma: botga /start bosgan foydalanuvchilarga o‘yinga chorlov.
+ *
+ * Cron (`api/tg/cron.js`) chaqiradi. Har bir foydalanuvchiga kuniga bir marta
+ * xabar yuboriladi; bot shaxsiy chatga yoza olmasa (bloklangan/o‘chirilgan),
+ * foydalanuvchi ro‘yxatdan chiqariladi.
+ */
+import {
+  activeReminderUsers,
+  deactivateReminderUser,
+  markReminderSent,
+  TASHKENT_OFFSET_MS,
+  tashkentDate,
+} from './_botdata.js';
+import { tgCall } from './_tg.js';
+
+/** Eslatma yuborish vaqti (Toshkent): 10:00. */
+export const REMINDER_SEND_MINUTE = 10 * 60;
+
+export const REMINDER_TEXT = [
+  '♟ <b>Shashki Pro</b> — vaqt o‘yinga!',
+  '',
+  'Bugun shashka o‘ynab reytingingizni oshiring, kunlik masalani yeching va AI Ustoz bilan mashq qiling.',
+  '',
+  'Sizni o‘yinga chorlaymiz — pastdagi tugma bilan Mini App’ni oching!',
+].join('\n');
+
+/** Telegram xatolari: bot foydalanuvchiga shaxsiy chatda yoza olmaydi. */
+const GONE_ERRORS = [
+  'chat not found',
+  'bot was blocked',
+  'bot is not a member',
+  'bot was kicked',
+  'user is deactivated',
+  "can't initiate conversation",
+  'peer_id_invalid',
+];
+
+function gone(error) {
+  const text = String(error ?? '').toLowerCase();
+  return GONE_ERRORS.some((needle) => text.includes(needle));
+}
+
+/**
+ * Faol foydalanuvchilarga eslatma yuboradi.
+ * `userIds` berilsa faqat o‘shalarga (sinov uchun), `force` vaqt darvozasini ochadi.
+ */
+export async function sendReminders({ day = tashkentDate(), limit = 500, userIds = null, force = false } = {}) {
+  if (!force) {
+    const local = new Date(Date.now() + TASHKENT_OFFSET_MS);
+    const localMinute = local.getUTCHours() * 60 + local.getUTCMinutes();
+    if (localMinute < REMINDER_SEND_MINUTE) return { ok: true, early: true, reminded: 0, failed: 0, errors: [] };
+  }
+  const base = String(process.env.TELEGRAM_WEBAPP_URL || '').trim().replace(/\/+$/, '');
+  if (!base) return { ok: false, error: 'no-webapp-url', reminded: 0, failed: 0, errors: [] };
+
+  const users = userIds ?? (await activeReminderUsers(day, limit));
+  const replyMarkup = {
+    inline_keyboard: [[{ text: '♟ O‘ynash', web_app: { url: base } }]],
+  };
+  const errors = [];
+  let reminded = 0;
+  let failed = 0;
+
+  const CHUNK = 8;
+  for (let i = 0; i < users.length; i += CHUNK) {
+    await Promise.all(
+      users.slice(i, i + CHUNK).map(async (userId) => {
+        const sent = await tgCall('sendMessage', {
+          chat_id: userId,
+          text: REMINDER_TEXT,
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+          reply_markup: replyMarkup,
+        });
+        if (sent.ok) {
+          reminded += 1;
+          await markReminderSent(userId, day);
+          return;
+        }
+        failed += 1;
+        if (gone(sent.error)) {
+          await deactivateReminderUser(userId);
+        } else if (errors.length < 10) {
+          errors.push({ userId, error: String(sent.error ?? 'send-failed') });
+        }
+      }),
+    );
+  }
+
+  return { ok: true, reminded, failed, errors };
+}

@@ -6,7 +6,8 @@
   "functions": { "api/[...route].js": { "maxDuration": 60 } },
   "crons": [
     { "path": "/api/tg/cron", "schedule": "0 4 * * *" },
-    { "path": "/api/tg/cron", "schedule": "0 5 * * *" }
+    { "path": "/api/tg/cron", "schedule": "0 5 * * *" },
+    { "path": "/api/tg/cron", "schedule": "0 6 * * *" }
   ],
   "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
 }

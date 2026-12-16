@@ -44,6 +44,7 @@ const mem = {
   answers: new Map(),
   daily: new Map(),
   polls: new Map(),
+  reminders: new Map(),
 };
 
 let schemaDone = false;
@@ -133,9 +134,35 @@ async function db() {
        created_at TEXT
      )`,
   );
+  // Kunlik eslatma oladigan foydalanuvchilar (botni shaxsiy chatda ishga tushirganlar).
+  const reminders = await sql(
+    `CREATE TABLE IF NOT EXISTS tg_reminders (
+       user_id TEXT PRIMARY KEY,
+       active INTEGER NOT NULL DEFAULT 1,
+       started_at TEXT,
+       last_sent TEXT
+     )`,
+  );
+  // Avval bot bilan muloqot qilgan foydalanuvchilarni ro'yxatga qo'shamiz;
+  // bot shaxsiy chatga yoza olmaganlarni keyin cron o'chirib qo'yadi.
+  if (reminders.ok && users.ok) {
+    await sql(
+      `INSERT OR IGNORE INTO tg_reminders (user_id, active, started_at)
+       SELECT user_id, 1, ? FROM tg_users`,
+      [new Date().toISOString()],
+    );
+  }
   if (groups.ok && puzzles.ok) await seedPuzzles();
   schemaDone =
-    groups.ok && players.ok && users.ok && challenges.ok && puzzles.ok && answers.ok && daily.ok && polls.ok;
+    groups.ok &&
+    players.ok &&
+    users.ok &&
+    challenges.ok &&
+    puzzles.ok &&
+    answers.ok &&
+    daily.ok &&
+    polls.ok &&
+    reminders.ok;
   return schemaDone;
 }
 
@@ -201,6 +228,65 @@ export async function activeGroups() {
     return res.ok ? res.rows.map(([chatId, title]) => ({ chatId: String(chatId), title: title ?? '' })) : [];
   }
   return [...mem.groups.values()].filter((g) => g.active).map((g) => ({ chatId: g.chat_id, title: g.title }));
+}
+
+/** Botni shaxsiy chatda ishga tushirgan foydalanuvchini eslatma ro'yxatiga qo'shadi. */
+export async function registerReminderUser(userId) {
+  const id = String(userId ?? '').trim();
+  if (!/^\d{1,20}$/.test(id)) return;
+  const now = new Date().toISOString();
+  if (await db()) {
+    await sql(
+      `INSERT INTO tg_reminders (user_id, active, started_at) VALUES (?, 1, ?)
+       ON CONFLICT(user_id) DO UPDATE SET active = 1`,
+      [id, now],
+    );
+    return;
+  }
+  const prev = mem.reminders.get(id);
+  mem.reminders.set(id, { userId: id, active: 1, startedAt: prev?.startedAt ?? now, lastSent: prev?.lastSent ?? null });
+}
+
+/** Bugun hali eslatma olmagan faol foydalanuvchilar. */
+export async function activeReminderUsers(day, limit = 500) {
+  const take = Math.max(1, Math.min(1000, Number(limit) || 500));
+  if (await db()) {
+    const res = await sql(
+      `SELECT user_id FROM tg_reminders
+       WHERE active = 1 AND (last_sent IS NULL OR last_sent <> ?)
+       ORDER BY COALESCE(last_sent, '') ASC LIMIT ${take}`,
+      [String(day)],
+    );
+    return res.ok ? res.rows.map(([id]) => String(id)) : [];
+  }
+  return [...mem.reminders.values()]
+    .filter((r) => r.active && r.lastSent !== day)
+    .slice(0, take)
+    .map((r) => r.userId);
+}
+
+/** Eslatma yuborilgan kunni belgilaydi. */
+export async function markReminderSent(userId, day) {
+  const id = String(userId ?? '').trim();
+  if (!id) return;
+  if (await db()) {
+    await sql('UPDATE tg_reminders SET last_sent = ? WHERE user_id = ?', [String(day), id]);
+    return;
+  }
+  const row = mem.reminders.get(id);
+  if (row) mem.reminders.set(id, { ...row, lastSent: day });
+}
+
+/** Bot shaxsiy chatga yoza olmasa (bloklangan/o'chirilgan) ro'yxatdan chiqaradi. */
+export async function deactivateReminderUser(userId) {
+  const id = String(userId ?? '').trim();
+  if (!id) return;
+  if (await db()) {
+    await sql('UPDATE tg_reminders SET active = 0 WHERE user_id = ?', [id]);
+    return;
+  }
+  const row = mem.reminders.get(id);
+  if (row) mem.reminders.set(id, { ...row, active: 0 });
 }
 
 /* --- Foydalanuvchilar va guruh a'zolari ----------------------------------- */

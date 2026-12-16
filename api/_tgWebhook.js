@@ -22,6 +22,7 @@ import {
   puzzleById,
   puzzlePollById,
   recordPuzzleAnswer,
+  registerReminderUser,
   saveChallenge,
   saveGroup,
   saveGroupPlayer,
@@ -475,6 +476,8 @@ export default async function handler(req, res) {
     // Saqlashdan OLDIN: bu telegram_id bazada bormi?
     firstSeen = !(await userExists(message.from.id));
     await saveUser(message.from);
+    // Botni shaxsiy chatda ishga tushirgan foydalanuvchi kunlik eslatma oladi.
+    await registerReminderUser(message.from.id);
   }
 
   // Tugmalar.

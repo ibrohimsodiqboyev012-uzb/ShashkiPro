@@ -2,7 +2,9 @@
  * GET /api/tg/cron — har kuni 09:00 (Toshkent, UTC+5) kunlik masala.
  *
  * Vercel cron vaqtni faqat UTC bilan yozadi, shuning uchun `vercel.json` da
- * `0 4 * * *` turadi (04:00 UTC = 09:00 Asia/Tashkent). Zaxira: `0 5 * * *`.
+ * `0 4 * * *` turadi (04:00 UTC = 09:00 Asia/Tashkent). Zaxira: `0 5 * * *`,
+ * `0 6 * * *`. 10:00 (Toshkent) dan keyin botga /start bosgan foydalanuvchilarga
+ * kunlik o‘yin eslatmasi ham yuboriladi.
  *
  * Har bir faol guruhga bitta masala yuboriladi. Takroriy yuborishdan
  * `tg_daily` jadvali saqlaydi: kalit (chat_id, YYYY-MM-DD) — server qayta
@@ -24,6 +26,7 @@ import {
   TASHKENT_OFFSET_MS,
   tashkentDate,
 } from './_botdata.js';
+import { sendReminders } from './_reminders.js';
 import { maintain } from './_tournament.js';
 
 /** Telegram xatolari: bot guruhda yo'q yoki guruh o'chirilgan. */
@@ -73,7 +76,9 @@ export default async function handler(req, res) {
   const local = new Date(Date.now() + TASHKENT_OFFSET_MS);
   const localMinute = local.getUTCHours() * 60 + local.getUTCMinutes();
   if (localMinute < DAILY_SEND_MINUTE) {
-    return res.status(200).json({ ok: true, day, early: true, groups: 0, sent: 0, skipped: 0, failed: 0 });
+    return res
+      .status(200)
+      .json({ ok: true, day, early: true, groups: 0, sent: 0, skipped: 0, failed: 0, reminded: 0, reminderFailed: 0 });
   }
   const groups = await activeGroups();
   const errors = [];
@@ -106,6 +111,14 @@ export default async function handler(req, res) {
     }
   }
 
+  // Botga /start bosgan foydalanuvchilarga kunlik eslatma (10:00 Toshkentdan keyin).
+  let reminder = { ok: true, reminded: 0, failed: 0, errors: [] };
+  try {
+    reminder = await sendReminders({ day });
+  } catch (err) {
+    reminder = { ok: false, reminded: 0, failed: 1, errors: [String(err)] };
+  }
+
   return res.status(200).json({
     ok: true,
     day,
@@ -116,5 +129,7 @@ export default async function handler(req, res) {
     removed: removed.length,
     failed: errors.length,
     errors: errors.slice(0, 10),
+    reminded: reminder.reminded ?? 0,
+    reminderFailed: reminder.failed ?? 0,
   });
 }
