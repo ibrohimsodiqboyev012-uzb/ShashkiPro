@@ -15,11 +15,13 @@
  */
 import {
   activeGroups,
+  DAILY_SEND_MINUTE,
   dailyPuzzle,
   dailySent,
   deactivateGroup,
   markDailySent,
   sendPuzzle,
+  TASHKENT_OFFSET_MS,
   tashkentDate,
 } from './_botdata.js';
 import { maintain } from './_tournament.js';
@@ -66,6 +68,13 @@ export default async function handler(req, res) {
   }
 
   const day = tashkentDate();
+  // Vercel Hobby cron soat ichida istalgan daqiqada ishga tushishi mumkin:
+  // 15:50 (Toshkent) dan oldin yubormaymiz, keyingi cron yoki xabar yuboradi.
+  const local = new Date(Date.now() + TASHKENT_OFFSET_MS);
+  const localMinute = local.getUTCHours() * 60 + local.getUTCMinutes();
+  if (localMinute < DAILY_SEND_MINUTE) {
+    return res.status(200).json({ ok: true, day, early: true, groups: 0, sent: 0, skipped: 0, failed: 0 });
+  }
   const groups = await activeGroups();
   const errors = [];
   const removed = [];
