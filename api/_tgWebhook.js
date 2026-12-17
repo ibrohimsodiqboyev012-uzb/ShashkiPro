@@ -52,12 +52,6 @@ const START_TEXT = [
   '/help — qo‘llanma',
 ].join('\n');
 
-const UNKNOWN_COMMAND_TEXT = [
-  '❓ Bunday buyruq yo‘q.',
-  '',
-  'Mavjud buyruqlar: /play, /top, /stat, /turnir, /help, /start',
-].join('\n');
-
 /** Aniq buyruqlar ro‘yxati. Boshqa `/...` matnlar buyruq sifatida qabul qilinmaydi. */
 const KNOWN_COMMANDS = {
   '/play': 'play',
@@ -536,11 +530,8 @@ export default async function handler(req, res) {
       await cmdHelp(message);
     } else if (parsed.name === 'start') {
       await cmdStart(message, firstSeen);
-    } else if (!isGroupChat(chat)) {
-      // Noma’lum buyruqqa faqat shaxsiy chatda javob beramiz; guruhda jim turamiz.
-      const keyboard = await miniAppKeyboard(false);
-      await reply(chatId, UNKNOWN_COMMAND_TEXT, keyboard ? { reply_markup: keyboard } : {});
     }
+    // Noma’lum `/...` yozuvlarga bot javob bermaydi (jim turadi).
   }
 
   // Telegram qayta yubormasligi uchun har doim 200.
