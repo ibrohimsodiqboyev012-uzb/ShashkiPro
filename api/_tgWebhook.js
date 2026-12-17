@@ -48,8 +48,38 @@ const START_TEXT = [
   '/play — guruhda jang yaratish',
   '/top — reyting jadvali',
   '/stat — mening reytingim',
+  '/turnir — haftalik arena turniri',
   '/help — qo‘llanma',
 ].join('\n');
+
+const UNKNOWN_COMMAND_TEXT = [
+  '❓ Bunday buyruq yo‘q.',
+  '',
+  'Mavjud buyruqlar: /play, /top, /stat, /turnir, /help, /start',
+].join('\n');
+
+/** Aniq buyruqlar ro‘yxati. Boshqa `/...` matnlar buyruq sifatida qabul qilinmaydi. */
+const KNOWN_COMMANDS = {
+  '/play': 'play',
+  '/top': 'top',
+  '/stat': 'stat',
+  '/stats': 'stat',
+  '/turnir': 'turnir',
+  '/tournament': 'turnir',
+  '/help': 'help',
+  '/start': 'start',
+};
+
+/**
+ * Matnni buyruqqa ajratadi. `/help@BotName` ham `/help` deb o‘qiladi.
+ * Noma’lum `/...` matnda `isCommand: true, name: null` qaytadi.
+ */
+export function parseBotCommand(text) {
+  const raw = String(text ?? '').trim();
+  if (!raw.startsWith('/')) return { isCommand: false, command: '', name: null };
+  const command = raw.split(/\s+/)[0].replace(/@.*$/, '').toLowerCase();
+  return { isCommand: true, command, name: KNOWN_COMMANDS[command] ?? null };
+}
 
 const HELP_TEXT = [
   '<b>📖 Yordam — rus shashkasi</b>',
@@ -492,24 +522,24 @@ export default async function handler(req, res) {
 
   const text = typeof message?.text === 'string' ? message.text : '';
   const chatId = chat?.id;
-  if (chatId && text) {
-    const command = text.trim().split(/\s+/)[0].replace(/@.*$/, '').toLowerCase();
-    const url = webappUrl();
-    if (command === '/play') {
+  const parsed = parseBotCommand(text);
+  if (chatId && parsed.isCommand) {
+    if (parsed.name === 'play') {
       await cmdPlay(message);
-    } else if (command === '/turnir' || command === '/tournament') {
+    } else if (parsed.name === 'turnir') {
       await cmdTournament(message);
-    } else if (command === '/top') {
+    } else if (parsed.name === 'top') {
       await cmdTop(message);
-    } else if (command === '/stat' || command === '/stats') {
+    } else if (parsed.name === 'stat') {
       await cmdStat(message);
-    } else if (command === '/help') {
+    } else if (parsed.name === 'help') {
       await cmdHelp(message);
-    } else if (command === '/start' || command.startsWith('/')) {
-      // Guruhda ham, shaxsiy chatda ham /start qo‘llanmani beradi.
+    } else if (parsed.name === 'start') {
       await cmdStart(message, firstSeen);
-    } else if (!url) {
-      await reply(chatId, '⚙️ Ilova manzili sozlanmagan (TELEGRAM_WEBAPP_URL).');
+    } else if (!isGroupChat(chat)) {
+      // Noma’lum buyruqqa faqat shaxsiy chatda javob beramiz; guruhda jim turamiz.
+      const keyboard = await miniAppKeyboard(false);
+      await reply(chatId, UNKNOWN_COMMAND_TEXT, keyboard ? { reply_markup: keyboard } : {});
     }
   }
 
