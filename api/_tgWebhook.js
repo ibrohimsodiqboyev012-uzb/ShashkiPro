@@ -34,7 +34,14 @@ import {
 import { acceptChallengeRoom, createChallengeRoom, globalTop, playerStats, ratingsFor } from './_pvp.js';
 import { bindReferrer, creditCoins, userExists } from './_referral.js';
 import { currentTournament, maintain, tournamentView } from './_tournament.js';
-import { ensureBotCommands, tgBotUsername, tgCall, verifyInitData } from './_tg.js';
+import { isAdmin } from './_codes.js';
+import {
+  allExportPuzzles,
+  difficultyLabel,
+  exportPuzzleJson,
+  winMovesFor,
+} from './_puzzleExport.js';
+import { ensureAdminCommands, ensureBotCommands, tgBotUsername, tgCall, verifyInitData } from './_tg.js';
 
 const START_TEXT = [
   '♟️ <b>Shashki Pro</b> — rus shashkasi akademiyasi.',
@@ -62,6 +69,8 @@ const KNOWN_COMMANDS = {
   '/tournament': 'turnir',
   '/help': 'help',
   '/start': 'start',
+  '/export_puzzle': 'export_puzzle',
+  '/export': 'export',
 };
 
 /**
@@ -180,8 +189,10 @@ function startReferralId(text) {
  * Avval botga kirgan yoki ilovani ochgan odamga bonus berilmaydi.
  */
 async function cmdStart(message, firstSeen = false) {
-  const keyboard = await miniAppKeyboard(isGroupChat(message.chat));
+  const isGroup = isGroupChat(message.chat);
+  const keyboard = await miniAppKeyboard(isGroup);
   const from = message.from ?? {};
+  const admin = !isGroup && isAdminUser(from);
   const ref = startReferralId(message.text);
   let note = '';
   if (ref && from.id && !from.is_bot) {
@@ -191,7 +202,16 @@ async function cmdStart(message, firstSeen = false) {
       note = '\n\n🎁 Referal qabul qilindi. Birinchi partiyani tugatgach +50 tanga olasiz.';
     }
   }
-  await reply(message.chat.id, START_TEXT + note, keyboard ? { reply_markup: keyboard } : {});
+  let markup = keyboard ? { reply_markup: keyboard } : {};
+  if (admin) {
+    // Admin tugmasi faqat adminning shaxsiy chatida ko'rinadi.
+    const rows = [...(keyboard?.inline_keyboard ?? [])];
+    rows.push([{ text: '📥 Masala JSON eksporti', callback_data: 'xp:p:0' }]);
+    markup = { reply_markup: { inline_keyboard: rows } };
+    note += '\n\n🛠 Admin: /export — masala JSON eksporti';
+    ensureAdminCommands(message.chat.id).catch(() => false);
+  }
+  await reply(message.chat.id, START_TEXT + note, markup);
 }
 
 async function cmdHelp(message) {
@@ -330,6 +350,124 @@ async function cmdTop(message) {
       ...(lines.length ? lines : ['Bu guruhda hali reytingli partiya yo‘q. /play bilan boshlang!']),
     ].join('\n'),
   );
+}
+
+/* --- Admin: masala JSON eksporti ----------------------------------------- */
+
+const EXPORT_PAGE_SIZE = 6;
+
+function isAdminUser(from) {
+  return Boolean(from && !from.is_bot && isAdmin(from.id));
+}
+
+/** Admin panel: masalalar ro'yxati va har biri uchun «📥 JSON olish» tugmasi. */
+function buildExportPanel(pageIndex = 0) {
+  const rows = allExportPuzzles();
+  const total = rows.length;
+  const totalPages = Math.max(1, Math.ceil(total / EXPORT_PAGE_SIZE));
+  const page = Math.min(Math.max(0, Number(pageIndex) || 0), totalPages - 1);
+  const slice = rows.slice(page * EXPORT_PAGE_SIZE, (page + 1) * EXPORT_PAGE_SIZE);
+  const lines = [
+    '📥 <b>Masala JSON eksporti</b>',
+    '',
+    `Jami: <b>${total}</b> ta masala · Sahifa <b>${page + 1}/${totalPages}</b>`,
+    'Tugmani bosing yoki <code>/export_puzzle &lt;id&gt;</code> yozing.',
+    '',
+  ];
+  const keyboard = [];
+  slice.forEach((row, i) => {
+    lines.push(
+      `${page * EXPORT_PAGE_SIZE + i + 1}. <code>${esc(row.id)}</code> — ${difficultyLabel(row.level)} · ${winMovesFor(row)} yurish`,
+    );
+    keyboard.push([{ text: `📥 JSON olish · ${row.id}`, callback_data: `xp:e:${row.id}` }]);
+  });
+  const nav = [];
+  if (page > 0) nav.push({ text: '⬅️ Oldingi', callback_data: `xp:p:${page - 1}` });
+  if (page < totalPages - 1) nav.push({ text: 'Keyingi ➡️', callback_data: `xp:p:${page + 1}` });
+  if (nav.length) keyboard.push(nav);
+  return { text: lines.join('\n'), reply_markup: { inline_keyboard: keyboard } };
+}
+
+async function sendJsonDocument(chatId, id, json) {
+  const token = process.env.TELEGRAM_BOT_TOKEN || '';
+  if (!token) return { ok: false, error: 'no-token' };
+  try {
+    const form = new FormData();
+    form.append('chat_id', String(chatId));
+    form.append('caption', `📥 ${id} — masala JSON`);
+    form.append('document', new Blob([json], { type: 'application/json' }), `${id}.json`);
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
+      method: 'POST',
+      body: form,
+    });
+    const data = await res.json().catch(() => null);
+    return { ok: Boolean(data?.ok), data };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+/** Bitta masala JSON ini yuboradi: qisqa bo'lsa code block, uzun bo'lsa .json fayl. */
+async function sendPuzzleExport(chatId, rawId) {
+  const id = String(rawId ?? '').trim().split(/\s+/)[0] ?? '';
+  if (!id) {
+    const panel = buildExportPanel(0);
+    await reply(chatId, panel.text, { reply_markup: panel.reply_markup });
+    return;
+  }
+  const puzzle = exportPuzzleJson(id);
+  if (!puzzle) {
+    await reply(chatId, `❌ Masala topilmadi: <code>${esc(id)}</code>\n\nRo‘yxat: /export`);
+    return;
+  }
+  const json = JSON.stringify(puzzle, null, 2);
+  const escaped = json.replace(/[\\`]/g, '\\$&');
+  const block = '```json\n' + escaped + '\n```';
+  if (block.length <= 4000) {
+    const sent = await tgCall('sendMessage', {
+      chat_id: chatId,
+      text: block,
+      parse_mode: 'MarkdownV2',
+      disable_web_page_preview: true,
+    });
+    if (sent.ok) return;
+  }
+  const doc = await sendJsonDocument(chatId, puzzle.id, json);
+  if (!doc.ok) {
+    await reply(chatId, `⚠️ JSON yuborilmadi: <code>${esc(puzzle.id)}</code>`);
+  }
+}
+
+async function onExportCallback(query) {
+  const chatId = query.message?.chat?.id ?? query.from?.id;
+  if (!isAdminUser(query.from)) {
+    await answerCallback(query.id, '⛔ Ruxsat yo‘q.', true);
+    return;
+  }
+  const data = String(query.data ?? '');
+  if (data.startsWith('xp:p:')) {
+    const panel = buildExportPanel(Number(data.slice(5)));
+    await answerCallback(query.id, '');
+    if (query.message?.message_id) {
+      const edited = await tgCall('editMessageText', {
+        chat_id: chatId,
+        message_id: query.message.message_id,
+        text: panel.text,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+        reply_markup: panel.reply_markup,
+      });
+      if (edited.ok) return;
+    }
+    await reply(chatId, panel.text, { reply_markup: panel.reply_markup });
+    return;
+  }
+  if (data.startsWith('xp:e:')) {
+    await answerCallback(query.id, '📥 JSON tayyorlanmoqda…');
+    await sendPuzzleExport(chatId, data.slice(5));
+    return;
+  }
+  await answerCallback(query.id, 'Noma’lum tugma.');
 }
 
 /* --- Callback tugmalari --------------------------------------------------- */
@@ -509,6 +647,7 @@ export default async function handler(req, res) {
   if (query?.data) {
     if (query.data.startsWith('ch:acc:')) await onChallengeAccept(query);
     else if (query.data.startsWith('pz:')) await onPuzzleAnswer(query);
+    else if (query.data.startsWith('xp:')) await onExportCallback(query);
     else await answerCallback(query.id, 'Noma’lum tugma.');
     res.status(200).json({ ok: true });
     return;
@@ -530,6 +669,24 @@ export default async function handler(req, res) {
       await cmdHelp(message);
     } else if (parsed.name === 'start') {
       await cmdStart(message, firstSeen);
+    } else if (parsed.name === 'export' || parsed.name === 'export_puzzle') {
+      // Faqat adminlar uchun; boshqa foydalanuvchilarga hech qanday javob yo'q.
+      if (isAdminUser(message.from)) {
+        if (parsed.name === 'export' && isGroupChat(chat)) {
+          await reply(chatId, '📥 JSON olish uchun: <code>/export_puzzle &lt;id&gt;</code>');
+        } else {
+          if (!isGroupChat(chat)) ensureAdminCommands(chatId).catch(() => false);
+          const arg = parsed.name === 'export_puzzle' ? (text.trim().split(/\s+/)[1] ?? '') : '';
+          if (parsed.name === 'export_puzzle' && arg) {
+            await sendPuzzleExport(chatId, arg);
+          } else if (parsed.name === 'export' || !isGroupChat(chat)) {
+            const panel = buildExportPanel(0);
+            await reply(chatId, panel.text, { reply_markup: panel.reply_markup });
+          } else {
+            await reply(chatId, '📥 JSON olish uchun: <code>/export_puzzle &lt;id&gt;</code>');
+          }
+        }
+      }
     }
     // Noma’lum `/...` yozuvlarga bot javob bermaydi (jim turadi).
   }

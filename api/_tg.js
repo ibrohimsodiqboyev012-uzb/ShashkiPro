@@ -46,6 +46,22 @@ export async function ensureBotCommands(force = false) {
   return commandsDone;
 }
 
+/** Admin buyruqlari — FAQAT adminning shaxsiy chat scope'ida ko'rinadi. */
+export const ADMIN_BOT_COMMANDS = [
+  { command: 'export_puzzle', description: 'Masala JSON eksporti (admin)' },
+  { command: 'export', description: 'Masalalar ro‘yxati (admin)' },
+];
+
+/** Admin chatiga eksport buyruqlarini qo'shadi; boshqa foydalanuvchilar ko'rmaydi. */
+export async function ensureAdminCommands(chatId) {
+  if (!chatId) return false;
+  const res = await tgCall('setMyCommands', {
+    commands: [...BOT_COMMANDS, ...ADMIN_BOT_COMMANDS],
+    scope: { type: 'chat', chat_id: chatId },
+  });
+  return Boolean(res.ok);
+}
+
 let botUsername = '';
 
 /** Botning @username'i (t.me havolalari uchun). */
