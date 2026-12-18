@@ -41,7 +41,6 @@ import {
   exportPuzzleJson,
   winMovesFor,
 } from './_puzzleExport.js';
-import { allTraps, exportTrapJson } from './_openingTraps.js';
 import { ensureAdminCommands, ensureBotCommands, tgBotUsername, tgCall, verifyInitData } from './_tg.js';
 
 const START_TEXT = [
@@ -208,7 +207,6 @@ async function cmdStart(message, firstSeen = false) {
     // Admin tugmasi faqat adminning shaxsiy chatida ko'rinadi.
     const rows = [...(keyboard?.inline_keyboard ?? [])];
     rows.push([{ text: '📥 Masala JSON eksporti', callback_data: 'xp:p:0' }]);
-    rows.push([{ text: '🪤 Tuzoqli debyutlar (JSON)', callback_data: 'xt:p:0' }]);
     markup = { reply_markup: { inline_keyboard: rows } };
     note += '\n\n🛠 Admin: /export — masala JSON eksporti';
     ensureAdminCommands(message.chat.id).catch(() => false);
@@ -387,7 +385,6 @@ function buildExportPanel(pageIndex = 0) {
   if (page > 0) nav.push({ text: '⬅️ Oldingi', callback_data: `xp:p:${page - 1}` });
   if (page < totalPages - 1) nav.push({ text: 'Keyingi ➡️', callback_data: `xp:p:${page + 1}` });
   if (nav.length) keyboard.push(nav);
-  keyboard.push([{ text: '🪤 Tuzoqli debyutlar (JSON)', callback_data: 'xt:p:0' }]);
   return { text: lines.join('\n'), reply_markup: { inline_keyboard: keyboard } };
 }
 
@@ -468,120 +465,6 @@ async function onExportCallback(query) {
   if (data.startsWith('xp:e:')) {
     await answerCallback(query.id, '📥 JSON tayyorlanmoqda…');
     await sendPuzzleExport(chatId, data.slice(5));
-    return;
-  }
-  await answerCallback(query.id, 'Noma’lum tugma.');
-}
-
-/* --- Admin: tuzoqli debyutlar (Opening Traps) JSON eksporti -------------- */
-
-const TRAP_PAGE_SIZE = 6;
-
-function buildTrapPanel(pageIndex = 0) {
-  const traps = allTraps();
-  const total = traps.length;
-  const totalPages = Math.max(1, Math.ceil(total / TRAP_PAGE_SIZE));
-  const page = Math.min(Math.max(0, Number(pageIndex) || 0), totalPages - 1);
-  const slice = traps.slice(page * TRAP_PAGE_SIZE, (page + 1) * TRAP_PAGE_SIZE);
-  const lines = [
-    '🪤 <b>Tuzoqli debyutlar (Opening Traps)</b>',
-    '',
-    `Jami: <b>${total}</b> ta tuzoq · Sahifa <b>${page + 1}/${totalPages}</b>`,
-    'Har bir JSON ichida tayyor <code>ttsScript</code> va <code>voiceText</code> bor.',
-    '',
-  ];
-  const keyboard = [];
-  slice.forEach((trap, i) => {
-    const side = trap.winnerSide === 'WHITE' ? 'Oq' : 'Qora';
-    lines.push(
-      `${page * TRAP_PAGE_SIZE + i + 1}. <code>${esc(trap.id)}</code> — ${esc(trap.name)} · ${side} yutadi · ${trap.line.length} yurish`,
-    );
-    keyboard.push([{ text: `📥 JSON olish · ${trap.id}`, callback_data: `xt:e:${trap.id}` }]);
-  });
-  const nav = [];
-  if (page > 0) nav.push({ text: '⬅️ Oldingi', callback_data: `xt:p:${page - 1}` });
-  if (page < totalPages - 1) nav.push({ text: 'Keyingi ➡️', callback_data: `xt:p:${page + 1}` });
-  if (nav.length) keyboard.push(nav);
-  return { text: lines.join('\n'), reply_markup: { inline_keyboard: keyboard } };
-}
-
-async function sendTrapDocument(chatId, id, json) {
-  const token = process.env.TELEGRAM_BOT_TOKEN || '';
-  if (!token) return { ok: false, error: 'no-token' };
-  try {
-    const form = new FormData();
-    form.append('chat_id', String(chatId));
-    form.append('caption', `🪤 ${id} — tuzoqli debyut JSON`);
-    form.append('document', new Blob([json], { type: 'application/json' }), `${id}.json`);
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
-      method: 'POST',
-      body: form,
-    });
-    const data = await res.json().catch(() => null);
-    return { ok: Boolean(data?.ok), data };
-  } catch (err) {
-    return { ok: false, error: String(err) };
-  }
-}
-
-async function sendTrapExport(chatId, rawId) {
-  const id = String(rawId ?? '').trim().split(/\s+/)[0] ?? '';
-  if (!id) {
-    const panel = buildTrapPanel(0);
-    await reply(chatId, panel.text, { reply_markup: panel.reply_markup });
-    return;
-  }
-  const trap = exportTrapJson(id);
-  if (!trap) {
-    await reply(chatId, `❌ Tuzoq topilmadi: <code>${esc(id)}</code>\n\nRo‘yxat: /start → «🪤 Tuzoqli debyutlar (JSON)»`);
-    return;
-  }
-  const json = JSON.stringify(trap, null, 2);
-  const escaped = json.replace(/[\\`]/g, '\\$&');
-  const block = '```json\n' + escaped + '\n```';
-  if (block.length <= 4000) {
-    const sent = await tgCall('sendMessage', {
-      chat_id: chatId,
-      text: block,
-      parse_mode: 'MarkdownV2',
-      disable_web_page_preview: true,
-    });
-    if (sent.ok) return;
-  }
-  const doc = await sendTrapDocument(chatId, trap.id, json);
-  if (!doc.ok) {
-    await reply(chatId, `⚠️ JSON yuborilmadi: <code>${esc(trap.id)}</code>`);
-  }
-}
-
-async function onTrapCallback(query) {
-  const chatId = query.message?.chat?.id ?? query.from?.id;
-  // Faqat adminlar: boshqa foydalanuvchilar tugmani ko‘rmaydi va javob olmaydi.
-  if (!isAdminUser(query.from)) {
-    await answerCallback(query.id, '⛔ Ruxsat yo‘q.', true);
-    return;
-  }
-  const data = String(query.data ?? '');
-  if (data.startsWith('xt:p:')) {
-    const panel = buildTrapPanel(Number(data.slice(5)));
-    await answerCallback(query.id, '');
-    if (query.message?.message_id) {
-      const edited = await tgCall('editMessageText', {
-        chat_id: chatId,
-        message_id: query.message.message_id,
-        text: panel.text,
-        parse_mode: 'HTML',
-        disable_web_page_preview: true,
-        reply_markup: panel.reply_markup,
-      });
-      if (edited.ok) return;
-    }
-    await reply(chatId, panel.text, { reply_markup: panel.reply_markup });
-    return;
-  }
-  if (data.startsWith('xt:e:')) {
-    await answerCallback(query.id, '📥 JSON tayyorlanmoqda…');
-    await sendTrapExport(chatId, data.slice(5));
     return;
   }
   await answerCallback(query.id, 'Noma’lum tugma.');
@@ -765,7 +648,6 @@ export default async function handler(req, res) {
     if (query.data.startsWith('ch:acc:')) await onChallengeAccept(query);
     else if (query.data.startsWith('pz:')) await onPuzzleAnswer(query);
     else if (query.data.startsWith('xp:')) await onExportCallback(query);
-    else if (query.data.startsWith('xt:')) await onTrapCallback(query);
     else await answerCallback(query.id, 'Noma’lum tugma.');
     res.status(200).json({ ok: true });
     return;
