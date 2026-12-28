@@ -56,7 +56,7 @@ const fail = (msg) => {
 
 if (!TOKEN) fail("TELEGRAM_BOT_TOKEN yo'q (@BotFather → /newbot).");
 if (!ADMIN_CHAT_ONLY) {
-  if (!WEBAPP) fail("TELEGRAM_WEBAPP_URL yo'q (masalan https://shashki-pro.vercel.app).");
+  if (!WEBAPP) fail("TELEGRAM_WEBAPP_URL yo'q (masalan https://checkers-go.vercel.app).");
   if (!WEBAPP.startsWith('https://')) fail("TELEGRAM_WEBAPP_URL https:// bilan boshlanishi shart.");
   if (!SECRET) fail("TELEGRAM_WEBHOOK_SECRET yo'q.");
 }
@@ -105,7 +105,7 @@ const SHORT_DESCRIPTION =
   'Rus shashkasi akademiyasi: 9 750+ partiya, 7 000 ta masala, debyutlar kutubxonasi va AI Ustoz';
 
 const DESCRIPTION = [
-  '♟️ Rus shashkasi akademiyasi — Shashki Pro.',
+  '♟️ Rus shashkasi akademiyasi — Checkers Go.',
   '',
   '9 750+ partiya, 7 000 ta masala, debyutlar kutubxonasi va AI Ustoz.',
   'Mashq qiling, o‘rganing va har bir partiyani tahlil qiling — hammasi bitta ilovada.',

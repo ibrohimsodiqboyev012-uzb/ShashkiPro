@@ -1,6 +1,6 @@
 {
-  "appId": "uz.shashki.pro",
-  "appName": "Shashki Pro",
+  "appId": "uz.checkers.go",
+  "appName": "Checkers Go",
   "webDir": "dist",
   "android": {
     "allowMixedContent": false

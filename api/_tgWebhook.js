@@ -44,7 +44,7 @@ import {
 import { ensureAdminCommands, ensureBotCommands, tgBotUsername, tgCall, verifyInitData } from './_tg.js';
 
 const START_TEXT = [
-  '♟️ <b>Shashki Pro</b> — rus shashkasi akademiyasi.',
+  '♟️ <b>Checkers Go</b> — rus shashkasi akademiyasi.',
   '',
   '<b>Qanday o‘ynaladi</b>',
   '1. Guruhda /play yozing — bot jang yaratadi.',
@@ -321,7 +321,7 @@ async function cmdTop(message) {
     });
     await reply(
       chat.id,
-      ['🏆 <b>Shashki Pro — Top-10</b>', '', ...(lines.length ? lines : ['Hali reytingli partiya yo‘q. /play bilan boshlang!'])].join('\n'),
+      ['🏆 <b>Checkers Go — Top-10</b>', '', ...(lines.length ? lines : ['Hali reytingli partiya yo‘q. /play bilan boshlang!'])].join('\n'),
     );
     return;
   }

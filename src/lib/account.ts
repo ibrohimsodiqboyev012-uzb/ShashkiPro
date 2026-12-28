@@ -228,7 +228,7 @@ export function telegramUser(): TgUser | null {
 }
 
 /** Bot nomi — referal havola uchun. */
-const BOT_USERNAME = 'ShashkiProbot';
+const BOT_USERNAME = 'CheckersGoBot';
 
 /**
  * Referal havola: `t.me/<bot>?start=ref_<telegram_id>`.
@@ -312,7 +312,7 @@ interface CachedPromoCode {
 }
 
 const DEFAULT_CACHED_CODES: CachedPromoCode[] = [
-  { code: 'SHASHKI2026', kind: 'pro', days: 7, percent: null, maxUses: 0, used: 0, expiresAt: null, active: true },
+  { code: 'CHECKERSGO2026', kind: 'pro', days: 7, percent: null, maxUses: 0, used: 0, expiresAt: null, active: true },
 ];
 
 /** Admin panel kodlarini localStorage'ga saqlaydi (TURSO bo'lmasa fallback). */
@@ -482,7 +482,7 @@ function telegramInitData(): string {
 
 function appLabel(): string {
   const ua = navigator.userAgent;
-  if (/ShashkiPro/i.test(ua)) return 'app';
+  if (/ShashkiPro|CheckersGo/i.test(ua)) return 'app';
   if (telegramInitData()) return 'telegram';
   return 'web';
 }

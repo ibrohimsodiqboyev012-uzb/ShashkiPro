@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path';
 
 const BASE = 'https://64.damki.net';
 const OUT = join('data', 'raw', 'damki');
-const UA = 'ShashkiPro puzzle bot';
+const UA = 'CheckersGo puzzle bot';
 const decoder = new TextDecoder('windows-1251');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

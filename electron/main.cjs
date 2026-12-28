@@ -235,7 +235,7 @@ app.whenReady().then(async () => {
     minWidth: 900,
     minHeight: 640,
     backgroundColor: '#0f1218',
-    title: 'Shashki Pro',
+    title: 'Checkers Go',
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false },
   });

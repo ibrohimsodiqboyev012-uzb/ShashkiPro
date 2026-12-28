@@ -26,7 +26,7 @@ WEBAPP="${WEBAPP%/}"
 fail() { echo "XATO: $1" >&2; exit 1; }
 
 [ -n "$TOKEN" ] || fail "TELEGRAM_BOT_TOKEN yo'q. @BotFather → /newbot → tokenni .env ga yozing."
-[ -n "$WEBAPP" ] || fail "TELEGRAM_WEBAPP_URL yo'q (masalan https://shashki-pro.vercel.app)."
+[ -n "$WEBAPP" ] || fail "TELEGRAM_WEBAPP_URL yo'q (masalan https://checkers-go.vercel.app)."
 case "$WEBAPP" in
   https://*) ;;
   *) fail "TELEGRAM_WEBAPP_URL https:// bilan boshlanishi shart (Telegram talabi)." ;;

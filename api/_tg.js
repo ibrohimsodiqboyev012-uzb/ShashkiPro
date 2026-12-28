@@ -72,7 +72,7 @@ export async function tgBotUsername() {
   const me = await tgCall('getMe');
   const name = me.ok ? String(me.data?.result?.username ?? '') : '';
   if (name) botUsername = name;
-  return name || 'ShashkiProbot';
+  return name || 'CheckersGoBot';
 }
 
 /**

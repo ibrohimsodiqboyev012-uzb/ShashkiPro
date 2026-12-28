@@ -21,7 +21,7 @@ export const REMINDER_SEND_MINUTE = 19 * 60;
 /** Kunlik eslatma matnlari — har kuni boshqasi yuboriladi. */
 export const REMINDER_TEXTS = [
   [
-    '♟ <b>Shashki Pro</b> — vaqt o‘yinga!',
+    '♟ <b>Checkers Go</b> — vaqt o‘yinga!',
     '',
     'Bugun shashka o‘ynab reytingingizni oshiring, kunlik masalani yeching va AI Ustoz bilan mashq qiling.',
     '',
@@ -63,7 +63,7 @@ export const REMINDER_TEXTS = [
     'Boshlash uchun tugmani bosing.',
   ].join('\n'),
   [
-    '♟ <b>Shashki Pro sizni o‘yinga chaqiradi!</b>',
+    '♟ <b>Checkers Go sizni o‘yinga chaqiradi!</b>',
     '',
     'Guruhda /play yozib do‘stlaringizni jangga chorlang yoki yangi masalalarni yeching.',
     '',
