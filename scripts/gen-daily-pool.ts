@@ -184,10 +184,10 @@ console.log(`jami: ${puzzles.length} masala (o'tkazib yuborildi: ${skipped}) -> 
 const OUT = join(ROOT, 'public', 'puzzles');
 mkdirSync(OUT, { recursive: true });
 
-const SIZE = 540;
-const CELL = 58;
-const BOARD = CELL * 8; // 464
-const PAD = (SIZE - BOARD) / 2; // 38
+const SIZE = 1080;
+const CELL = 116;
+const BOARD = CELL * 8; // 928
+const PAD = (SIZE - BOARD) / 2; // 76
 const C = {
   bg: '#140e09',
   frame: '#3a2819',
@@ -249,13 +249,13 @@ function boardSvg(fen: string): string {
   const coords: string[] = [];
   for (let file = 0; file < 8; file += 1) {
     coords.push(
-      `<text x="${file * CELL + CELL / 2}" y="${BOARD + 21}" fill="${C.coord}" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle">${FILES[file]}</text>`,
+      `<text x="${file * CELL + CELL / 2}" y="${BOARD + 42}" fill="${C.coord}" font-family="Arial, sans-serif" font-size="34" font-weight="700" text-anchor="middle">${FILES[file]}</text>`,
     );
   }
   for (let rank = 1; rank <= 8; rank += 1) {
     const row = 8 - rank;
     coords.push(
-      `<text x="-20" y="${row * CELL + CELL / 2 + 6}" fill="${C.coord}" font-family="Arial, sans-serif" font-size="17" font-weight="700" text-anchor="middle">${rank}</text>`,
+      `<text x="-40" y="${row * CELL + CELL / 2 + 12}" fill="${C.coord}" font-family="Arial, sans-serif" font-size="34" font-weight="700" text-anchor="middle">${rank}</text>`,
     );
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">
@@ -271,11 +271,11 @@ function boardSvg(fen: string): string {
       <stop offset="100%" stop-color="${C.blackDeep}"/>
     </radialGradient>
     <filter id="sh" x="-40%" y="-40%" width="180%" height="180%">
-      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity="0.4"/>
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#000" flood-opacity="0.4"/>
     </filter>
   </defs>
   <rect width="${SIZE}" height="${SIZE}" fill="${C.bg}"/>
-  <rect x="5" y="5" width="${SIZE - 10}" height="${SIZE - 10}" rx="13" fill="${C.frame}" stroke="${C.frameEdge}" stroke-width="3"/>
+  <rect x="10" y="10" width="${SIZE - 20}" height="${SIZE - 20}" rx="26" fill="${C.frame}" stroke="${C.frameEdge}" stroke-width="6"/>
   <g transform="translate(${PAD} ${PAD})">
     <g>${squares.join('')}</g>
     ${pieces.join('')}
@@ -290,7 +290,7 @@ for (const p of puzzles) {
   if (!FORCE_IMAGES && existsSync(target)) continue;
   const svg = boardSvg(p.fen);
   await sharp(Buffer.from(svg))
-    .png({ compressionLevel: 9, palette: true, quality: 70, effort: 7 })
+    .png({ compressionLevel: 9, palette: true, quality: 80, effort: 5 })
     .toFile(target);
   images += 1;
   if (images % 300 === 0) console.log(`rasm: ${images} ta yasaldi`);

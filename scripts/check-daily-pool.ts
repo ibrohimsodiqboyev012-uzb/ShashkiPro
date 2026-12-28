@@ -106,7 +106,7 @@ for (const p of PUZZLES as BotPuzzle[]) {
   try {
     const img = sharp(file);
     const meta = await img.metadata();
-    if (meta.width !== 540 || meta.height !== 540) {
+    if (meta.width !== 1080 || meta.height !== 1080) {
       problems.push(`${id}: rasm o'lchami ${meta.width}x${meta.height}`);
       continue;
     }
@@ -117,8 +117,8 @@ for (const p of PUZZLES as BotPuzzle[]) {
       return [raw.data[i], raw.data[i + 1], raw.data[i + 2]] as [number, number, number];
     };
     const pos = parseFen(p.fen);
-    const CELL = 58;
-    const PAD = 38;
+    const CELL = 116;
+    const PAD = 76;
     const lumAt = (x: number, y: number) => {
       const [r, g, b] = at(x, y);
       return 0.299 * r + 0.587 * g + 0.114 * b;
@@ -131,14 +131,14 @@ for (const p of PUZZLES as BotPuzzle[]) {
         const cy = PAD + row * CELL + CELL / 2;
         // Dona tanasi (tojdan tashqarida) — markazdan 19 px uzoqda 4 nuqta.
         const body = [
-          lumAt(cx - 14, cy - 14),
-          lumAt(cx + 14, cy - 14),
-          lumAt(cx - 14, cy + 14),
-          lumAt(cx + 14, cy + 14),
+          lumAt(cx - 28, cy - 28),
+          lumAt(cx + 28, cy - 28),
+          lumAt(cx - 28, cy + 28),
+          lumAt(cx + 28, cy + 28),
         ];
         const bodyAvg = body.reduce((a, b) => a + b, 0) / body.length;
         // Dona chegarasi (rim) — markazdan ~24 px uzoqda.
-        const rim = Math.min(lumAt(cx - 17, cy - 17), lumAt(cx + 17, cy - 17), lumAt(cx - 17, cy + 17), lumAt(cx + 17, cy + 17));
+        const rim = Math.min(lumAt(cx - 34, cy - 34), lumAt(cx + 34, cy - 34), lumAt(cx - 34, cy + 34), lumAt(cx + 34, cy + 34));
         let seen: 'white' | 'black' | 'empty';
         if (bodyAvg < 85) seen = 'black';
         else if (bodyAvg > 195 && rim < 175) seen = 'white';
