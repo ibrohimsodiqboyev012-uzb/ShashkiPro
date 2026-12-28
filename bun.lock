@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "checkers-go",
+      "name": "shashki-pro",
       "dependencies": {
         "react": "^18.3.1",
         "react-dom": "^18.3.1",

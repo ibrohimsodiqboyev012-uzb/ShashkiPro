@@ -33,10 +33,10 @@ APK ichiga Gemini kaliti YOZILMAYDI — ilova serverga murojaat qiladi, shuning
 uchun manzil kerak. Ikki yo'l bor:
 
   1) .env fayliga yozib qo'ying:
-       COACH_API=https://checkers-go.vercel.app/api/coach
+       COACH_API=https://shashki-pro.vercel.app/api/coach
 
   2) yoki bir martalik:
-       COACH_API=https://checkers-go.vercel.app/api/coach bash scripts/build-apk.sh
+       COACH_API=https://shashki-pro.vercel.app/api/coach bash scripts/build-apk.sh
 
 Server hali deploy qilinmagan bo'lsa: avval Vercel'ga chiqaring (api/coach.js),
 keyin APK yig'ing.
@@ -80,7 +80,7 @@ echo "5/5  zipalign + sign"
 JAVA_HOME="$JAVA_HOME" MSYS2_ARG_CONV_EXCL='*' \
   "$ANDROID_HOME/build-tools/35.0.0/apksigner.bat" sign \
   --ks "$KEYSTORE" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
-  --out "$(cygpath -w "$OUT/CheckersGo-1.0.0.apk")" "$(cygpath -w "$OUT/aligned.apk")"
-cp "$OUT/CheckersGo-1.0.0.apk" "$ROOT/release/CheckersGo-1.0.0.apk"
+  --out "$(cygpath -w "$OUT/ShashkiPro-1.0.0.apk")" "$(cygpath -w "$OUT/aligned.apk")"
+cp "$OUT/ShashkiPro-1.0.0.apk" "$ROOT/release/ShashkiPro-1.0.0.apk"
 
-echo "done: release/CheckersGo-1.0.0.apk"
+echo "done: release/ShashkiPro-1.0.0.apk"

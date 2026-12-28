@@ -80,7 +80,7 @@ export function Tournament({ onClose, onPlay }: Props) {
   };
 
   return (
-    <Panel title="🏟 CHECKERS GO ARENA" onClose={onClose} wide>
+    <Panel title="🏟 SHASHKIPRO ARENA" onClose={onClose} wide>
       {loading ? <p className="tiny muted">Yuklanmoqda…</p> : null}
 
       {info ? (

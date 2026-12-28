@@ -51,7 +51,7 @@ export default async function handler(req, res) {
   const who = `${displayName}${handle ? ` (${handle})` : ''}${tgId ? ` [id ${tgId}]` : ''}`;
 
   const lines = [
-    '💬 Yangi izoh — Checkers Go',
+    '💬 Yangi izoh — Shashki Pro',
     '',
     `👤 Kim: ${displayName}${handle ? ` — ${handle}` : ''}`,
     tgId ? `🆔 Telegram id: ${tgId}` : null,

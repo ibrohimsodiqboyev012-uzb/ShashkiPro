@@ -1,5 +1,5 @@
 {
-  "name": "checkers-go",
+  "name": "shashki-pro",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -17,8 +17,8 @@
     "icons": "node scripts/gen-icons.mjs"
   },
   "build": {
-    "appId": "uz.checkers.go",
-    "productName": "Checkers Go",
+    "appId": "uz.shashki.pro",
+    "productName": "Shashki Pro",
     "directories": {
       "output": "release"
     },

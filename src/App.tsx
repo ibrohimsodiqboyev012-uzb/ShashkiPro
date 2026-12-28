@@ -236,7 +236,7 @@ export default function App() {
             </svg>
           </div>
           <div className="brand-text">
-            <h1>Checkers Go</h1>
+            <h1>Shashki Pro</h1>
             <p>Rus shashkasi akademiyasi</p>
           </div>
         </div>

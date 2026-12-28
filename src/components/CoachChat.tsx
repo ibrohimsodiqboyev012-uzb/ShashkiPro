@@ -217,7 +217,7 @@ export function CoachChat({ engine, live, openings, side, onArrow, onClose }: Pr
           <div className="coach-title">
             <b>Ustoz AI</b>
             <span className="dot on" />
-            <span className="tiny muted">Checkers Go murabbiyi</span>
+            <span className="tiny muted">Shashki Pro murabbiyi</span>
           </div>
           <button className="btn btn-mini" onClick={onClose}>
             ×

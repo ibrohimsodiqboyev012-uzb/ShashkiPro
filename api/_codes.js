@@ -28,7 +28,7 @@ export function dbLastError() {
 /** Doimiy standart kodlar (baza bo'lsa ham, bo'lmasa ham ishlaydi). */
 const DEFAULT_CODES = [
   {
-    code: 'CHECKERSGO2026',
+    code: 'SHASHKI2026',
     kind: 'pro',
     days: 7,
     percent: null,

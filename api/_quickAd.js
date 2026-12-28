@@ -26,7 +26,7 @@ export function seekText(room) {
     `⭐ Reyting: <b>${Number(room.white_elo) || 1000}</b>`,
     `⏱ ${timeLabel(room)}`,
     '',
-    '♟ <b>Checkers Go</b> — tez o‘yin. Raqib bo‘lish uchun tugmani bosing.',
+    '♟ <b>Shashki Pro</b> — tez o‘yin. Raqib bo‘lish uchun tugmani bosing.',
   ].join('\n');
 }
 

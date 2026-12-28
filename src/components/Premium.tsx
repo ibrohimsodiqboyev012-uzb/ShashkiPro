@@ -1,7 +1,7 @@
 import { Panel } from './Panel';
 import { PLANS, useAccount } from '../lib/account';
 
-const ADMIN_TG = 'CheckersGoAdmin';
+const ADMIN_TG = 'ShashkiProAdmin';
 
 const planLabel = (days: number) =>
   days === 365 ? '1 yillik' : `${days} kunlik`;

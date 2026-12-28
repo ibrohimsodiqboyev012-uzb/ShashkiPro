@@ -1,5 +1,5 @@
 /**
- * Haftalik "CheckersGo Arena" turnirlari.
+ * Haftalik "ShashkiPro Arena" turnirlari.
  *
  * Arena qoidalari:
  *   • g'alaba +3 ochko, durang +1, mag'lubiyat 0;
@@ -139,7 +139,7 @@ export async function listTournaments(limit = 20) {
 }
 
 export async function createTournament({ id: customId, name, startsAt, durationMin, prizeElo, prizeTitle, createdBy }) {
-  const cleanName = String(name ?? '').trim().slice(0, 80) || 'CheckersGo Arena';
+  const cleanName = String(name ?? '').trim().slice(0, 80) || 'ShashkiPro Arena';
   const when = Date.parse(String(startsAt ?? ''));
   if (!Number.isFinite(when)) return { ok: false, error: 'time', message: 'Boshlanish vaqti noto‘g‘ri.' };
   const duration = Math.max(5, Math.min(24 * 60, Math.round(Number(durationMin) || 60)));

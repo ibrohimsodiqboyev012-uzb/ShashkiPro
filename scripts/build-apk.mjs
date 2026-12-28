@@ -8,7 +8,7 @@
  *   3) cap sync android
  *   4) android loyihasini qisqa yo'lga (C:\apkbuild) ko'chirish
  *   5) gradlew.bat assembleRelease
- *   6) zipalign + apksigner → release/CheckersGo-1.0.0.apk
+ *   6) zipalign + apksigner → release/ShashkiPro-1.0.0.apk
  */
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -23,7 +23,7 @@ const BUILD = 'C:\\apkbuild\\shashki';
 const OUT = 'C:\\apkbuild\\out';
 const KEYSTORE = join(ROOT, '.android-keys', 'shashki-release.jks');
 const PASS = 'shashki2026';
-const OUT_APK = join(OUT, 'CheckersGo-1.0.0.apk');
+const OUT_APK = join(OUT, 'ShashkiPro-1.0.0.apk');
 
 function readEnv() {
   const out = {};
@@ -54,7 +54,7 @@ const env = { ...readEnv(), ...process.env };
 const COACH_API = (env.COACH_API || '').trim().replace(/\/+$/, '');
 if (!COACH_API) {
   console.error(`XATO: COACH_API berilmagan. .env ga yozing, masalan:
-  COACH_API=https://checkers-go.vercel.app/api/coach`);
+  COACH_API=https://shashki-pro.vercel.app/api/coach`);
   process.exit(1);
 }
 
@@ -159,11 +159,11 @@ run('6/6  apksigner', join(BUILD_TOOLS, 'apksigner.bat'), [
 
 try {
   mkdirSync(join(ROOT, 'release'), { recursive: true });
-  cpSync(OUT_APK, join(ROOT, 'release', 'CheckersGo-1.0.0.apk'));
+  cpSync(OUT_APK, join(ROOT, 'release', 'ShashkiPro-1.0.0.apk'));
 } catch (err) {
   console.error(`XATO: APK ni release/ ga ko‘chirishda xatolik: ${err.message}`);
   process.exit(1);
 }
 
-const finalApk = join(ROOT, 'release', 'CheckersGo-1.0.0.apk');
+const finalApk = join(ROOT, 'release', 'ShashkiPro-1.0.0.apk');
 console.log(`\ndone: ${finalApk} (${(statSync(finalApk).size / 1024 / 1024).toFixed(2)} MB)`);

@@ -41,7 +41,7 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
   /** Referal havolani Telegram ulashish oynasida ochadi. */
   const shareReferral = () => {
     if (!refLink) return;
-    const text = 'Checkers Go — rus shashkasi. Havola orqali kiring: birinchi partiyadan keyin ikkalamizga tanga beriladi.';
+    const text = 'Shashki Pro — rus shashkasi. Havola orqali kiring: birinchi partiyadan keyin ikkalamizga tanga beriladi.';
     const url = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent(text)}`;
     try {
       const tg = (window as unknown as {

@@ -135,7 +135,7 @@ export function Admin({ onClose, onCombos, onReels }: { onClose: () => void; onC
   const [expiresInDays, setExpiresInDays] = useState('30');
   const [customCode, setCustomCode] = useState('');
   const [tournaments, setTournaments] = useState<TournamentRow[]>([]);
-  const [tName, setTName] = useState('CheckersGo Arena');
+  const [tName, setTName] = useState('ShashkiPro Arena');
   const [tStart, setTStart] = useState(() => toLocalInput(Date.now() + 3_600_000));
   const [tDuration, setTDuration] = useState('60');
   const [tPrize, setTPrize] = useState('50');
