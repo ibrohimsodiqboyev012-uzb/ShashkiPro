@@ -516,7 +516,7 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
   /** Xona havolasini do'stga yoki guruhga Telegram orqali ulashadi. */
   const shareRoom = () => {
     if (!room) return;
-    const link = `https://t.me/ShashkiProbot?startapp=room_${room.id}`;
+    const link = `https://t.me/ShashkiProbot/app?startapp=room_${room.id}`;
     const text = `♟ Shashki Pro — men bilan shashka o‘ynang! Xona kodi: ${room.id}`;
     const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
     const tg = (

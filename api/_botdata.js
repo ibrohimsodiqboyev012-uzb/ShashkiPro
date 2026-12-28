@@ -787,8 +787,9 @@ export async function ensureDailyPuzzle(chatId, now = Date.now()) {
 
 /** Mini App havolasi (startapp parametri bilan). */
 export async function botStartApp(param) {
-  const username = await tgBotUsername();
-  return `https://t.me/${username}?startapp=${encodeURIComponent(param)}`;
+  const shortName = String(process.env.TELEGRAM_WEBAPP_SHORT_NAME || '').trim().replace(/\/+$/, '');
+  const base = shortName || `https://t.me/${await tgBotUsername()}/app`;
+  return `${base}?startapp=${encodeURIComponent(param)}`;
 }
 
 /** Mini App havolasi: bot ichida o'yin xonasini ochadi (startapp). */
