@@ -172,10 +172,16 @@ export function Play({
     setThinking(true);
     const cfg = LEVELS[level - 1];
     const started = performance.now();
+    // Urish majburiy bo‘lsa, bot o‘ylab turmaydi — zarbni darhol oladi.
+    const legal = legalMoves(current);
+    const forcedCapture = legal.length > 0 && legal.every((m) => m.caps.length > 0);
+    const timeMs = forcedCapture ? Math.min(cfg.timeMs, 120) : cfg.timeMs;
     engine
-      .analyze(fen, cfg.depth, cfg.timeMs, cfg.weak)
+      .analyze(fen, cfg.depth, timeMs, forcedCapture ? 0 : cfg.weak)
       .then(async (res) => {
-        const wait = Math.max(0, (cfg.minMs ?? 600) - (performance.now() - started));
+        const wait = forcedCapture
+          ? 0
+          : Math.max(0, (cfg.minMs ?? 600) - (performance.now() - started));
         if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
         if (cancelled) return;
         const move = res.move ? parseMove(current, res.move) : null;

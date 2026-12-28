@@ -4,7 +4,6 @@
  * Baza: Turso (`TURSO_*`). Baza bo'lmasa ma'lumot xotirada saqlanadi — o'sha
  * server nusxasi ishlaguncha. Kunlik masalalar ro'yxati `api/_puzzles.js` da.
  */
-import crypto from 'node:crypto';
 import { nextElo } from './_elo.js';
 import { PUZZLE_POLLS } from './_puzzlepoll.js';
 import { ensureSchema, sql, storeReady } from './_store.js';
@@ -152,7 +151,6 @@ async function db() {
       [new Date().toISOString()],
     );
   }
-  if (groups.ok && puzzles.ok) await seedPuzzles();
   schemaDone =
     groups.ok &&
     players.ok &&
@@ -164,18 +162,6 @@ async function db() {
     polls.ok &&
     reminders.ok;
   return schemaDone;
-}
-
-/** Barcha masalalarni bir so'rovda bazaga yozadi (mavjudini yangilaydi). */
-async function seedPuzzles() {
-  const marks = PUZZLES.map(() => '(?, ?, ?, ?, ?)').join(', ');
-  const args = [];
-  for (const p of PUZZLES) args.push(p.id, p.fen, p.best, p.theme, JSON.stringify(p.options));
-  await sql(
-    `INSERT INTO tg_puzzles (id, fen, best, theme, options) VALUES ${marks}
-     ON CONFLICT(id) DO UPDATE SET fen=excluded.fen, best=excluded.best, theme=excluded.theme, options=excluded.options`,
-    args,
-  );
 }
 
 /* --- Guruhlar ------------------------------------------------------------- */
@@ -421,14 +407,41 @@ export async function announceChallengeResult(room) {
 
 /* --- Masalalar ------------------------------------------------------------ */
 
+/** Kunlik masala vaqtlari (Toshkent): 09:00, 13:00, 18:00. */
+export const DAILY_SLOTS = [
+  { slot: 0, hour: 9 },
+  { slot: 1, hour: 13 },
+  { slot: 2, hour: 18 },
+];
+
+/** Kunlik masala ketma-ketligining boshlanish sanasi (UTC). */
+const DAILY_EPOCH_MS = Date.UTC(2026, 0, 1);
+
 /**
- * Bugungi masala (Toshkent sanasi bo'yicha): sanadan olingan tasodifiy tanlov.
- * Barcha guruhlar o'sha kuni bir xil masalani oladi.
+ * Navbatdagi masala indeksi: har bir yuborishda indeks aynan 1 taga oshadi.
+ * Shuning uchun baza tugaguncha (2548 ta yuborish ≈ 849 kun) birorta masala
+ * takrorlanmaydi; keyin yana boshidan aylanadi.
  */
-export function dailyPuzzle(date = tashkentDate()) {
-  const digest = crypto.createHash('sha256').update(`shashki-daily:${date}`).digest();
-  const index = digest.readUInt32BE(0) % PUZZLES.length;
-  return PUZZLES[index];
+export function dailyIndex(date = tashkentDate(), slot = 0) {
+  const dayNumber = Math.floor((Date.parse(`${date}T00:00:00Z`) - DAILY_EPOCH_MS) / 86_400_000) || 0;
+  const slotNumber = Math.max(0, Math.min(DAILY_SLOTS.length - 1, Number(slot) || 0));
+  const raw = dayNumber * DAILY_SLOTS.length + slotNumber;
+  return ((raw % PUZZLES.length) + PUZZLES.length) % PUZZLES.length;
+}
+
+/**
+ * Kunlik masala (Toshkent sanasi va vaqt sloti bo'yicha).
+ * Barcha guruhlar o'sha vaqtda bir xil masalani oladi va u takrorlanmaydi.
+ */
+export function dailyPuzzle(date = tashkentDate(), slot = 0) {
+  return PUZZLES[dailyIndex(date, slot)];
+}
+
+/** Hozirgi Toshkent vaqti bo'yicha yuborilishi kerak bo'lgan slotlar. */
+export function dailySlotsDue(now = Date.now()) {
+  const local = new Date(now + TASHKENT_OFFSET_MS);
+  const localMinute = local.getUTCHours() * 60 + local.getUTCMinutes();
+  return DAILY_SLOTS.filter((s) => localMinute >= s.hour * 60);
 }
 
 export function puzzleById(id) {
@@ -464,13 +477,24 @@ export function puzzleBoard(fen) {
   return lines.join('\n');
 }
 
+/** Masalada qaysi tomon yurishi (FEN boshi: `W:` yoki `B:`). */
+export function puzzleSide(puzzle) {
+  return /^B:/i.test(String(puzzle?.fen ?? '').trim()) ? 'black' : 'white';
+}
+
 /** So'rovnoma (poll) savoli. */
+export function puzzleQuestion(puzzle) {
+  return `${puzzleSide(puzzle) === 'black' ? 'Qoralar' : 'Oqlar'} uchun eng kuchli 1-yurishni toping:`;
+}
+
+/** Eski nom (moslik uchun). */
 export const PUZZLE_QUESTION = 'Oqlar uchun eng kuchli 1-yurishni toping:';
 
-/** Masala rasmi manzili (statik PNG). Manzil yo'q bo'lsa — bo'sh satr. */
+/** Masala rasmi manzili (barcha masalalarning rasmi bor). */
 export function puzzlePhotoUrl(puzzleId) {
   const base = String(process.env.TELEGRAM_WEBAPP_URL || '').trim().replace(/\/+$/, '');
-  return base ? `${base}/puzzles/${puzzleId}.png` : '';
+  const id = String(puzzleId ?? '').trim();
+  return base && id ? `${base}/puzzles/${encodeURIComponent(id)}.png` : '';
 }
 
 /** Masalaning to'g'ri birinchi yurishi (quiz varianti). */
@@ -564,24 +588,32 @@ export async function recordPuzzleAnswer({ key, chatId, userId, choice, correct 
   return { already: false, rank };
 }
 
-/** Kunlik masala shu guruhga yuborilganmi. */
-export async function dailySent(chatId, day) {
-  if (await db()) {
-    const res = await sql('SELECT message_id FROM tg_daily WHERE chat_id = ? AND day = ?', [String(chatId), day]);
-    return Boolean(res.ok && res.rows.length);
-  }
-  return mem.daily.has(`${chatId}:${day}`);
+/** `tg_daily` kaliti: 09:00 sloti eski ko'rinishda (faqat sana), qolganlari `sana#slot`. */
+function dailyRowKey(day, slot = 0) {
+  const s = Number(slot) || 0;
+  return s === 0 ? String(day) : `${day}#${s}`;
 }
 
-export async function markDailySent(chatId, day, puzzleId, messageId) {
+/** Kunlik masala shu guruhga shu vaqtda yuborilganmi. */
+export async function dailySent(chatId, day, slot = 0) {
+  const rowKey = dailyRowKey(day, slot);
+  if (await db()) {
+    const res = await sql('SELECT message_id FROM tg_daily WHERE chat_id = ? AND day = ?', [String(chatId), rowKey]);
+    return Boolean(res.ok && res.rows.length);
+  }
+  return mem.daily.has(`${chatId}:${rowKey}`);
+}
+
+export async function markDailySent(chatId, day, puzzleId, messageId, slot = 0) {
+  const rowKey = dailyRowKey(day, slot);
   if (await db()) {
     await sql(
       `INSERT OR REPLACE INTO tg_daily (chat_id, day, puzzle_id, message_id, sent_at) VALUES (?, ?, ?, ?, ?)`,
-      [String(chatId), day, puzzleId, Number(messageId) || null, new Date().toISOString()],
+      [String(chatId), rowKey, puzzleId, Number(messageId) || null, new Date().toISOString()],
     );
     return;
   }
-  mem.daily.set(`${chatId}:${day}`, { chatId: String(chatId), day, puzzleId, messageId });
+  mem.daily.set(`${chatId}:${rowKey}`, { chatId: String(chatId), day: rowKey, puzzleId, messageId });
 }
 
 /** Foydalanuvchi ismlari (`tg_users` dan). */
@@ -617,11 +649,12 @@ export async function recentUsers(limit = 200) {
  * javob qilib quiz so'rovnomasi. Cron (`api/tg/cron.js`) chaqiradi, shuningdek
  * cron ishlamay qolsa, guruhdagi birinchi xabarda zaxira sifatida chaqiriladi.
  */
-export async function sendPuzzle(chatId, { date = tashkentDate() } = {}) {
-  const puzzle = dailyPuzzle(date);
+export async function sendPuzzle(chatId, { date = tashkentDate(), slot = 0 } = {}) {
+  const puzzle = dailyPuzzle(date, slot);
   const key = dailyKey(date, puzzle.id);
+  const sideName = puzzleSide(puzzle) === 'black' ? 'Qoralar' : 'Oqlar';
   const caption = [
-    '🧩 <b>KUN MASALASI: Oqlar boshlaydi va yutadi!</b>',
+    `🧩 <b>KUN MASALASI: ${sideName} boshlaydi va yutadi!</b>`,
     `<i>Mavzu: ${esc(puzzle.theme)}</i>`,
   ].join('\n');
 
@@ -652,7 +685,7 @@ export async function sendPuzzle(chatId, { date = tashkentDate() } = {}) {
   const poll = puzzlePoll(puzzle);
   const asked = await tgCall('sendPoll', {
     chat_id: chatId,
-    question: PUZZLE_QUESTION,
+    question: puzzleQuestion(puzzle),
     options: poll.options,
     type: 'quiz',
     correct_option_id: Math.max(0, poll.correct),
@@ -681,17 +714,23 @@ export const DAILY_SEND_MINUTE = 9 * 60;
 
 /**
  * Cron ishlamay qolsa ham kunlik masala yetib borishini ta'minlaydi.
- * Faqat 09:00 (Toshkent) dan keyin va kuniga bir marta yuboradi.
+ * 09:00, 13:00 va 18:00 (Toshkent) dan keyin, har bir slot uchun bir marta yuboradi.
  */
 export async function ensureDailyPuzzle(chatId, now = Date.now()) {
   const date = tashkentDate(now);
-  const local = new Date(now + TASHKENT_OFFSET_MS);
-  const localMinute = local.getUTCHours() * 60 + local.getUTCMinutes();
-  if (localMinute < DAILY_SEND_MINUTE) return { ok: false, reason: 'early' };
-  if (await dailySent(chatId, date)) return { ok: false, reason: 'already-sent' };
-  const result = await sendPuzzle(chatId, { date });
-  if (result.ok) await markDailySent(chatId, date, result.puzzle.id, result.messageId);
-  return result;
+  const due = dailySlotsDue(now);
+  if (!due.length) return { ok: false, reason: 'early' };
+  let count = 0;
+  for (const { slot } of due) {
+    if (await dailySent(chatId, date, slot)) continue;
+    const result = await sendPuzzle(chatId, { date, slot });
+    if (result.ok) {
+      count += 1;
+      await markDailySent(chatId, date, result.puzzle.id, result.messageId, slot);
+    }
+  }
+  if (!count) return { ok: false, reason: 'already-sent' };
+  return { ok: true, sent: count };
 }
 
 /** Mini App havolasi (startapp parametri bilan). */

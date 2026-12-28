@@ -248,6 +248,84 @@ export function Admin({ onClose, onCombos, onReels }: { onClose: () => void; onC
         </button>
       </div>
       <div className="acct-sec">
+        <h4>🏟 Turnir yaratish ({tournaments.length})</h4>
+        <div className="admin-grid">
+          <label className="admin-field">
+            <span className="tiny muted">Nomi</span>
+            <input
+              className="acct-input"
+              value={tName}
+              maxLength={80}
+              onChange={(e) => setTName(e.target.value)}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Boshlanish vaqti</span>
+            <input
+              className="acct-input"
+              type="datetime-local"
+              value={tStart}
+              onChange={(e) => setTStart(e.target.value)}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Davomiyligi, daqiqa</span>
+            <input
+              className="acct-input"
+              inputMode="numeric"
+              value={tDuration}
+              onChange={(e) => setTDuration(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Mukofot ELO (1-o‘rin)</span>
+            <input
+              className="acct-input"
+              inputMode="numeric"
+              value={tPrize}
+              onChange={(e) => setTPrize(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Mukofot unvoni (nishon)</span>
+            <input
+              className="acct-input"
+              value={tTitle}
+              maxLength={40}
+              onChange={(e) => setTTitle(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="row">
+          <button className="btn btn-primary" onClick={() => void createTournament()} disabled={busy}>
+            {busy ? 'Yaratilmoqda…' : 'Turnir yaratish'}
+          </button>
+          <button className="btn btn-mini" onClick={() => void loadTournaments()}>
+            Yangilash
+          </button>
+        </div>
+        <div className="admin-list" style={{ marginTop: 10 }}>
+          {tournaments.map((row) => (
+            <div className="admin-row" key={row.id}>
+              <div className="admin-row-main">
+                <b>{row.name}</b>
+                <span className="tiny muted">
+                  {new Date(row.startsAt).toLocaleString('uz-UZ', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}{' '}
+                  · {row.durationMin} daq · +{row.prizeElo} ELO · {row.finishedAt ? 'tugagan' : 'reja'}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="tiny muted">Har yakshanba 21:00 (Toshkent) da «Hafta Chempioni Kubogi» o‘zi yaratiladi.</p>
+      </div>
+
+      <div className="acct-sec">
         <h4>Yangi promokod</h4>
         <div className="admin-tabs">
           <button className={`btn btn-mini ${kind === 'pro' ? 'btn-primary' : ''}`} onClick={() => setKind('pro')}>
@@ -365,84 +443,6 @@ export function Admin({ onClose, onCombos, onReels }: { onClose: () => void; onC
             </div>
           ))}
         </div>
-      </div>
-
-      <div className="acct-sec">
-        <h4>🏟 Turnir yaratish ({tournaments.length})</h4>
-        <div className="admin-grid">
-          <label className="admin-field">
-            <span className="tiny muted">Nomi</span>
-            <input
-              className="acct-input"
-              value={tName}
-              maxLength={80}
-              onChange={(e) => setTName(e.target.value)}
-            />
-          </label>
-          <label className="admin-field">
-            <span className="tiny muted">Boshlanish vaqti</span>
-            <input
-              className="acct-input"
-              type="datetime-local"
-              value={tStart}
-              onChange={(e) => setTStart(e.target.value)}
-            />
-          </label>
-          <label className="admin-field">
-            <span className="tiny muted">Davomiyligi, daqiqa</span>
-            <input
-              className="acct-input"
-              inputMode="numeric"
-              value={tDuration}
-              onChange={(e) => setTDuration(e.target.value.replace(/\D/g, ''))}
-            />
-          </label>
-          <label className="admin-field">
-            <span className="tiny muted">Mukofot ELO (1-o‘rin)</span>
-            <input
-              className="acct-input"
-              inputMode="numeric"
-              value={tPrize}
-              onChange={(e) => setTPrize(e.target.value.replace(/\D/g, ''))}
-            />
-          </label>
-          <label className="admin-field">
-            <span className="tiny muted">Mukofot unvoni (nishon)</span>
-            <input
-              className="acct-input"
-              value={tTitle}
-              maxLength={40}
-              onChange={(e) => setTTitle(e.target.value)}
-            />
-          </label>
-        </div>
-        <div className="row">
-          <button className="btn btn-primary" onClick={() => void createTournament()} disabled={busy}>
-            {busy ? 'Yaratilmoqda…' : 'Turnir yaratish'}
-          </button>
-          <button className="btn btn-mini" onClick={() => void loadTournaments()}>
-            Yangilash
-          </button>
-        </div>
-        <div className="admin-list" style={{ marginTop: 10 }}>
-          {tournaments.map((row) => (
-            <div className="admin-row" key={row.id}>
-              <div className="admin-row-main">
-                <b>{row.name}</b>
-                <span className="tiny muted">
-                  {new Date(row.startsAt).toLocaleString('uz-UZ', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}{' '}
-                  · {row.durationMin} daq · +{row.prizeElo} ELO · {row.finishedAt ? 'tugagan' : 'reja'}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="tiny muted">Har yakshanba 21:00 (Toshkent) da «Hafta Chempioni Kubogi» o‘zi yaratiladi.</p>
       </div>
 
       <span className="tiny muted">

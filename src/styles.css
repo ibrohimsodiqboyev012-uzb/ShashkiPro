@@ -3204,7 +3204,6 @@ textarea.acct-input {
 
 .stage-pvp {
   display: block;
-  padding-top: 14px;
 }
 
 .pvp-lobby {
@@ -4276,10 +4275,6 @@ html[data-skin='neon'] .piece-black .crown {
   padding-top: calc(8px + var(--safe-top));
 }
 
-.app.is-game .topbar {
-  min-height: 52px;
-}
-
 /* Taxta sahifalarida yuqori panel bitta qator: ☰ va tangalar. */
 .topbar-leading {
   display: flex;
@@ -4299,29 +4294,32 @@ html[data-skin='neon'] .piece-black .crown {
   border-radius: 999px;
 }
 
-.app.is-game .topbar {
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 8px;
-  /* Balandlik avtomatik: to‘liq ekranda Telegram panelining masofasi qo‘shiladi. */
-  height: auto;
-  padding: calc(6px + var(--safe-top)) 10px 6px;
-}
+/* Telefonda hamma bo‘limda bitta ixcham yuqori panel: ☰ va tangalar. */
+@media (max-width: 900px) {
+  .topbar {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 8px;
+    height: auto;
+    padding: calc(6px + var(--safe-top)) 10px 6px;
+  }
 
-.app.is-game .brand,
-.app.is-game .nav-scroll,
-.app.is-game .topbar-stats,
-.app.is-game .hbtn {
-  display: none;
-}
+  .topbar .brand,
+  .topbar .nav-scroll,
+  .topbar .topbar-stats,
+  .topbar .hbtn,
+  .topbar .hdr-actions {
+    display: none;
+  }
 
-.app.is-game .hdr-actions {
-  display: none;
-}
+  .topbar > .wallet-balance {
+    padding: 5px 12px;
+    font-size: 13px;
+  }
 
-.app.is-game .wallet-balance {
-  padding: 5px 12px;
-  font-size: 13px;
+  .app.is-game .stage {
+    padding: 6px;
+  }
 }
 
 /* ☰ tugmasi: menyu (va Profil) hamma sahifada shu yerdan ochiladi. */
@@ -4426,8 +4424,15 @@ html[data-skin='neon'] .piece-black .crown {
 .app.is-game .stage {
   flex: 1 1 0;
   min-height: 0;
-  padding: 6px;
+  padding: 14px 18px 18px;
   overflow: hidden;
+}
+
+/* Kompyuterda to‘liq yuqori panel taxta o‘lchovidan joy oladi. */
+@media (min-width: 901px) {
+  .app.is-game {
+    --fit-board: min(94vw, calc(100dvh - 380px - var(--safe-top)));
+  }
 }
 
 /* PVP lobbisi, TV ro‘yxati va erkin doska skroll bo‘lishi mumkin. */
