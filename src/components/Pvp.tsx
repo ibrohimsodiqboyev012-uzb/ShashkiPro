@@ -21,6 +21,7 @@ import {
   clockText,
   createRoom,
   declineDraw,
+  fetchOnline,
   fetchRating,
   joinRoom,
   leaveRoom,
@@ -29,6 +30,7 @@ import {
   resignRoom,
   roomState,
   sendMove,
+  type PvpOnlineRow,
   type PvpRoom,
   type TimeControl,
 } from '../lib/pvp';
@@ -118,6 +120,7 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
   const [drawNote, setDrawNote] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState<{ waiting: PvpOnlineRow[]; live: number }>({ waiting: [], live: 0 });
   const [minutes, setMinutes] = useState('5');
   const [inc, setInc] = useState('3');
   const [joinCode, setJoinCode] = useState('');
@@ -175,6 +178,22 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
       else setNote(res.message ?? 'Xonaga qo‘shilib bo‘lmadi.');
     })();
   }, [initialRoom, apply, wallet.name]);
+
+  // Lobbida: hozir raqib kutayotgan o'yinchilar ro'yxati (5 sekundda bir yangilanadi).
+  useEffect(() => {
+    if (room) return;
+    let cancelled = false;
+    const pull = async () => {
+      const info = await fetchOnline();
+      if (!cancelled) setOnline(info);
+    };
+    void pull();
+    const timer = window.setInterval(() => void pull(), 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [room?.id]);
 
   // Soatni ko'rsatish uchun mayda qadam.
   useEffect(() => {
@@ -494,6 +513,33 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
     }
   };
 
+  /** Xona havolasini do'stga yoki guruhga Telegram orqali ulashadi. */
+  const shareRoom = () => {
+    if (!room) return;
+    const link = `https://t.me/ShashkiProbot?startapp=room_${room.id}`;
+    const text = `♟ Shashki Pro — men bilan shashka o‘ynang! Xona kodi: ${room.id}`;
+    const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+    const tg = (
+      window as unknown as {
+        Telegram?: { WebApp?: { openTelegramLink?: (u: string) => void; openLink?: (u: string) => void } };
+      }
+    ).Telegram?.WebApp;
+    if (tg?.openTelegramLink) tg.openTelegramLink(url);
+    else if (tg?.openLink) tg.openLink(url);
+    else window.open(url, '_blank');
+  };
+
+  /** «Hozir onlayn» ro'yxatidagi kutayotgan o'yinchiga qo'shiladi. */
+  const joinOnline = async (code: string) => {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    const res = await joinRoom(code, wallet.name);
+    setBusy(false);
+    if (res.ok && res.room) apply(res.room);
+    else setNote(res.message ?? 'Xonaga qo‘shilib bo‘lmadi.');
+  };
+
   if (!room) {
     return (
       <div className="pvp-lobby">
@@ -537,6 +583,41 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
             ))}
           </div>
           {busy ? <span className="acct-msg muted">Raqib qidirilmoqda…</span> : null}
+        </div>
+
+        <div className="card">
+          <h3>🟢 Hozir onlayn</h3>
+          {online.waiting.length === 0 ? (
+            <p className="small muted" style={{ margin: '6px 0 0' }}>
+              Hozir raqib kutayotgan o‘yinchi yo‘q. «Tez o‘yin»ni bosib qidiruvni boshlang.
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {online.waiting.map((p) => (
+                <div key={p.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="small">
+                    <b>{p.name}</b>{' '}
+                    <span className="muted">
+                      · ELO {p.elo} · {p.minutes}+{p.inc}
+                      {p.variant === 'idf' ? ' · 🎲 Jerebyovka' : ''}
+                    </span>
+                  </span>
+                  <button
+                    className="btn btn-mini btn-primary"
+                    onClick={() => void joinOnline(p.id)}
+                    disabled={busy}
+                  >
+                    ⚔️ O‘ynash
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {online.live > 0 ? (
+            <p className="tiny muted" style={{ marginBottom: 0 }}>
+              Hozir {online.live} ta jonli partiya ketmoqda.
+            </p>
+          ) : null}
         </div>
 
         <div className="card">
@@ -591,6 +672,9 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
         <div className="card" style={{ textAlign: 'center' }}>
           <h3>🔍 Raqib qidirilmoqda... ({searchLabel ?? `${room.minutes}+${room.inc}`})</h3>
           <p className="small muted">Ikkala qurilma bir xil rejimni bossa, o‘yin avtomatik boshlanadi.</p>
+          <button className="btn btn-primary" style={{ marginTop: 12, marginRight: 8 }} onClick={shareRoom}>
+            📨 Do‘stga yuborish
+          </button>
           <button className="btn" style={{ marginTop: 12 }} onClick={() => void cancelSearch()}>
             Bekor qilish
           </button>
@@ -794,6 +878,13 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
                 ELO bo‘yicha raqib qidirilmoqda. Kodni do‘stingizga ham yuborishingiz mumkin — u shu kod bilan kiradi.
               </p>
               <div className="pvp-big-code">{room.id}</div>
+              <button
+                className="btn btn-primary"
+                style={{ width: '100%', marginTop: 10 }}
+                onClick={shareRoom}
+              >
+                📨 Do‘stga yuborish
+              </button>
             </>
           ) : null}
           {room.status === 'finished' ? (

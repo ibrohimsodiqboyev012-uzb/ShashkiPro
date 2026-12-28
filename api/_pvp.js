@@ -19,13 +19,13 @@
  * uchun ishlab chiqarishda baza kerak.
  */
 import crypto from 'node:crypto';
-import { announceChallengeResult } from './_botdata.js';
+import { announceChallengeResult, esc, startAppUrl } from './_botdata.js';
 import { announceQuickSearch, cancelQuickSearchAd, completeQuickSearchAd } from './_quickAd.js';
 import { payReferralAfterGame } from './_referral.js';
 import { START_ELO, outcomeOf, pickWaiting } from './_elo.js';
 import { arenaOpen, createArenaRoom, findArenaRoom, isArenaJoined, recordArenaResult } from './_tournament.js';
 import { ensureSchema, ensureTelegramId, rateLimit, readJson, sql, storeReady } from './_store.js';
-import { tgPlayer } from './_tg.js';
+import { tgCall, tgPlayer } from './_tg.js';
 
 /** Rus shashkasi boshlang'ich holati (src/engine/rules.ts bilan bir xil). */
 const START_FEN =
@@ -805,6 +805,80 @@ function roomCode() {
   return String(n).padStart(6, '0');
 }
 
+/** Hozir raqib kutayotgan ochiq xonalar va jonli partiyalar soni. */
+async function onlineInfo(myPid) {
+  const cut = new Date(Date.now() - 20 * 60_000).toISOString();
+  if (await db()) {
+    const res = await sql(
+      `SELECT id, white_name, white_elo, minutes, inc_ms, variant FROM pvp_rooms
+       WHERE status = 'waiting' AND is_private = 0 AND white IS NOT NULL AND white <> ? AND created_at > ?
+       ORDER BY created_at ASC LIMIT 20`,
+      [myPid, cut],
+    );
+    const waiting = res.ok
+      ? res.rows.map(([id, name, elo, minutes, incMs, variant]) => ({
+          id: String(id),
+          name: name ?? 'O‘yinchi',
+          elo: Number(elo) || START_ELO,
+          minutes: Number(minutes) || 5,
+          inc: Math.round(Number(incMs ?? 0) / 1000),
+          variant: variant === 'idf' ? 'idf' : 'standard',
+        }))
+      : [];
+    const liveRes = await sql(
+      `SELECT COUNT(*) FROM pvp_rooms WHERE status = 'playing' AND is_private = 0 AND COALESCE(last_move_at, created_at) > ?`,
+      [new Date(Date.now() - 30 * 60_000).toISOString()],
+    );
+    const live = liveRes.ok && liveRes.rows[0] ? Number(liveRes.rows[0][0]) || 0 : 0;
+    return { waiting, live };
+  }
+  const rooms = [...mem.values()].filter(
+    (room) =>
+      room.status === 'waiting' &&
+      !room.is_private &&
+      room.white &&
+      room.white !== myPid &&
+      Date.parse(room.created_at) > Date.now() - 20 * 60_000,
+  );
+  const waiting = rooms.slice(0, 20).map((room) => ({
+    id: room.id,
+    name: room.white_name ?? 'O‘yinchi',
+    elo: Number(room.white_elo) || START_ELO,
+    minutes: Number(room.minutes) || 5,
+    inc: Math.round(Number(room.inc_ms ?? 0) / 1000),
+    variant: room.variant === 'idf' ? 'idf' : 'standard',
+  }));
+  const live = [...mem.values()].filter((room) => room.status === 'playing' && !room.is_private).length;
+  return { waiting, live };
+}
+
+/** Kutayotgan o‘yinchiga raqib topilgani haqida shaxsiy xabar yuboradi. */
+async function notifyMatched(room, waitingPid) {
+  const chatId = telegramIdOf(waitingPid);
+  if (!chatId) return;
+  try {
+    const url = await startAppUrl(room.id);
+    const inc = Math.round(Number(room.inc_ms ?? 0) / 1000);
+    const text = [
+      '🎯 <b>Raqib topildi!</b>',
+      '',
+      `⚔️ <b>${esc(room.white_name ?? 'Oq')}</b> — <b>${esc(room.black_name ?? 'Qora')}</b>`,
+      `⏱ ${Number(room.minutes) || 5}+${inc}${room.variant === 'idf' ? ' · 🎲 Jerebyovka (IDF PRO)' : ''}`,
+      '',
+      'O‘yinga qaytish uchun tugmani bosing.',
+    ].join('\n');
+    await tgCall('sendMessage', {
+      chat_id: chatId,
+      text,
+      parse_mode: 'HTML',
+      disable_web_page_preview: true,
+      reply_markup: { inline_keyboard: [[{ text: '🎮 O‘yinga qaytish', url }]] },
+    });
+  } catch {
+    /* shaxsiy xabar yuborilmasa ham o‘yin boshlanadi */
+  }
+}
+
 function cleanName(raw) {
   return String(raw ?? '')
     .replace(/[\u0000-\u001f<>]/g, '')
@@ -876,6 +950,7 @@ export default async function handler(req, res) {
         } catch {
           /* e'lon yangilanmasa ham o'yin boshlanadi */
         }
+        await notifyMatched(joined, found.white);
         return res.status(200).json({ ok: true, matched: true, room: view(joined, me.pid) });
       }
     }
@@ -943,6 +1018,11 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, elo });
   }
 
+  if (action === 'online') {
+    const info = await onlineInfo(me.pid);
+    return res.status(200).json({ ok: true, ...info });
+  }
+
   if (action === 'history') {
     return res.status(200).json({ ok: true, games: await listHistory(me.pid) });
   }
@@ -965,6 +1045,7 @@ export default async function handler(req, res) {
     // Bo‘sh o‘rindiq bo‘lsa, o‘sha yerga o‘tiramiz (chaqiruvda oq yoki qora bo‘sh bo‘ladi).
     if (room.status === 'waiting' && (!room.black || !room.white)) {
       const startedAt = new Date().toISOString();
+      const waitingPid = !room.black ? room.white : room.black;
       if (!room.black) {
         room.black = me.pid;
         room.black_name = me.name;
@@ -984,6 +1065,7 @@ export default async function handler(req, res) {
       } catch {
         /* e'lon yangilanmasa ham o'yin boshlanadi */
       }
+      if (waitingPid && waitingPid !== me.pid) await notifyMatched(room, waitingPid);
       return res.status(200).json({ ok: true, room: view(room, me.pid) });
     }
     return res.status(409).json({ ok: false, error: 'full', message: 'Xona to‘la.' });

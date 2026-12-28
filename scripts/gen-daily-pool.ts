@@ -18,6 +18,10 @@ import { legalMoves, moveNotation, parseFen } from '../src/engine/rules';
 import { PUZZLES as OLD_PUZZLES } from '../api/_puzzles.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const ARGS = new Set(process.argv.slice(2));
+/** Faqat rasm yasash (`--images-only`), mavjud rasmlarni qayta yozish (`--force-images`). */
+const IMAGES_ONLY = ARGS.has('--images-only');
+const FORCE_IMAGES = IMAGES_ONLY || ARGS.has('--force-images');
 const LEVEL_NAME: Record<number, string> = { 1: 'Oson', 2: "O'rta", 3: 'Qiyin' };
 
 type Row = {
@@ -171,7 +175,7 @@ for (const p of puzzles) {
   head.push('  },');
 }
 head.push('];', '');
-writeFileSync(join(ROOT, 'api', '_puzzles.js'), head.join('\n'), 'utf8');
+if (!IMAGES_ONLY) writeFileSync(join(ROOT, 'api', '_puzzles.js'), head.join('\n'), 'utf8');
 
 console.log(`jami: ${puzzles.length} masala (o'tkazib yuborildi: ${skipped}) -> api/_puzzles.js`);
 
@@ -203,9 +207,11 @@ const FILES = 'abcdefgh';
 
 function disc(cx: number, cy: number, r: number, white: boolean, king: boolean): string {
   const body = white
-    ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#gWhite)" stroke="${C.whiteRim}" stroke-width="${r * 0.11}"/>`
-    : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#gBlack)" stroke="${C.blackRim}" stroke-width="${r * 0.11}"/>`;
-  if (!king) return body;
+    ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#gWhite)" stroke="${C.whiteRim}" stroke-width="${r * 0.11}"/>
+       <circle cx="${cx}" cy="${cy}" r="${r * 0.76}" fill="none" stroke="rgba(141,116,85,.35)" stroke-width="${r * 0.07}"/>`
+    : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#gBlack)" stroke="${C.blackRim}" stroke-width="${r * 0.11}"/>
+       <circle cx="${cx}" cy="${cy}" r="${r * 0.76}" fill="none" stroke="${C.gold}" stroke-width="${r * 0.07}" opacity="0.7"/>`;
+  if (!king) return `<g filter="url(#sh)">${body}</g>`;
   const k = r * 0.62;
   const crown = [
     `M ${cx - k} ${cy + k * 0.42}`,
@@ -217,7 +223,9 @@ function disc(cx: number, cy: number, r: number, white: boolean, king: boolean):
     `L ${cx + k} ${cy + k * 0.42}`,
     'Z',
   ].join(' ');
-  return `${body}<path d="${crown}" fill="${C.gold}" stroke="#8a6520" stroke-width="${r * 0.05}" stroke-linejoin="round"/>`;
+  return `<g filter="url(#sh)">${body}
+    <path d="${crown}" fill="${C.gold}" stroke="#8a6520" stroke-width="${r * 0.05}" stroke-linejoin="round"/>
+  </g>`;
 }
 
 function boardSvg(fen: string): string {
@@ -262,6 +270,9 @@ function boardSvg(fen: string): string {
       <stop offset="55%" stop-color="${C.black}"/>
       <stop offset="100%" stop-color="${C.blackDeep}"/>
     </radialGradient>
+    <filter id="sh" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity="0.4"/>
+    </filter>
   </defs>
   <rect width="${SIZE}" height="${SIZE}" fill="${C.bg}"/>
   <rect x="5" y="5" width="${SIZE - 10}" height="${SIZE - 10}" rx="13" fill="${C.frame}" stroke="${C.frameEdge}" stroke-width="3"/>
@@ -276,7 +287,7 @@ function boardSvg(fen: string): string {
 let images = 0;
 for (const p of puzzles) {
   const target = join(OUT, `${p.id}.png`);
-  if (existsSync(target)) continue;
+  if (!FORCE_IMAGES && existsSync(target)) continue;
   const svg = boardSvg(p.fen);
   await sharp(Buffer.from(svg))
     .png({ compressionLevel: 9, palette: true, quality: 70, effort: 7 })

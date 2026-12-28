@@ -133,6 +133,33 @@ export async function fetchRating(): Promise<number | null> {
   }
 }
 
+export interface PvpOnlineRow {
+  id: string;
+  name: string;
+  elo: number;
+  minutes: number;
+  inc: number;
+  variant: 'standard' | 'idf';
+}
+
+/** Hozir raqib kutayotgan ochiq xonalar va jonli partiyalar soni. */
+export async function fetchOnline(): Promise<{ waiting: PvpOnlineRow[]; live: number }> {
+  try {
+    const res = await fetch('/api/pvp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body({ action: 'online' })),
+    });
+    const data = (await res.json().catch(() => null)) as
+      | { ok?: boolean; waiting?: PvpOnlineRow[]; live?: number }
+      | null;
+    if (!data?.ok) return { waiting: [], live: 0 };
+    return { waiting: Array.isArray(data.waiting) ? data.waiting : [], live: Number(data.live) || 0 };
+  } catch {
+    return { waiting: [], live: 0 };
+  }
+}
+
 export const joinRoom = (room: string, name: string) => call({ action: 'join', room, name });
 
 export const roomState = (room: string) => call({ action: 'state', room });
