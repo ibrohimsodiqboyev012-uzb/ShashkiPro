@@ -10,7 +10,7 @@
  *
  * Ishga tushirish: `bun scripts/gen-daily-pool.ts`
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -59,6 +59,41 @@ function buildOptions(fen: string, best: string, seedKey: string) {
     const step = firstStep(candidate);
     if (step === correct || wrong.includes(step)) continue;
     wrong.push(step);
+  }
+  // Ba'zi masalalarda qonuniy yurishlar 4 tadan kam: qolgan variantlarni
+  // o'z donalarining taxtadagi mumkin bo'lgan yurishlaridan to'ldiramiz.
+  if (wrong.length < 3) {
+    const black = /^B:/i.test(fen.trim());
+    const own = black ? [3, 4] : [1, 2];
+    const names = 'abcdefgh';
+    const pseudo: string[] = [];
+    for (let sq = 0; sq < 64; sq += 1) {
+      const piece = pos.board[sq];
+      if (!piece || !own.includes(piece)) continue;
+      const file = sq & 7;
+      const rank = sq >> 3;
+      const king = piece === 2 || piece === 4;
+      const fwd = black ? -1 : 1;
+      const dirs: Array<[number, number]> = king
+        ? [[1, 1], [1, -1], [-1, 1], [-1, -1]]
+        : [[1, fwd], [-1, fwd], [1, -fwd], [-1, -fwd]];
+      const from = `${names[file]}${rank + 1}`;
+      for (const [df, dr] of dirs) {
+        const steps = king ? [1, 2, 3] : [1, 2, 3];
+        for (const n of steps) {
+          const f = file + df * n;
+          const r = rank + dr * n;
+          if (f < 0 || f > 7 || r < 0 || r > 7) continue;
+          if (pos.board[r * 8 + f] !== 0) continue;
+          const step = `${from}-${names[f]}${r + 1}`;
+          if (step !== correct && !wrong.includes(step) && !pseudo.includes(step)) pseudo.push(step);
+        }
+      }
+    }
+    for (const step of pseudo) {
+      if (wrong.length >= 3) break;
+      if (step !== correct && !wrong.includes(step)) wrong.push(step);
+    }
   }
   if (wrong.length < 3) return null;
   const options = [correct, ...wrong.slice(0, 3)];
@@ -240,11 +275,13 @@ function boardSvg(fen: string): string {
 
 let images = 0;
 for (const p of puzzles) {
+  const target = join(OUT, `${p.id}.png`);
+  if (existsSync(target)) continue;
   const svg = boardSvg(p.fen);
   await sharp(Buffer.from(svg))
     .png({ compressionLevel: 9, palette: true, quality: 70, effort: 7 })
-    .toFile(join(OUT, `${p.id}.png`));
+    .toFile(target);
   images += 1;
-  if (images % 300 === 0) console.log(`rasm: ${images}/${puzzles.length}`);
+  if (images % 300 === 0) console.log(`rasm: ${images} ta yasaldi`);
 }
-console.log(`rasm: ${images} ta -> public/puzzles/`);
+console.log(`yangi rasm: ${images} ta -> public/puzzles/ (jami ${puzzles.length})`);

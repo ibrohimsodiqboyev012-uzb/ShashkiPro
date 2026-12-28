@@ -20,6 +20,7 @@
  */
 import crypto from 'node:crypto';
 import { announceChallengeResult } from './_botdata.js';
+import { announceQuickSearch, cancelQuickSearchAd, completeQuickSearchAd } from './_quickAd.js';
 import { payReferralAfterGame } from './_referral.js';
 import { START_ELO, outcomeOf, pickWaiting } from './_elo.js';
 import { arenaOpen, createArenaRoom, findArenaRoom, isArenaJoined, recordArenaResult } from './_tournament.js';
@@ -870,6 +871,11 @@ export default async function handler(req, res) {
           black_seen: startedAt,
         };
         await saveRoom(joined);
+        try {
+          await completeQuickSearchAd(joined);
+        } catch {
+          /* e'lon yangilanmasa ham o'yin boshlanadi */
+        }
         return res.status(200).json({ ok: true, matched: true, room: view(joined, me.pid) });
       }
     }
@@ -881,6 +887,14 @@ export default async function handler(req, res) {
     }
     const room = newRoom(id, me, minutes, inc * 1000, myElo, { isPrivate, variant, startFen });
     await saveRoom(room);
+    // Tez o'yin: raqib qidirilmoqda — barcha guruhlarga e'lon yuboramiz.
+    if (action === 'quick' && !isPrivate && String(me.pid).startsWith('tg:')) {
+      try {
+        await announceQuickSearch(room);
+      } catch {
+        /* e'lon yuborilmasa ham qidiruv davom etadi */
+      }
+    }
     sweep();
     return res.status(200).json({ ok: true, matched: action === 'quick' ? false : undefined, room: view(room, me.pid) });
   }
@@ -965,6 +979,11 @@ export default async function handler(req, res) {
       room.white_seen = startedAt;
       room.black_seen = startedAt;
       await saveRoom(room);
+      try {
+        await completeQuickSearchAd(room);
+      } catch {
+        /* e'lon yangilanmasa ham o'yin boshlanadi */
+      }
       return res.status(200).json({ ok: true, room: view(room, me.pid) });
     }
     return res.status(409).json({ ok: false, error: 'full', message: 'Xona to‘la.' });
@@ -1151,6 +1170,11 @@ export default async function handler(req, res) {
   if (action === 'leave') {
     if (room.status === 'waiting' && room.white === me.pid) {
       await removeRoom(room.id);
+      try {
+        await cancelQuickSearchAd(room);
+      } catch {
+        /* e'lon o'chmasa ham xona o'chiriladi */
+      }
       return res.status(200).json({ ok: true });
     }
     const opponent = sideOf(room, room.white === me.pid ? room.black : room.white);

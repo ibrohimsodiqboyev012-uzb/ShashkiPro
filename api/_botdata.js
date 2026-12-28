@@ -44,6 +44,7 @@ const mem = {
   daily: new Map(),
   polls: new Map(),
   reminders: new Map(),
+  seekAds: new Map(),
 };
 
 let schemaDone = false;
@@ -142,6 +143,16 @@ async function db() {
        last_sent TEXT
      )`,
   );
+  // Tez o'yin e'loni: qaysi guruhga qaysi xabar yuborilgani (keyin tahrirlash uchun).
+  const seekAds = await sql(
+    `CREATE TABLE IF NOT EXISTS tg_seek_ads (
+       room_id TEXT NOT NULL,
+       chat_id TEXT NOT NULL,
+       message_id INTEGER,
+       created_at TEXT,
+       PRIMARY KEY (room_id, chat_id)
+     )`,
+  );
   // Avval bot bilan muloqot qilgan foydalanuvchilarni ro'yxatga qo'shamiz;
   // bot shaxsiy chatga yoza olmaganlarni keyin cron o'chirib qo'yadi.
   if (reminders.ok && users.ok) {
@@ -160,7 +171,8 @@ async function db() {
     answers.ok &&
     daily.ok &&
     polls.ok &&
-    reminders.ok;
+    reminders.ok &&
+    seekAds.ok;
   return schemaDone;
 }
 
@@ -320,6 +332,46 @@ export async function groupPlayers(chatId) {
   return [...mem.players.values()]
     .filter((p) => p.chatId === id)
     .map((p) => ({ userId: p.userId, name: p.name }));
+}
+
+/* --- Tez o'yin e'loni (guruhlardagi xabar) -------------------------------- */
+
+/** E'lon yuborilgan guruh va xabar id sini saqlaydi. */
+export async function saveSeekAd(roomId, chatId, messageId) {
+  const room = String(roomId ?? '');
+  const chat = String(chatId ?? '');
+  const msg = Number(messageId) || null;
+  if (!room || !chat || !msg) return;
+  if (await db()) {
+    await sql(
+      `INSERT OR REPLACE INTO tg_seek_ads (room_id, chat_id, message_id, created_at) VALUES (?, ?, ?, ?)`,
+      [room, chat, msg, new Date().toISOString()],
+    );
+    return;
+  }
+  if (!mem.seekAds.has(room)) mem.seekAds.set(room, new Map());
+  mem.seekAds.get(room).set(chat, msg);
+}
+
+/** Xona e'loni yuborilgan barcha guruhlar: `[{ chatId, messageId }]`. */
+export async function seekAdsOf(roomId) {
+  const room = String(roomId ?? '');
+  if (await db()) {
+    const res = await sql('SELECT chat_id, message_id FROM tg_seek_ads WHERE room_id = ?', [room]);
+    return res.ok ? res.rows.map(([chatId, messageId]) => ({ chatId: String(chatId), messageId: Number(messageId) })) : [];
+  }
+  const rows = mem.seekAds.get(room);
+  return rows ? [...rows.entries()].map(([chatId, messageId]) => ({ chatId, messageId })) : [];
+}
+
+/** E'lon yozuvlarini o'chiradi (xabar tahrirlangach). */
+export async function clearSeekAds(roomId) {
+  const room = String(roomId ?? '');
+  if (await db()) {
+    await sql('DELETE FROM tg_seek_ads WHERE room_id = ?', [room]);
+    return;
+  }
+  mem.seekAds.delete(room);
 }
 
 /* --- Guruh jangi (chaqiruv) ----------------------------------------------- */
