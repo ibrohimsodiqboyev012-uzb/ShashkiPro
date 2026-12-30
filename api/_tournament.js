@@ -18,7 +18,7 @@
  * yaratadi, boshlanish e'lonini guruhlarga yuboradi va tugaganlarini yopadi
  * (mukofot, medal, guruhlarga hisobot va g'oliblarga shaxsiy tabrik).
  */
-import { activeGroups, botStartApp, esc, TASHKENT_OFFSET_MS } from './_botdata.js';
+import { activeGroups, botStartApp, esc, recentUsers, TASHKENT_OFFSET_MS } from './_botdata.js';
 import { medalsForPids } from './_medals.js';
 import { creditCoins } from './_referral.js';
 import { ensureSchema, ensureTelegramId, sql, storeReady } from './_store.js';
@@ -61,6 +61,8 @@ const mem = {
 
 /** Shu jarayonda boshlanish e'loni yuborilgan turnirlar (dublikat himoyasi). */
 const startedClaim = new Set();
+/** Shu jarayonda eslatma yuborilgan turnirlar. */
+const startedRemind = new Set();
 
 let schemaDone = false;
 
@@ -81,11 +83,13 @@ async function db() {
        created_at TEXT NOT NULL,
        finished_at TEXT,
        announced INTEGER NOT NULL DEFAULT 0,
-       start_announced INTEGER NOT NULL DEFAULT 0
+       start_announced INTEGER NOT NULL DEFAULT 0,
+       reminded INTEGER NOT NULL DEFAULT 0
      )`,
   );
-  // Eski jadvalga yangi ustun (mavjud bo'lsa xato e'tiborsiz qoladi).
+  // Eski jadvalga yangi ustunlar (mavjud bo'lsa xato e'tiborsiz qoladi).
   await sql('ALTER TABLE tournaments ADD COLUMN start_announced INTEGER NOT NULL DEFAULT 0');
+  await sql('ALTER TABLE tournaments ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0');
   const players = await sql(
     `CREATE TABLE IF NOT EXISTS tournament_players (
        tournament_id TEXT NOT NULL,
@@ -133,6 +137,7 @@ const fromTournament = ([
   finishedAt,
   announced,
   startAnnounced,
+  reminded,
 ]) => ({
   id: String(id),
   name: name ?? '',
@@ -144,10 +149,11 @@ const fromTournament = ([
   finishedAt: finishedAt ?? null,
   announced: Number(announced ?? 0) || 0,
   startAnnounced: Number(startAnnounced ?? 0) || 0,
+  reminded: Number(reminded ?? 0) || 0,
 });
 
 const TOURNAMENT_COLS =
-  'id, name, starts_at, duration_min, prize_elo, prize_title, finished_at, announced, start_announced';
+  'id, name, starts_at, duration_min, prize_elo, prize_title, finished_at, announced, start_announced, reminded';
 
 /** Turnir turi: `daily` | `monthly` | `weekly`. */
 export function kindOf(id) {
@@ -263,6 +269,7 @@ export async function createTournament({ id: customId, name, startsAt, durationM
     finishedAt: null,
     announced: 0,
     startAnnounced: 0,
+    reminded: 0,
   };
   if (await db()) {
     const res = await sql(
@@ -676,6 +683,77 @@ async function sendToGroups(text) {
   return sent;
 }
 
+/** Bot orqali barcha foydalanuvchilarga shaxsiy eslatma/ xabar yuboradi. */
+async function sendPrivateUsers(text) {
+  const users = await recentUsers(500);
+  if (!users.length) return 0;
+  const url = await playLink();
+  const replyMarkup = url ? { inline_keyboard: [[{ text: '⚔️ O‘yinga kirish', url }]] } : undefined;
+  let sent = 0;
+  for (let i = 0; i < users.length; i += 10) {
+    const batch = users.slice(i, i + 10);
+    const results = await Promise.all(
+      batch.map((user) =>
+        tgCall('sendMessage', {
+          chat_id: user.userId,
+          text,
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+          ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+        }),
+      ),
+    );
+    sent += results.filter((result) => result.ok).length;
+  }
+  return sent;
+}
+
+/** Turnir tugashidan oldin bot orqali shaxsiy eslatma matni. */
+function reminderText(tournament, now) {
+  const kind = kindOf(tournament.id);
+  const end = Date.parse(tournament.startsAt) + tournament.durationMin * 60_000;
+  const left = Math.max(1, Math.round((end - now) / 60_000));
+  if (kind === 'monthly') {
+    return [
+      `⏳ <b>${esc(tournament.name)} tugashiga ${left} daqiqa qoldi!</b>`,
+      `🎁 Sovrinlar: 🥇 +${MONTHLY_PRIZES[0]} valyuta va medal · 🥈 +${MONTHLY_PRIZES[1]} · 🥉 +${MONTHLY_PRIZES[2]}`,
+      '«⚔️ O‘yinga kirish» tugmasini bosing va o‘rningizni yaxshilang!',
+    ].join('\n');
+  }
+  return [
+    `⏳ <b>${DAILY_NAME} tugashiga ${left} daqiqa qoldi!</b>`,
+    `🎁 Sovrinlar: 🥇 +${DAILY_PRIZES[0]} · 🥈 +${DAILY_PRIZES[1]} · 🥉 +${DAILY_PRIZES[2]} valyuta`,
+    '«⚔️ O‘yinga kirish» tugmasini bosing va ochko yig‘ib ulguring!',
+  ].join('\n');
+}
+
+/** Kunlik va oylik arena tugashiga 1 soat qolganda bot orqali eslatma. */
+async function remindDue(now = Date.now()) {
+  const all = await listTournaments(60);
+  let sent = 0;
+  for (const tournament of all) {
+    if (tournament.finishedAt || tournament.reminded) continue;
+    const kind = kindOf(tournament.id);
+    if (kind === 'weekly') continue;
+    const end = Date.parse(tournament.startsAt) + tournament.durationMin * 60_000;
+    if (now < end - 90 * 60_000 || now >= end) continue;
+    if (startedRemind.has(tournament.id)) continue;
+    startedRemind.add(tournament.id);
+    if (await db()) {
+      await sql('UPDATE tournaments SET reminded = 1 WHERE id = ?', [tournament.id]);
+    } else {
+      const row = mem.tournaments.get(tournament.id);
+      if (row) mem.tournaments.set(tournament.id, { ...row, reminded: 1 });
+    }
+    try {
+      sent += await sendPrivateUsers(reminderText(tournament, now));
+    } catch {
+      /* eslatma yuborilmasa ham davom etadi */
+    }
+  }
+  return sent;
+}
+
 /** G'olibga shaxsiy chatga tabrik xabari. */
 async function sendCongrats(pid, text) {
   if (!String(pid ?? '').startsWith('tg:')) return false;
@@ -799,14 +877,9 @@ async function finishTournament(tournament, now) {
   if (!top.length) return 0;
 
   let sent = 0;
-  // 1) Guruhlarga yakuniy natija.
-  try {
-    sent += await sendToGroups(resultText(tournament, top, prizeLines));
-  } catch {
-    /* e'lon yuborilmasa ham natija saqlanadi */
-  }
+  // Guruhlarga yakuniy natija yuborilmaydi (guruhlarga faqat boshlanish e'loni ketadi).
 
-  // 2) G'oliblarga shaxsiy tabrik.
+  // G'oliblarga shaxsiy tabrik.
   for (let i = 0; i < top.length; i += 1) {
     const row = top[i];
     const text = `🎉 Tabriklaymiz, <b>${esc(row.name)}</b>! Siz <b>${esc(tournament.name)}</b>da ${i + 1}-o‘rinni egalladingiz! Mukofot: ${prizeLines[i]} hisobingizga qo‘shildi!`;
@@ -851,9 +924,16 @@ async function announceStarts(now = Date.now()) {
       if (row) mem.tournaments.set(tournament.id, { ...row, startAnnounced: 1 });
     }
     try {
+      // Guruhlarga faqat boshlanganda e'lon ketadi.
       sent += await sendToGroups(startText(tournament));
     } catch {
       /* e'lon yuborilmasa ham turnir davom etadi */
+    }
+    try {
+      // Bot orqali foydalanuvchilarga shaxsiy xabar.
+      await sendPrivateUsers(startText(tournament));
+    } catch {
+      /* shaxsiy xabar yuborilmasa ham davom etadi */
     }
   }
   return sent;
@@ -927,6 +1007,7 @@ export async function maintain() {
   await ensureDaily();
   await ensureMonthly();
   await announceStarts();
+  await remindDue();
   await closeDue();
   await purgeOldResults();
 }

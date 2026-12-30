@@ -12,6 +12,7 @@
     { "path": "/api/tg/cron", "schedule": "0 13 * * *" },
     { "path": "/api/tg/cron", "schedule": "0 14 * * *" },
     { "path": "/api/tg/cron", "schedule": "0 15 * * *" },
+    { "path": "/api/tg/cron", "schedule": "0 16 * * *" },
     { "path": "/api/tg/cron", "schedule": "0 17 * * *" },
     { "path": "/api/tg/cron", "schedule": "0 18 * * *" }
   ],
