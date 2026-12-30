@@ -21,6 +21,7 @@ import { Tv } from './components/Tv';
 import { QuickReview } from './components/QuickReview';
 import { claimReferralCoins, fetchPremiumStatus, syncProfile } from './lib/competition';
 import { syncSkin } from './lib/skins';
+import { startWalletSync } from './lib/walletSync';
 import { activateProUntil, earnCoins, ensureProfile, isAdmin, setElo, telegramUser, useAccount } from './lib/account';
 import { fetchRating } from './lib/pvp';
 import { useEngine } from './lib/useEngine';
@@ -154,6 +155,11 @@ export default function App() {
   // Birinchi kirish: profil Telegram ismi bilan o'zi ochiladi.
   useEffect(() => {
     ensureProfile();
+  }, []);
+
+  // Telefon va kompyuterda bir xil balans, PREMIUM va streak bo'lsin.
+  useEffect(() => {
+    startWalletSync();
   }, []);
 
   // ELO serverdan olinadi: baza tozalanganda qurilmadagi eski qiymat qolmaydi.

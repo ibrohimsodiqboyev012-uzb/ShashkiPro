@@ -11,6 +11,7 @@ import pvpHandler from './api/_pvp.js';
 import leaderboardHandler from './api/_leaderboard.js';
 import tournamentHandler from './api/_tournamentApi.js';
 import tvHandler from './api/_tv.js';
+import walletHandler from './api/_walletApi.js';
 
 /**
  * Ustoz AI dev proksisi: brauzer `/api/coach` ga murojaat qiladi, kalit esa
@@ -113,6 +114,7 @@ function apiRoutes(): Plugin {
     '/api/leaderboard': leaderboardHandler as never,
     '/api/tournament': tournamentHandler as never,
     '/api/tv': tvHandler as never,
+    '/api/wallet': walletHandler as never,
   };
 
   return {

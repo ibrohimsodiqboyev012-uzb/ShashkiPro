@@ -9,6 +9,7 @@ import pvpHandler from './_pvp.js';
 import referralHandler from './_referralApi.js';
 import tournamentHandler from './_tournamentApi.js';
 import tvHandler from './_tv.js';
+import walletHandler from './_walletApi.js';
 import tgWebhookHandler from './_tgWebhook.js';
 import cronHandler from './_cron.js';
 
@@ -24,6 +25,7 @@ const ROUTES = {
   '/api/referral': referralHandler,
   '/api/tournament': tournamentHandler,
   '/api/tv': tvHandler,
+  '/api/wallet': walletHandler,
   '/api/webhook': tgWebhookHandler,
   '/api/tg/webhook': tgWebhookHandler,
   '/api/tg/cron': cronHandler,

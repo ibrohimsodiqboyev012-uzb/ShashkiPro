@@ -71,6 +71,7 @@ function persist(next: Wallet): Wallet {
 
 let cache: Wallet | null = null;
 const listeners = new Set<(wallet: Wallet) => void>();
+const changeListeners = new Set<(wallet: Wallet) => void>();
 
 export function getWallet(): Wallet {
   if (cache) return cache;
@@ -83,14 +84,55 @@ export function getWallet(): Wallet {
 }
 
 function update(fn: (wallet: Wallet) => Wallet): Wallet {
-  cache = persist(fn(getWallet()));
+  const prev = getWallet();
+  const next = fn(prev);
+  // O'zgarish bo'lmasa qayta yozmaymiz va serverga yubormaymiz.
+  if (next === prev) return prev;
+  cache = persist(next);
   for (const listener of listeners) listener(cache);
+  for (const listener of changeListeners) listener(cache);
   return cache;
 }
 
 function subscribe(listener: (wallet: Wallet) => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+/** Har qanday haqiqiy o'zgarishda chaqiriladi (server sinxronlash uchun). */
+export function onWalletChange(listener: (wallet: Wallet) => void): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+
+/** Serverdan kelgan hamyon holatini qo'llaydi (tangalar, PREMIUM, kodlar). */
+export function applyServerWallet(source: {
+  coins: number;
+  earned: number;
+  spent: number;
+  proUntil: number;
+  codes: string[];
+}): Wallet {
+  const coins = Math.max(0, Math.floor(Number(source.coins) || 0));
+  const earned = Math.max(0, Math.floor(Number(source.earned) || 0));
+  const spent = Math.max(0, Math.floor(Number(source.spent) || 0));
+  const until = Number(source.proUntil);
+  const proUntil = Number.isFinite(until) && until > 0 ? Math.round(until) : null;
+  const codes = Array.isArray(source.codes)
+    ? [...new Set(source.codes.filter((c): c is string => typeof c === 'string' && Boolean(c)))].slice(0, 200)
+    : [];
+  return update((wallet) => {
+    const nextPro = proUntil !== null && (wallet.proUntil === null || proUntil > wallet.proUntil) ? proUntil : wallet.proUntil;
+    const mergedCodes = [...new Set([...wallet.codes, ...codes])].slice(0, 200);
+    const same =
+      wallet.coins === coins &&
+      wallet.earned === earned &&
+      wallet.spent === spent &&
+      wallet.proUntil === nextPro &&
+      wallet.codes.length === mergedCodes.length;
+    if (same) return wallet;
+    return { ...wallet, coins, earned, spent, proUntil: nextPro, codes: mergedCodes };
+  });
 }
 
 /** React uchun: hisob o‘zgarsa komponent qayta chiziladi. */
@@ -480,7 +522,7 @@ const REMOTE = typeof __COACH_API__ === 'string' && __COACH_API__ ? __COACH_API_
 const LOCAL_DEV = typeof location !== 'undefined' && location.port === '5173';
 const API_BASE = REMOTE && !LOCAL_DEV ? REMOTE.replace(/\/(api\/coach|coach|api)\/?$/, '') : '';
 
-function telegramInitData(): string {
+export function telegramInitData(): string {
   try {
     return (window as unknown as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp?.initData ?? '';
   } catch {

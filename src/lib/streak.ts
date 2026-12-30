@@ -56,6 +56,7 @@ function load(): StreakState {
 
 let cache: StreakState | null = null;
 const listeners = new Set<(state: StreakState) => void>();
+const changeListeners = new Set<(state: StreakState) => void>();
 
 export function getStreak(): StreakState {
   if (!cache) cache = load();
@@ -63,14 +64,44 @@ export function getStreak(): StreakState {
 }
 
 function save(next: StreakState): StreakState {
+  const prev = cache;
   cache = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     /* storage to'la yoki bloklangan: sessiya ishlayveradi */
   }
+  const changed = !prev || prev.last !== next.last || prev.streak !== next.streak || prev.best !== next.best;
   for (const listener of listeners) listener(next);
+  if (changed) for (const listener of changeListeners) listener(next);
   return next;
+}
+
+/** Har qanday haqiqiy o'zgarishda chaqiriladi (server sinxronlash uchun). */
+export function onStreakChange(listener: (state: StreakState) => void): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+
+/**
+ * Serverdan kelgan streak holatini qo'llaydi. Qaytadi: `true` — lokal holat
+ * serverdan yangiroq (keyin serverga yuboriladi).
+ */
+export function applyServerStreak(source: { last: string; streak: number; best: number }): boolean {
+  const local = getStreak();
+  const serverLast = typeof source.last === 'string' ? source.last : '';
+  const serverStreak = Math.max(0, Math.floor(Number(source.streak) || 0));
+  const serverBest = Math.max(serverStreak, Math.floor(Number(source.best) || 0));
+  if (!serverLast && serverStreak === 0) return local.last !== '' || local.streak > 0;
+  // Lokal holat yangiroq yoki shu kunda ko'proq streak: lokal qoladi.
+  if (local.last > serverLast || (local.last === serverLast && local.streak > serverStreak)) {
+    const best = Math.max(local.best, serverBest);
+    if (best !== local.best) save({ ...local, best });
+    return true;
+  }
+  const next: StreakState = { last: serverLast, streak: serverStreak, best: Math.max(local.best, serverBest) };
+  if (next.last !== local.last || next.streak !== local.streak || next.best !== local.best) save(next);
+  return false;
 }
 
 /** React uchun: streak o'zgarsa komponent qayta chiziladi. */
