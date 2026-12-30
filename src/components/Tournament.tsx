@@ -60,8 +60,9 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
   const wallet = useAccount();
   const [info, setInfo] = useState<ArenaInfo | null>(null);
   const [monthly, setMonthly] = useState<ArenaInfo | null>(null);
+  const [upcoming, setUpcoming] = useState<ArenaInfo[]>([]);
   const [results, setResults] = useState<ArenaResult[]>([]);
-  const [note, setNote] = useState<{ id: string; text: string } | null>(null);
+  const [note, setNote] = useState<{ id: string; text: string; ok?: boolean } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(Date.now());
@@ -70,6 +71,7 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
     const [data, recent] = await Promise.all([fetchArena(), fetchRecentResults()]);
     setInfo(data.tournament);
     setMonthly(data.monthly);
+    setUpcoming(data.upcoming);
     setResults(recent);
     setLoading(false);
   }, []);
@@ -95,6 +97,13 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
       setNote({ id: target.id, text: joined.message ?? 'Turnirga yozilib bo‘lmadi.' });
       return;
     }
+    // Boshlanmagan turnirga faqat oldindan yoziladi.
+    if (target.status === 'upcoming') {
+      setBusyId(null);
+      await load();
+      setNote({ id: target.id, text: 'Siz turnirga oldindan yozildingiz. Boshlanishida eslatma keladi.', ok: true });
+      return;
+    }
     const match = await arenaMatch(target.id);
     setBusyId(null);
     if (match.ok && match.room?.id) {
@@ -104,7 +113,7 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
     setNote({ id: target.id, text: match.message ?? 'Raqib topilmadi. Qayta urinib ko‘ring.' });
   };
 
-  const cards = [info, monthly].filter(
+  const cards = [info, monthly, ...upcoming].filter(
     (entry, index, list): entry is ArenaInfo => Boolean(entry) && list.findIndex((item) => item?.id === entry?.id) === index,
   );
 
@@ -175,14 +184,25 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
                   <button
                     className="btn btn-primary"
                     onClick={() => void play(entry)}
-                    disabled={Boolean(busyId) || status !== 'active'}
+                    disabled={Boolean(busyId) || status === 'finished' || (status === 'upcoming' && entry.joined)}
                   >
-                    {busy ? 'Raqib qidirilmoqda…' : status === 'active' ? '⚔️ Turnirda o‘ynash' : 'Turnir faol emas'}
+                    {status === 'active'
+                      ? busy
+                        ? 'Raqib qidirilmoqda…'
+                        : '⚔️ Turnirda o‘ynash'
+                      : status === 'upcoming'
+                        ? entry.joined
+                          ? '✅ Oldindan yozilgansiz'
+                          : '📝 Oldindan yozilish'
+                        : 'Turnir faol emas'}
                   </button>
-                  {note?.id === entry.id ? <div className="acct-msg bad">{note.text}</div> : null}
+                  {note?.id === entry.id ? (
+                    <div className={`acct-msg ${note.ok ? 'ok' : 'bad'}`}>{note.text}</div>
+                  ) : null}
                 </div>
 
-                <div className="card rating-list">
+                {status !== 'upcoming' ? (
+                  <div className="card rating-list">
                   <div className="rating-list-head">
                     <b>Jonli jadval</b>
                     <span className="tiny muted">{entry.standings.length} o‘yinchi</span>
@@ -207,7 +227,8 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
                   ) : (
                     <p className="tiny muted">Hali hech kim o‘ynamadi. Birinchi bo‘ling!</p>
                   )}
-                </div>
+                  </div>
+                ) : null}
               </div>
             );
           })}

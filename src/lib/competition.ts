@@ -155,16 +155,23 @@ export interface ArenaBadge {
 export async function fetchArena(): Promise<{
   tournament: ArenaInfo | null;
   monthly: ArenaInfo | null;
+  upcoming: ArenaInfo[];
   badges: ArenaBadge[];
 }> {
   const data = await post<{
     ok?: boolean;
     tournament?: ArenaInfo | null;
     monthly?: ArenaInfo | null;
+    upcoming?: ArenaInfo[];
     badges?: ArenaBadge[];
   }>('/api/tournament', { action: 'info' });
-  if (!data?.ok) return { tournament: null, monthly: null, badges: [] };
-  return { tournament: data.tournament ?? null, monthly: data.monthly ?? null, badges: data.badges ?? [] };
+  if (!data?.ok) return { tournament: null, monthly: null, upcoming: [], badges: [] };
+  return {
+    tournament: data.tournament ?? null,
+    monthly: data.monthly ?? null,
+    upcoming: Array.isArray(data.upcoming) ? data.upcoming : [],
+    badges: data.badges ?? [],
+  };
 }
 
 /** Turnirga yozilish (bir marta; qayta chaqirish zarar qilmaydi). */

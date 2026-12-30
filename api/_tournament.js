@@ -329,7 +329,8 @@ async function ensureMonthly(now = Date.now()) {
   const lastDay = new Date(Date.UTC(p.y, p.m + 1, 0)).getUTCDate();
   const startDay = Math.max(1, lastDay - 2);
   const start = tashkentMs(p.y, p.m, startDay, 10, 0);
-  if (now < start) return;
+  // Turnir qatori oy boshidanoq yaratiladi: boshlanishiga yaqin qolganda
+  // «Turnir» bo'limida ko'rinadi va oldindan yozilish mumkin bo'ladi.
   const id = `monthly-${p.y}-${String(p.m + 1).padStart(2, '0')}`;
   if (await tournamentById(id)) return;
   const end = tashkentMs(p.y, p.m, lastDay, 23, 0);
@@ -969,6 +970,18 @@ const kindPriority = (tournament) => {
   if (kind === 'weekly') return 1;
   return 2;
 };
+
+/** Boshlanishiga 24 soatdan kam qolgan turnirlar (oldindan yozilish uchun). */
+export async function upcomingTournaments(now = Date.now(), withinMs = 24 * 60 * 60_000) {
+  const all = await listTournaments(60);
+  return all
+    .filter((t) => {
+      if (statusOf(t, now) !== 'upcoming') return false;
+      const start = Date.parse(t.startsAt);
+      return start - now <= withinMs;
+    })
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+}
 
 /** Joriy faol yoki eng yaqin Oylik turnir (kunlikdan alohida ko'rsatiladi). */
 export async function currentMonthly(now = Date.now()) {

@@ -16,6 +16,7 @@ import { tgPlayer } from './_tg.js';
 import {
   currentMonthly,
   currentTournament,
+  upcomingTournaments,
   joinTournament,
   maintain,
   standingsOf,
@@ -59,10 +60,15 @@ export default async function handler(req, res) {
   if (action === 'info') {
     const tournament = body.tournament ? await tournamentById(body.tournament) : await currentTournament();
     const monthly = await currentMonthly();
+    const shown = new Set();
+    if (tournament) shown.add(tournament.id);
+    if (monthly) shown.add(monthly.id);
+    const upcoming = (await upcomingTournaments()).filter((t) => !shown.has(t.id));
     return res.status(200).json({
       ok: true,
       tournament: await tournamentView(tournament, me?.pid),
       monthly: monthly && monthly.id !== tournament?.id ? await tournamentView(monthly, me?.pid) : null,
+      upcoming: await Promise.all(upcoming.map((t) => tournamentView(t, me?.pid))),
       badges: me ? await userBadges(me.pid) : [],
     });
   }
