@@ -25,6 +25,8 @@ import { ensureSchema, ensureTelegramId, sql, storeReady } from './_store.js';
 import { tgCall } from './_tg.js';
 
 const DAY = 86_400_000;
+/** Tugagan turnir natijalari bazada va ilovada 3 kun (72 soat) saqlanadi. */
+export const RESULT_TTL_MS = 72 * 60 * 60 * 1000;
 const WEEKLY_NAME = 'Hafta Chempioni Kubogi';
 const BADGE = '👑 Hafta Chempioni';
 const START_ELO = 1000;
@@ -857,13 +859,76 @@ async function announceStarts(now = Date.now()) {
   return sent;
 }
 
-/** Har so'rovda: turnirlar jadvalda bormi, e'lon va yakunlar bajarilganmi. */
+/**
+ * Tugaganiga 72 soatdan oshgan turnirlar natijalarini bazadan o'chiradi.
+ * Medallar (`player_badges`) va valyutalar (`tg_coins`) TEGILMAYDI — ular
+ * o'yinchi profilida doimiy qoladi.
+ */
+export async function purgeOldResults(now = Date.now()) {
+  const cutoff = new Date(now - RESULT_TTL_MS).toISOString();
+  if (await db()) {
+    const res = await sql('SELECT id FROM tournaments WHERE finished_at IS NOT NULL AND finished_at < ?', [cutoff]);
+    const ids = res.ok ? res.rows.map((row) => String(row[0])) : [];
+    if (!ids.length) return 0;
+    const marks = ids.map(() => '?').join(', ');
+    await sql(`DELETE FROM tournament_players WHERE tournament_id IN (${marks})`, ids);
+    await sql(`DELETE FROM tournament_rooms WHERE tournament_id IN (${marks})`, ids);
+    const del = await sql('DELETE FROM tournaments WHERE finished_at IS NOT NULL AND finished_at < ?', [cutoff]);
+    return del.ok ? ids.length : 0;
+  }
+  let removed = 0;
+  for (const [id, row] of [...mem.tournaments.entries()]) {
+    if (!row.finishedAt || Date.parse(row.finishedAt) >= Date.parse(cutoff)) continue;
+    mem.tournaments.delete(id);
+    for (const key of [...mem.players.keys()]) {
+      if (key.startsWith(`${id}:`)) mem.players.delete(key);
+    }
+    for (const [roomId, room] of [...mem.rooms.entries()]) {
+      if (room.tournamentId === id) mem.rooms.delete(roomId);
+    }
+    removed += 1;
+  }
+  return removed;
+}
+
+/** WebApp «So‘nggi natijalar» bo‘limi: oxirgi 72 soatda tugagan turnirlar. */
+export async function recentResults(limit = 10, now = Date.now()) {
+  const take = Math.max(1, Math.min(20, Number(limit) || 10));
+  const cutoff = now - RESULT_TTL_MS;
+  const all = await listTournaments(100);
+  const finished = all
+    .filter((t) => {
+      if (!t.finishedAt) return false;
+      const at = Date.parse(t.finishedAt);
+      return Number.isFinite(at) && at >= cutoff && at <= now;
+    })
+    .sort((a, b) => String(b.finishedAt).localeCompare(String(a.finishedAt)))
+    .slice(0, take);
+  return Promise.all(
+    finished.map(async (t) => {
+      const kind = kindOf(t.id);
+      return {
+        id: t.id,
+        kind,
+        name: t.name,
+        startsAt: t.startsAt,
+        finishedAt: t.finishedAt,
+        prizeElo: t.prizeElo,
+        prizeCoins: prizesCoinsOf(kind),
+        standings: await standingsOf(t.id, 50),
+      };
+    }),
+  );
+}
+
+/** Har so'rovda: turnirlar jadvalda bormi, e'lon va yakunlar bajarilganmi, eski natijalar tozalanganmi. */
 export async function maintain() {
   await ensureWeekly();
   await ensureDaily();
   await ensureMonthly();
   await announceStarts();
   await closeDue();
+  await purgeOldResults();
 }
 
 const kindPriority = (tournament) => {

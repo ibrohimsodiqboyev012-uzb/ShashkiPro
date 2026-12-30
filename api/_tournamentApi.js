@@ -4,6 +4,7 @@
  *   action: "info"      { tournament? } -> { ok, tournament, badges }
  *   action: "join"      { tournament }  -> { ok, tournament }
  *   action: "standings" { tournament }  -> { ok, standings }
+ *   action: "results"                    -> { ok, results }  (oxirgi 72 soat)
  *
  * Har so'rovda `maintain()` ishlaydi: haftalik turnir yaratiladi va tugagan
  * turnirlar yopiladi (mukofot + e'lon). O'yin xonasi `api/pvp.js` dagi
@@ -18,6 +19,7 @@ import {
   maintain,
   standingsOf,
   tournamentById,
+  recentResults,
   tournamentView,
   userBadges,
 } from './_tournament.js';
@@ -75,6 +77,10 @@ export default async function handler(req, res) {
     const id = String(body.tournament ?? '').trim();
     const standings = await standingsOf(id, 50);
     return res.status(200).json({ ok: true, standings });
+  }
+
+  if (action === 'results') {
+    return res.status(200).json({ ok: true, results: await recentResults(10) });
   }
 
   return res.status(400).json({ ok: false, error: 'action' });

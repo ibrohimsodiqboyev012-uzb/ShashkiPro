@@ -178,3 +178,21 @@ export async function arenaMatch(id: string): Promise<{ ok: boolean; room?: { id
   });
   return { ok: Boolean(data?.ok), room: data?.room, message: data?.message };
 }
+
+/** Tugagan turnir natijasi («So‘nggi natijalar» bo‘limi, 72 soat). */
+export interface ArenaResult {
+  id: string;
+  kind: 'daily' | 'weekly' | 'monthly' | string;
+  name: string;
+  startsAt: string;
+  finishedAt: string;
+  prizeElo: number;
+  prizeCoins: number[];
+  standings: ArenaStanding[];
+}
+
+/** Oxirgi 72 soatda tugagan Kunlik, Haftalik va Oylik turnirlar. */
+export async function fetchRecentResults(): Promise<ArenaResult[]> {
+  const data = await post<{ ok?: boolean; results?: ArenaResult[] }>('/api/tournament', { action: 'results' });
+  return data?.ok && Array.isArray(data.results) ? data.results : [];
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Panel } from './Panel';
 import { useAccount } from '../lib/account';
-import { arenaMatch, fetchArena, joinArena, type ArenaInfo } from '../lib/competition';
+import { arenaMatch, fetchArena, fetchRecentResults, joinArena, type ArenaInfo, type ArenaResult } from '../lib/competition';
 
 interface Props {
   onClose: () => void;
@@ -30,19 +30,39 @@ function whenText(iso: string): string {
 }
 
 const MEDALS = ['🥇', '🥈', '🥉'];
+const MEDAL_NAMES = ['Oltin medal', 'Kumush medal', 'Bronza medal'];
+
+/** Tugagan turnir Top-3 sovrini matni. */
+function prizeOf(result: ArenaResult, place: number): string {
+  if (result.kind === 'daily') return `+${result.prizeCoins[place - 1] ?? 0} valyuta`;
+  if (result.kind === 'monthly') {
+    return `+${result.prizeCoins[place - 1] ?? 0} valyuta · ${MEDALS[place - 1] ?? ''} ${MEDAL_NAMES[place - 1] ?? ''}`;
+  }
+  const base = result.prizeElo || 50;
+  const elo = [base, Math.round(base * 0.6), Math.round(base * 0.4)][place - 1] ?? 0;
+  return `+${elo} ELO`;
+}
+
+function kindLabel(kind: string): string {
+  if (kind === 'daily') return 'Kunlik Arena';
+  if (kind === 'monthly') return 'Oylik turnir';
+  return 'Haftalik Arena';
+}
 
 /** "Hafta Chempioni Kubogi" — Arena turniri sahifasi. */
 export function Tournament({ onClose, onPlay }: Props) {
   const wallet = useAccount();
   const [info, setInfo] = useState<ArenaInfo | null>(null);
+  const [results, setResults] = useState<ArenaResult[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(Date.now());
 
   const load = useCallback(async () => {
-    const data = await fetchArena();
+    const [data, recent] = await Promise.all([fetchArena(), fetchRecentResults()]);
     setInfo(data.tournament);
+    setResults(recent);
     setLoading(false);
   }, []);
 
@@ -163,6 +183,54 @@ export function Tournament({ onClose, onPlay }: Props) {
               ))
             ) : (
               <p className="tiny muted">Hali hech kim o‘ynamadi. Birinchi bo‘ling!</p>
+            )}
+          </div>
+
+          <div className="card rating-list">
+            <div className="rating-list-head">
+              <b>📋 So‘nggi natijalar</b>
+              <span className="tiny muted">oxirgi 3 kun</span>
+            </div>
+            {results.length ? (
+              results.map((result) => (
+                <div key={result.id} style={{ padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                    <b>{result.name}</b>
+                    <span className="tiny muted">
+                      {kindLabel(result.kind)} · {whenText(result.finishedAt)}
+                    </span>
+                  </div>
+                  {result.standings.length ? (
+                    result.standings.slice(0, 10).map((row, index) => (
+                      <div key={row.pid} className="rating-row">
+                        <span className="rating-rank">{MEDALS[index] ?? index + 1}</span>
+                        <span className="rating-name">
+                          <b>
+                            {row.medal ? `${row.medal} ` : ''}
+                            {row.name}
+                          </b>
+                          <span className="tiny muted">
+                            {row.region ? `${row.region} · ` : ''}
+                            {row.points} ochko · {row.games} partiya
+                          </span>
+                        </span>
+                        <span className="rating-elo">
+                          {index < 3 ? <span className="tiny muted">{prizeOf(result, index + 1)}</span> : null}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="tiny muted" style={{ margin: '4px 0 0' }}>
+                      Bu turnirda ishtirokchi bo‘lmadi.
+                    </p>
+                  )}
+                </div>
+              ))
+            ) : (
+              <p className="tiny muted" style={{ margin: 0 }}>
+                Hozircha tugagan turnir yo‘q. Natijalar 3 kun saqlanadi, keyin o‘chiriladi — medallar va valyutalar
+                profilingizda qoladi.
+              </p>
             )}
           </div>
         </>
