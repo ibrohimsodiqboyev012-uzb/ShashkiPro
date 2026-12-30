@@ -4,9 +4,11 @@ import { useAccount } from '../lib/account';
 import { arenaMatch, fetchArena, fetchRecentResults, joinArena, type ArenaInfo, type ArenaResult } from '../lib/competition';
 
 interface Props {
-  onClose: () => void;
+  onClose?: () => void;
   /** Arena xonasi ochildi: PVP taxtasiga o‘tamiz. */
   onPlay: (room: string) => void;
+  /** `true` — «Turnir» bo‘limida sahifa ichida ko‘rinadi (modal emas). */
+  inline?: boolean;
 }
 
 function clock(ms: number): string {
@@ -50,7 +52,7 @@ function kindLabel(kind: string): string {
 }
 
 /** "Hafta Chempioni Kubogi" — Arena turniri sahifasi. */
-export function Tournament({ onClose, onPlay }: Props) {
+export function Tournament({ onClose, onPlay, inline = false }: Props) {
   const wallet = useAccount();
   const [info, setInfo] = useState<ArenaInfo | null>(null);
   const [results, setResults] = useState<ArenaResult[]>([]);
@@ -102,7 +104,7 @@ export function Tournament({ onClose, onPlay }: Props) {
   };
 
   return (
-    <Panel title="🏟 SHASHKIPRO ARENA" onClose={onClose} wide>
+    <Panel title="🏟 SHASHKIPRO ARENA — TURNIRLAR" onClose={onClose} wide inline={inline}>
       {loading ? <p className="tiny muted">Yuklanmoqda…</p> : null}
 
       {info ? (

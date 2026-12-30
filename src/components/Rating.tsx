@@ -19,7 +19,7 @@ function rankMark(rank: number): string {
 }
 
 /** Reyting sahifasi: Top-100, viloyat Top-50 va viloyatlar jangi. */
-export function Rating({ onArena }: { onArena: () => void }) {
+export function Rating() {
   const wallet = useAccount();
   const [tab, setTab] = useState<Tab>('uz');
   const [players, setPlayers] = useState<RatingRow[]>([]);
@@ -67,9 +67,6 @@ export function Rating({ onArena }: { onArena: () => void }) {
             {wallet.region ? `Hudud: ${wallet.region} · ` : ''}ELO {wallet.elo}
           </p>
         </div>
-        <button className="btn btn-mini btn-primary" onClick={onArena}>
-          🏟 Arena
-        </button>
       </div>
 
       <div className="seg rating-tabs" role="tablist">

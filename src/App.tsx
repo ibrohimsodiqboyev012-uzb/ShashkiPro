@@ -30,7 +30,7 @@ import { START_FEN } from './engine/rules';
 
 type Live = { fen: string; moves: string[]; side: 'white' | 'black' };
 
-type Tab = 'play' | 'pvp' | 'tv' | 'rating' | 'free' | 'puzzles' | 'library' | 'data';
+type Tab = 'play' | 'pvp' | 'arena' | 'tv' | 'rating' | 'free' | 'puzzles' | 'library' | 'data';
 type PanelId =
   | 'profile'
   | 'premium'
@@ -47,6 +47,7 @@ type PanelId =
 const TABS: Array<{ id: Tab; label: string; icon: string }> = [
   { id: 'play', label: 'O‘yin', icon: 'M4 5h16v11H4zM9 20h6M12 16v4' },
   { id: 'pvp', label: 'PVP', icon: 'M7 4l3 3-4 4-3-3zM17 4l3 3-4 4-3-3zM8 16h8v4H8zM12 11v5' },
+  { id: 'arena', label: 'Turnir', icon: 'M5 3h14v18l-7-4.5L5 21z' },
   { id: 'tv', label: 'Jonli TV', icon: 'M4 6h16v9H4zM10 9.5l4.5 2.5-4.5 2.5zM9 19h6M12 15v4' },
   { id: 'rating', label: 'Reyting', icon: 'M8 3h8v4a4 4 0 0 1-8 0zM5 5h3v2a3 3 0 0 1-3-3zM19 5h-3v2a3 3 0 0 0 3-3zM11 11h2v5h3v2H8v-2h3z' },
   { id: 'free', label: 'Erkin doska', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
@@ -100,13 +101,13 @@ function startRoom(): string | null {
 
 export default function App() {
   const [initialRoom] = useState<string | null>(() => startRoom());
-  const [tab, setTab] = useState<Tab>(initialRoom ? 'pvp' : 'play');
+  const [tab, setTab] = useState<Tab>(initialRoom ? 'pvp' : isTournamentLink() ? 'arena' : 'play');
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState<Live>({ fen: START_FEN, moves: [], side: 'white' });
   const [chatOpen, setChatOpen] = useState(false);
   const [arrow, setArrow] = useState<{ from: number; to: number } | null>(null);
-  const [panel, setPanel] = useState<PanelId | null>(() => (isTournamentLink() ? 'tournament' : null));
+  const [panel, setPanel] = useState<PanelId | null>(null);
   const [pvpCode, setPvpCode] = useState<string | null>(null);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [quickId, setQuickId] = useState<string | null>(null);
@@ -431,7 +432,17 @@ export default function App() {
           </div>
         ) : null}
 
-        {tab === 'rating' ? <Rating onArena={() => setPanel('tournament')} /> : null}
+        {tab === 'arena' ? (
+          <Tournament
+            inline
+            onPlay={(code) => {
+              setPvpCode(code.toUpperCase());
+              setTab('pvp');
+            }}
+          />
+        ) : null}
+
+        {tab === 'rating' ? <Rating /> : null}
 
         {tab === 'tv' ? <Tv /> : null}
 

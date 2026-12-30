@@ -3238,6 +3238,15 @@ textarea.acct-input {
   width: min(720px, 100%);
 }
 
+/* «Turnir» bo‘limi: panel modal emas, sahifa ichida. */
+.acct-panel.is-inline {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  max-height: none;
+  overflow: visible;
+}
+
 .stage-pvp {
   display: block;
 }
