@@ -61,8 +61,6 @@ const mem = {
 
 /** Shu jarayonda boshlanish e'loni yuborilgan turnirlar (dublikat himoyasi). */
 const startedClaim = new Set();
-/** Shu jarayonda eslatma yuborilgan turnirlar. */
-const startedRemind = new Set();
 
 let schemaDone = false;
 
@@ -708,52 +706,6 @@ async function sendPrivateUsers(text) {
   return sent;
 }
 
-/** Turnir tugashidan oldin bot orqali shaxsiy eslatma matni. */
-function reminderText(tournament, now) {
-  const kind = kindOf(tournament.id);
-  const end = Date.parse(tournament.startsAt) + tournament.durationMin * 60_000;
-  const left = Math.max(1, Math.round((end - now) / 60_000));
-  if (kind === 'monthly') {
-    return [
-      `⏳ <b>${esc(tournament.name)} tugashiga ${left} daqiqa qoldi!</b>`,
-      `🎁 Sovrinlar: 🥇 +${MONTHLY_PRIZES[0]} valyuta va medal · 🥈 +${MONTHLY_PRIZES[1]} · 🥉 +${MONTHLY_PRIZES[2]}`,
-      '«⚔️ O‘yinga kirish» tugmasini bosing va o‘rningizni yaxshilang!',
-    ].join('\n');
-  }
-  return [
-    `⏳ <b>${DAILY_NAME} tugashiga ${left} daqiqa qoldi!</b>`,
-    `🎁 Sovrinlar: 🥇 +${DAILY_PRIZES[0]} · 🥈 +${DAILY_PRIZES[1]} · 🥉 +${DAILY_PRIZES[2]} valyuta`,
-    '«⚔️ O‘yinga kirish» tugmasini bosing va ochko yig‘ib ulguring!',
-  ].join('\n');
-}
-
-/** Kunlik va oylik arena tugashiga 1 soat qolganda bot orqali eslatma. */
-async function remindDue(now = Date.now()) {
-  const all = await listTournaments(60);
-  let sent = 0;
-  for (const tournament of all) {
-    if (tournament.finishedAt || tournament.reminded) continue;
-    const kind = kindOf(tournament.id);
-    if (kind === 'weekly') continue;
-    const end = Date.parse(tournament.startsAt) + tournament.durationMin * 60_000;
-    if (now < end - 90 * 60_000 || now >= end) continue;
-    if (startedRemind.has(tournament.id)) continue;
-    startedRemind.add(tournament.id);
-    if (await db()) {
-      await sql('UPDATE tournaments SET reminded = 1 WHERE id = ?', [tournament.id]);
-    } else {
-      const row = mem.tournaments.get(tournament.id);
-      if (row) mem.tournaments.set(tournament.id, { ...row, reminded: 1 });
-    }
-    try {
-      sent += await sendPrivateUsers(reminderText(tournament, now));
-    } catch {
-      /* eslatma yuborilmasa ham davom etadi */
-    }
-  }
-  return sent;
-}
-
 /** G'olibga shaxsiy chatga tabrik xabari. */
 async function sendCongrats(pid, text) {
   if (!String(pid ?? '').startsWith('tg:')) return false;
@@ -1007,7 +959,6 @@ export async function maintain() {
   await ensureDaily();
   await ensureMonthly();
   await announceStarts();
-  await remindDue();
   await closeDue();
   await purgeOldResults();
 }
