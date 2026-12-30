@@ -115,6 +115,15 @@ export default function App() {
   const [quickId, setQuickId] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const arrowTimer = useRef<number | null>(null);
+  // Telegram «Назад» tugmasi uchun joriy holat (stale closure oldini olish).
+  const chatOpenRef = useRef(chatOpen);
+  const panelRef = useRef<PanelId | null>(panel);
+  const tabRef = useRef<Tab>(tab);
+  const arenaGameRef = useRef(arenaGame);
+  useEffect(() => { chatOpenRef.current = chatOpen; }, [chatOpen]);
+  useEffect(() => { panelRef.current = panel; }, [panel]);
+  useEffect(() => { tabRef.current = tab; }, [tab]);
+  useEffect(() => { arenaGameRef.current = arenaGame; }, [arenaGame]);
 
   useEffect(() => {
     const tg = (window as any).Telegram?.WebApp;
@@ -124,9 +133,29 @@ export default function App() {
     if (typeof tg.ready === 'function') tg.ready();
     if (typeof tg.expand === 'function') tg.expand();
     if (version >= 7.7 && typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
-    // Sarlavhada faqat Telegram’ning «Закрыть» tugmasi qolsin — «Назад» chiqmasin.
+    // Telegram «Назад» tugmasi: barcha bo‘limlarda ko‘rinadi va orqaga qaytaradi.
     try {
-      if (version >= 6.1 && tg.BackButton && typeof tg.BackButton.hide === 'function') tg.BackButton.hide();
+      if (version >= 6.1 && tg.BackButton) {
+        const goBack = () => {
+          if (chatOpenRef.current) { setChatOpen(false); return; }
+          if (panelRef.current) { setPanel(null); return; }
+          const currentTab = tabRef.current;
+          if (currentTab !== 'play') {
+            if (arenaGameRef.current) {
+              setArenaGame(false);
+              setPvpCode(null);
+              setTab('arena');
+            } else {
+              setTab('play');
+            }
+            return;
+          }
+          // Bosh sahifada «Назад» ilovani yopadi.
+          try { if (typeof tg.close === 'function') tg.close(); } catch { /* */ }
+        };
+        if (typeof tg.BackButton.onClick === 'function') tg.BackButton.onClick(goBack);
+        if (typeof tg.BackButton.show === 'function') tg.BackButton.show();
+      }
     } catch {
       /* eski Telegram — BackButton yo‘q */
     }
