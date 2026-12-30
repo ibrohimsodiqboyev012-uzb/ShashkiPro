@@ -108,6 +108,7 @@ export function Play({
   const noCapture = useRef(0);
   const savedRef = useRef(false);
   const posKeys = useRef<string[]>([]);
+  const movesRef = useRef<HTMLDivElement | null>(null);
 
   const pos = useMemo(() => parseFen(fen), [fen]);
   const review = games.find((g) => g.id === reviewId) ?? null;
@@ -365,6 +366,12 @@ export function Play({
 
   // Eng oxirgi izohli yurish: bot javob bergach ham belgi ko'rinib turadi.
   const lastNote = history.length ? ([...history].reverse().find((h) => h.note) ?? null) : null;
+
+  // Yangi yurish qo'shilganda ro'yxat oxiriga (eng so'nggi yurishga) suriladi.
+  useEffect(() => {
+    const box = movesRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [history.length]);
   const turnMine = twoPlayer || pos.turn === myColor;
 
   return (
@@ -486,7 +493,7 @@ export function Play({
           {pairs.length === 0 ? (
             <p className="small muted pad">Oq toshni bosing — o‘yin boshlanadi.</p>
           ) : (
-            <div className="moves scroll-area">
+            <div className="moves scroll-area" ref={movesRef}>
               {pairs.map((p) => (
                 <MoveRow
                   key={p.n}

@@ -106,6 +106,19 @@ export function GameReview({ game, engine, onClose }: Props) {
     index > 0 ? parseMove(parseFen(game.fens[index - 1]), game.moves[index - 1]) : null;
   const progress = Math.round((evals.length / Math.max(1, game.fens.length)) * 100);
   const finalEval = evals.length ? evals[evals.length - 1].score : 0;
+  const movesRef = useRef<HTMLDivElement | null>(null);
+
+  // Joriy (oxirgi) yurish ro'yxatda doim ko'rinib tursin.
+  useEffect(() => {
+    const box = movesRef.current;
+    if (!box) return;
+    const row = box.querySelector<HTMLElement>('.review-row.current');
+    if (!row) return;
+    const boxRect = box.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    if (rowRect.top < boxRect.top) box.scrollTop -= boxRect.top - rowRect.top + 8;
+    else if (rowRect.bottom > boxRect.bottom) box.scrollTop += rowRect.bottom - boxRect.bottom + 8;
+  }, [index, rows.length, busy]);
 
   return (
     <div className="review">
@@ -161,7 +174,7 @@ export function GameReview({ game, engine, onClose }: Props) {
 
         <div className="card">
           <h3>Yurishlar va baho</h3>
-          <div className="review-moves">
+          <div className="review-moves" ref={movesRef}>
             {rows.map((r) => (
               <button
                 key={r.i}

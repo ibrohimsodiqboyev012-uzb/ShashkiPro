@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Panel } from './Panel';
 import { Board } from './Board';
 import { GameReview } from './GameReview';
@@ -104,6 +104,20 @@ export function History({ engine, onClose, initialId, onPremium, onShop }: Props
   }, [initialId, open]);
 
   const saved = game?.saved ?? null;
+  const movesRef = useRef<HTMLDivElement | null>(null);
+
+  // Joriy (oxirgi) yurish tugmalar ro'yxatida doim ko'rinib tursin.
+  useEffect(() => {
+    const box = movesRef.current;
+    if (!box) return;
+    const row = box.querySelector<HTMLElement>('.hist-move.current');
+    if (!row) return;
+    const boxRect = box.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    if (rowRect.top < boxRect.top) box.scrollTop -= boxRect.top - rowRect.top + 8;
+    else if (rowRect.bottom > boxRect.bottom) box.scrollTop += rowRect.bottom - boxRect.bottom + 8;
+  }, [ply, game?.meta.id]);
+
   const lastMove = useMemo(() => {
     if (!saved || ply <= 0) return null;
     return parseMove(parseFen(saved.fens[ply - 1]), saved.moves[ply - 1]);
@@ -278,7 +292,7 @@ export function History({ engine, onClose, initialId, onPremium, onShop }: Props
 
           <div className="card" style={{ marginTop: 12 }}>
             <h4 style={{ marginTop: 0 }}>Yurishlar</h4>
-            <div className="hist-moves">
+            <div className="hist-moves" ref={movesRef}>
               {saved.moves.map((uci, i) => (
                 <button
                   key={i}
