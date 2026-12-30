@@ -23,6 +23,7 @@ import { announceChallengeResult, esc, startAppUrl } from './_botdata.js';
 import { announceQuickSearch, cancelQuickSearchAd, completeQuickSearchAd } from './_quickAd.js';
 import { payReferralAfterGame } from './_referral.js';
 import { START_ELO, outcomeOf, pickWaiting } from './_elo.js';
+import { medalsForPids } from './_medals.js';
 import { arenaOpen, createArenaRoom, findArenaRoom, isArenaJoined, recordArenaResult } from './_tournament.js';
 import { ensureSchema, ensureTelegramId, ensureTelegramIdUnique, mergeDuplicateTelegramIds, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { tgCall, tgPlayer } from './_tg.js';
@@ -691,9 +692,10 @@ function tick(room) {
   };
 }
 
-function view(room, pid) {
+async function view(room, pid) {
   const live = tick(room);
   const side = sideOf(live, pid);
+  const medals = await medalsForPids([live.white, live.black].filter(Boolean));
   const whiteElo = Number(live.white_elo ?? START_ELO) || START_ELO;
   const blackElo = Number(live.black_elo ?? START_ELO) || START_ELO;
   const done = live.status === 'finished' && Boolean(live.result);
@@ -712,6 +714,8 @@ function view(room, pid) {
     moves: live.moves,
     white: live.white_name,
     black: live.black_name,
+    whiteMedal: live.white ? medals.get(String(live.white))?.medal ?? null : null,
+    blackMedal: live.black ? medals.get(String(live.black))?.medal ?? null : null,
     minutes: live.minutes,
     inc: Math.round(live.inc_ms / 1000),
     status: live.status,
@@ -816,15 +820,17 @@ async function onlineInfo(myPid) {
   const cut = new Date(Date.now() - 20 * 60_000).toISOString();
   if (await db()) {
     const res = await sql(
-      `SELECT id, white_name, white_elo, minutes, inc_ms, variant FROM pvp_rooms
+      `SELECT id, white, white_name, white_elo, minutes, inc_ms, variant FROM pvp_rooms
        WHERE status = 'waiting' AND is_private = 0 AND white IS NOT NULL AND white <> ? AND created_at > ?
        ORDER BY created_at ASC LIMIT 20`,
       [myPid, cut],
     );
+    const medals = await medalsForPids(res.ok ? res.rows.map((row) => row[1]) : []);
     const waiting = res.ok
-      ? res.rows.map(([id, name, elo, minutes, incMs, variant]) => ({
+      ? res.rows.map(([id, whitePid, name, elo, minutes, incMs, variant]) => ({
           id: String(id),
           name: name ?? 'O‘yinchi',
+          medal: whitePid ? medals.get(String(whitePid))?.medal ?? null : null,
           elo: Number(elo) || START_ELO,
           minutes: Number(minutes) || 5,
           inc: Math.round(Number(incMs ?? 0) / 1000),
@@ -846,9 +852,11 @@ async function onlineInfo(myPid) {
       room.white !== myPid &&
       Date.parse(room.created_at) > Date.now() - 20 * 60_000,
   );
+  const medals = await medalsForPids(rooms.slice(0, 20).map((room) => room.white));
   const waiting = rooms.slice(0, 20).map((room) => ({
     id: room.id,
     name: room.white_name ?? 'O‘yinchi',
+    medal: room.white ? medals.get(String(room.white))?.medal ?? null : null,
     elo: Number(room.white_elo) || START_ELO,
     minutes: Number(room.minutes) || 5,
     inc: Math.round(Number(room.inc_ms ?? 0) / 1000),
@@ -957,7 +965,7 @@ export default async function handler(req, res) {
           /* e'lon yangilanmasa ham o'yin boshlanadi */
         }
         await notifyMatched(joined, found.white);
-        return res.status(200).json({ ok: true, matched: true, room: view(joined, me.pid) });
+        return res.status(200).json({ ok: true, matched: true, room: await view(joined, me.pid) });
       }
     }
 
@@ -977,7 +985,7 @@ export default async function handler(req, res) {
       }
     }
     sweep();
-    return res.status(200).json({ ok: true, matched: action === 'quick' ? false : undefined, room: view(room, me.pid) });
+    return res.status(200).json({ ok: true, matched: action === 'quick' ? false : undefined, room: await view(room, me.pid) });
   }
 
   // Arena: turnirdagi bo'sh raqibni topadi yoki o'zi navbatga turadi.
@@ -1003,7 +1011,7 @@ export default async function handler(req, res) {
         waiting.white_seen = waiting.turn_at;
         waiting.black_seen = waiting.turn_at;
         await saveRoom(waiting);
-        return res.status(200).json({ ok: true, matched: true, room: view(waiting, me.pid) });
+        return res.status(200).json({ ok: true, matched: true, room: await view(waiting, me.pid) });
       }
     }
 
@@ -1016,7 +1024,7 @@ export default async function handler(req, res) {
     const room = newRoom(id, me, 3, 2000, myElo, { isPrivate: true });
     await saveRoom(room);
     await createArenaRoom(room.id, tournamentId);
-    return res.status(200).json({ ok: true, matched: false, room: view(room, me.pid) });
+    return res.status(200).json({ ok: true, matched: false, room: await view(room, me.pid) });
   }
 
   if (action === 'rating') {
@@ -1046,7 +1054,7 @@ export default async function handler(req, res) {
 
   if (action === 'join') {
     if (room.black === me.pid || room.white === me.pid) {
-      return res.status(200).json({ ok: true, room: view(room, me.pid) });
+      return res.status(200).json({ ok: true, room: await view(room, me.pid) });
     }
     // Bo‘sh o‘rindiq bo‘lsa, o‘sha yerga o‘tiramiz (chaqiruvda oq yoki qora bo‘sh bo‘ladi).
     if (room.status === 'waiting' && (!room.black || !room.white)) {
@@ -1072,7 +1080,7 @@ export default async function handler(req, res) {
         /* e'lon yangilanmasa ham o'yin boshlanadi */
       }
       if (waitingPid && waitingPid !== me.pid) await notifyMatched(room, waitingPid);
-      return res.status(200).json({ ok: true, room: view(room, me.pid) });
+      return res.status(200).json({ ok: true, room: await view(room, me.pid) });
     }
     return res.status(409).json({ ok: false, error: 'full', message: 'Xona to‘la.' });
   }
@@ -1094,7 +1102,7 @@ export default async function handler(req, res) {
           side,
           'afk',
         );
-        return res.status(200).json({ ok: true, room: view(done, me.pid) });
+        return res.status(200).json({ ok: true, room: await view(done, me.pid) });
       }
     }
 
@@ -1114,7 +1122,7 @@ export default async function handler(req, res) {
         other(live.turn),
         'nomoves',
       );
-      return res.status(200).json({ ok: true, room: view(done, me.pid) });
+      return res.status(200).json({ ok: true, room: await view(done, me.pid) });
     }
     // «Men shu yerdaman» belgisi: har so'rovda emas, 10 sekundda bir marta.
     if (live.status === 'playing' && Date.now() - (Date.parse(live[seenKey] ?? '') || 0) > SEEN_EVERY_MS) {
@@ -1128,9 +1136,9 @@ export default async function handler(req, res) {
     if (live.status !== room.status || lost) {
       const settled = live.status === 'finished' ? await finishRoom(live, live.result, 'time') : live;
       await saveRoom(settled);
-      return res.status(200).json({ ok: true, room: view(settled, me.pid) });
+      return res.status(200).json({ ok: true, room: await view(settled, me.pid) });
     }
-    return res.status(200).json({ ok: true, room: view(live, me.pid) });
+    return res.status(200).json({ ok: true, room: await view(live, me.pid) });
   }
 
   if (action === 'move') {
@@ -1150,7 +1158,7 @@ export default async function handler(req, res) {
     const left = room[key] - elapsed;
     if (left <= 0) {
       const dead = await finishRoom({ ...room, [key]: 0 }, other(side), 'time');
-      return res.status(200).json({ ok: true, room: view(dead, me.pid) });
+      return res.status(200).json({ ok: true, room: await view(dead, me.pid) });
     }
 
     const uci = String(body.uci ?? '').slice(0, 40);
@@ -1198,14 +1206,14 @@ export default async function handler(req, res) {
         side,
         'nomoves',
       );
-      return res.status(200).json({ ok: true, room: view(done, me.pid) });
+      return res.status(200).json({ ok: true, room: await view(done, me.pid) });
     }
     if (isDraw) {
       const done = await finishRoom({ ...next, status: 'finished', result: 'draw', result_reason: drawReason }, 'draw', drawReason);
-      return res.status(200).json({ ok: true, room: view(done, me.pid) });
+      return res.status(200).json({ ok: true, room: await view(done, me.pid) });
     }
     await saveRoom(next);
-    return res.status(200).json({ ok: true, room: view(next, me.pid) });
+    return res.status(200).json({ ok: true, room: await view(next, me.pid) });
   }
 
   if (action === 'draw') {
@@ -1215,7 +1223,7 @@ export default async function handler(req, res) {
     if (room.draw_offered_by && room.draw_offered_by !== me.pid) {
       return res.status(409).json({ ok: false, error: 'pending', message: 'Raqib allaqachon taklif yuborgan.' });
     }
-    if (room.draw_offered_by === me.pid) return res.status(200).json({ ok: true, room: view(room, me.pid) });
+    if (room.draw_offered_by === me.pid) return res.status(200).json({ ok: true, room: await view(room, me.pid) });
     // Bir partiyada ko'pi bilan 2 marta taklif qilinadi.
     const countKey = side === 'white' ? 'white_draws' : 'black_draws';
     const used = Number(room[countKey] ?? 0) || 0;
@@ -1233,7 +1241,7 @@ export default async function handler(req, res) {
       [countKey]: used + 1,
     };
     await saveRoom(asked);
-    return res.status(200).json({ ok: true, room: view(asked, me.pid) });
+    return res.status(200).json({ ok: true, room: await view(asked, me.pid) });
   }
 
   if (action === 'draw-accept') {
@@ -1241,18 +1249,18 @@ export default async function handler(req, res) {
       return res.status(409).json({ ok: false, error: 'no-offer', message: 'Durrang taklifi yo‘q.' });
     }
     const done = await finishRoom(room, 'draw', 'draw');
-    return res.status(200).json({ ok: true, room: view(done, me.pid) });
+    return res.status(200).json({ ok: true, room: await view(done, me.pid) });
   }
 
   if (action === 'draw-decline') {
     const cleared = { ...room, draw_offered_by: null, draw_offered_at: null };
     await saveRoom(cleared);
-    return res.status(200).json({ ok: true, room: view(cleared, me.pid) });
+    return res.status(200).json({ ok: true, room: await view(cleared, me.pid) });
   }
 
   if (action === 'resign') {
     const done = await finishRoom(room, other(side), 'resign');
-    return res.status(200).json({ ok: true, room: view(done, me.pid) });
+    return res.status(200).json({ ok: true, room: await view(done, me.pid) });
   }
 
   if (action === 'leave') {
@@ -1496,7 +1504,7 @@ export async function acceptChallengeRoom({ roomId, userId, name }) {
   const room = await loadRoom(String(roomId ?? '').toUpperCase().slice(0, 8));
   if (!room) return { error: 'not-found', message: 'Jang topilmadi yoki muddati tugagan.' };
   const pid = tgPid(userId);
-  if (room.white === pid || room.black === pid) return { ok: true, room: view(room, pid) };
+  if (room.white === pid || room.black === pid) return { ok: true, room: await view(room, pid) };
   if (room.status !== 'waiting' || (!room.black && !room.white)) {
     return { error: 'full', message: 'Bu jangni boshqa o‘yinchi allaqachon qabul qilgan.' };
   }
@@ -1515,7 +1523,7 @@ export async function acceptChallengeRoom({ roomId, userId, name }) {
   room.white_seen = startedAt;
   room.black_seen = startedAt;
   await saveRoom(room);
-  return { ok: true, room: view(room, pid) };
+  return { ok: true, room: await view(room, pid) };
 }
 
 /** Bitta o'yinchining reyting qatori. */

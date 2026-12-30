@@ -596,7 +596,10 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
               {online.waiting.map((p) => (
                 <div key={p.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                   <span className="small">
-                    <b>{p.name}</b>{' '}
+                    <b>
+                      {p.medal ? `${p.medal} ` : ''}
+                      {p.name}
+                    </b>{' '}
                     <span className="muted">
                       · ELO {p.elo} · {p.minutes}+{p.inc}
                       {p.variant === 'idf' ? ' · 🎲 Jerebyovka' : ''}
@@ -694,9 +697,11 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
 
   const topLeft = room.you === 'black' ? whiteLeft : blackLeft;
   const topName = room.you === 'black' ? room.white : room.black;
+  const topMedal = room.you === 'black' ? room.whiteMedal : room.blackMedal;
   const topElo = room.you === 'black' ? room.whiteElo : room.blackElo;
   const bottomLeft = room.you === 'black' ? blackLeft : whiteLeft;
   const bottomName = room.you === 'black' ? room.black : room.white;
+  const bottomMedal = room.you === 'black' ? room.blackMedal : room.whiteMedal;
   const bottomElo = room.you === 'black' ? room.blackElo : room.whiteElo;
   const topActive = running && ((room.you === 'black' && room.turn === 'white') || (room.you !== 'black' && room.turn === 'black'));
   const bottomActive = running && !topActive;
@@ -740,11 +745,17 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
 
         <header className="pvp-live-top">
           <div className={`pl ${topActive ? 'on' : ''}`}>
-            <span className="pl-name">{topName ?? 'Kutilmoqda…'}</span>
+            <span className="pl-name">
+              {topMedal ? `${topMedal} ` : ''}
+              {topName ?? 'Kutilmoqda…'}
+            </span>
             <b className="pl-clock">{clockText(topLeft)}</b>
           </div>
           <div className={`pl ${bottomActive ? 'on' : ''}`}>
-            <span className="pl-name">{bottomName ?? 'Siz'}</span>
+            <span className="pl-name">
+              {bottomMedal ? `${bottomMedal} ` : ''}
+              {bottomName ?? 'Siz'}
+            </span>
             <b className="pl-clock">{clockText(bottomLeft)}</b>
           </div>
           <button

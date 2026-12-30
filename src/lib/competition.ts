@@ -55,6 +55,8 @@ export interface RatingRow {
   elo: number;
   games: number;
   wins: number;
+  /** Eng yuqori medal (🥇/🥈/🥉) yoki `null`. */
+  medal?: string | null;
 }
 
 export interface RatingYou {
@@ -63,6 +65,7 @@ export interface RatingYou {
   elo: number;
   games: number;
   region: string | null;
+  medal?: string | null;
   rank: number;
 }
 
@@ -120,16 +123,20 @@ export interface ArenaStanding {
   draws: number;
   losses: number;
   streak: number;
+  medal?: string | null;
 }
 
 export interface ArenaInfo {
   id: string;
+  /** `daily` | `weekly` | `monthly` */
+  kind?: 'daily' | 'weekly' | 'monthly' | string;
   name: string;
   startsAt: string;
   endsAt: string;
   durationMin: number;
   status: 'upcoming' | 'active' | 'finished';
   prizeElo: number;
+  prizeCoins?: number[];
   prizeTitle: string | null;
   leftMs: number;
   serverNow: number;

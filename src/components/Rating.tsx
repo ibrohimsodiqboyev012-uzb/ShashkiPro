@@ -113,7 +113,10 @@ export function Rating({ onArena }: { onArena: () => void }) {
               <div key={row.pid} className={`rating-row${row.pid === you?.pid ? ' is-me' : ''}`}>
                 <span className="rating-rank">{rankMark(row.rank)}</span>
                 <span className="rating-name">
-                  <b>{row.name}</b>
+                  <b>
+                    {row.medal ? `${row.medal} ` : ''}
+                    {row.name}
+                  </b>
                   <span className="tiny muted">
                     {row.region ? `${row.region} · ` : ''}
                     {row.games} partiya
@@ -152,6 +155,7 @@ export function Rating({ onArena }: { onArena: () => void }) {
       <div className="card rating-me">
         <span className="tiny muted">Sizning o‘rningiz</span>
         <b>
+          {you?.medal ? `${you.medal} ` : ''}
           {you ? `#${you.rank}` : tab === 'region' && !wallet.region ? '—' : '#—'}
         </b>
         {you ? <span className="tiny muted">{you.elo} ELO · {you.games} partiya</span> : null}

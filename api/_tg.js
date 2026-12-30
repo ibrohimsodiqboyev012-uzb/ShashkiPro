@@ -27,7 +27,7 @@ export const BOT_COMMANDS = [
   { command: 'play', description: 'Guruhdagi do‘stlarni shashkaga chorlash' },
   { command: 'top', description: 'Guruhning Top-10 shashkachilari' },
   { command: 'stat', description: 'Mening reytingim va statistikam' },
-  { command: 'turnir', description: 'Haftalik arena turniri' },
+  { command: 'turnir', description: 'Arena: kunlik, haftalik va oylik turnirlar' },
   { command: 'help', description: 'O‘yin qoidalari va yordam' },
   { command: 'start', description: 'O‘yinni ochish' },
 ];

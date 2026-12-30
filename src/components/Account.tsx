@@ -29,6 +29,15 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
 
   const initial = (wallet.name || '').trim().slice(0, 1).toUpperCase();
 
+  /** Medallar yuqorida: 🥇 > 🥈 > 🥉 > boshqa nishonlar; teng bo'lsa yangi oy birinchi. */
+  const medalRank = (badge: string) =>
+    badge.includes('🥇') ? 1 : badge.includes('🥈') ? 2 : badge.includes('🥉') ? 3 : 4;
+  const sortedBadges = [...badges].sort(
+    (a, b) =>
+      medalRank(a.badge) - medalRank(b.badge) ||
+      String(b.awardedAt ?? '').localeCompare(String(a.awardedAt ?? '')),
+  );
+
   const save = () => {
     setProfileName(name);
     setSaved(true);
@@ -105,12 +114,36 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
             {wallet.pro ? <span className="pro-pill">💎 PREMIUM</span> : null}
             {wallet.pro ? ` · ${wallet.proDays} kun qoldi` : 'Bepul profil'} · ELO {wallet.elo}
           </span>
-          {badges.length ? (
-            <span className="chip chip-gold" title={badges[0].place ? `${badges[0].place}-o‘rin` : ''}>
-              {badges[0].badge}{badges[0].place ? ` · ${badges[0].place}-o‘rin` : ''}
+          {sortedBadges.length ? (
+            <span className="chip chip-gold" title={sortedBadges[0].place ? `${sortedBadges[0].place}-o‘rin` : ''}>
+              {sortedBadges[0].badge}
+              {sortedBadges[0].place ? ` · ${sortedBadges[0].place}-o‘rin` : ''}
             </span>
           ) : null}
         </div>
+      </div>
+
+      <div className="acct-sec">
+        <h4>🏅 Yutuqlar / Medallar</h4>
+        {sortedBadges.length ? (
+          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+            {sortedBadges.map((badge) => (
+              <span
+                key={`${badge.badge}-${badge.awardedAt ?? ''}`}
+                className="chip chip-gold"
+                title={badge.place ? `${badge.place}-o‘rin` : ''}
+              >
+                {badge.badge}
+                {badge.place ? ` · ${badge.place}-o‘rin` : ''}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="tiny muted" style={{ margin: 0 }}>
+            Hali medallar yo‘q. Oylik turnirda Top-3 ga kiring — 🥇, 🥈 yoki 🥉 medal olasiz. Haftalik Arena
+            chempioni «👑 Hafta Chempioni» nishonini oladi.
+          </p>
+        )}
       </div>
 
       <div className="acct-sec">

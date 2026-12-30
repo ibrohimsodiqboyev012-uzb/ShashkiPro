@@ -1,16 +1,26 @@
 /**
- * Haftalik "ShashkiPro Arena" turnirlari.
+ * ShashkiPro Arena turnirlari — uch xil (barcha vaqtlar Toshkent, UTC+5):
  *
- * Arena qoidalari:
+ *   • Haftalik — "Hafta Chempioni Kubogi": har yakshanba 21:00, 1 soat.
+ *     1/2/3-o'rin: +50/+30/+20 ELO va "👑 Hafta Chempioni" nishoni.
+ *   • Kunlik — "Kunlik Arena": har kuni 10:00–22:00 (12 soat).
+ *     1/2/3-o'rin: +100/+50/+25 valyuta.
+ *   • Oylik — "Yanvar Turniri" ... "Dekabr Turniri": oyning oxirgi 3 kunida
+ *     (10:00 dan oxirgi kun 23:00 gacha).
+ *     1/2/3-o'rin: +1000/+500/+250 valyuta va medallar
+ *     "Dekabr 2026 🥇 / 🥈 / 🥉".
+ *
+ * Arena qoidalari (barchasida bir xil):
  *   • g'alaba +3 ochko, durang +1, mag'lubiyat 0;
  *   • ketma-ket 2 g'alabadan keyingi g'alaba +4 (🔥 Olovli seriya).
- *   • turnir tugagach 1/2/3-o'rin: +50/+30/+20 ELO va "👑 Hafta Chempioni" nishoni.
  *
- * Har yakshanba 21:00 (Toshkent, UTC+5) da 1 soatlik "Hafta Chempioni Kubogi"
- * avtomatik yaratiladi. `maintain()` har bir turnir so'rovida va cron'da
- * ishlaydi: yangi haftalik turnirni yaratadi va tugaganlarini yopadi.
+ * `maintain()` har bir turnir so'rovida va cron'da ishlaydi: yangi turnirlarni
+ * yaratadi, boshlanish e'lonini guruhlarga yuboradi va tugaganlarini yopadi
+ * (mukofot, medal, guruhlarga hisobot va g'oliblarga shaxsiy tabrik).
  */
-import { activeGroups, esc, recentUsers, TASHKENT_OFFSET_MS } from './_botdata.js';
+import { activeGroups, botStartApp, esc, TASHKENT_OFFSET_MS } from './_botdata.js';
+import { medalsForPids } from './_medals.js';
+import { creditCoins } from './_referral.js';
 import { ensureSchema, ensureTelegramId, sql, storeReady } from './_store.js';
 import { tgCall } from './_tg.js';
 
@@ -19,12 +29,36 @@ const WEEKLY_NAME = 'Hafta Chempioni Kubogi';
 const BADGE = '👑 Hafta Chempioni';
 const START_ELO = 1000;
 
+export const DAILY_NAME = 'Kunlik Arena';
+export const DAILY_PRIZES = [100, 50, 25];
+export const MONTHLY_PRIZES = [1000, 500, 250];
+export const UZ_MONTHS = [
+  'Yanvar',
+  'Fevral',
+  'Mart',
+  'Aprel',
+  'May',
+  'Iyun',
+  'Iyul',
+  'Avgust',
+  'Sentyabr',
+  'Oktabr',
+  'Noyabr',
+  'Dekabr',
+];
+
+const MEDALS = ['🥇', '🥈', '🥉'];
+const MEDAL_NAMES = ['Oltin medal', 'Kumush medal', 'Bronza medal'];
+
 const mem = {
   tournaments: new Map(),
   players: new Map(),
   badges: new Map(),
   rooms: new Map(),
 };
+
+/** Shu jarayonda boshlanish e'loni yuborilgan turnirlar (dublikat himoyasi). */
+const startedClaim = new Set();
 
 let schemaDone = false;
 
@@ -44,9 +78,12 @@ async function db() {
        created_by TEXT,
        created_at TEXT NOT NULL,
        finished_at TEXT,
-       announced INTEGER NOT NULL DEFAULT 0
+       announced INTEGER NOT NULL DEFAULT 0,
+       start_announced INTEGER NOT NULL DEFAULT 0
      )`,
   );
+  // Eski jadvalga yangi ustun (mavjud bo'lsa xato e'tiborsiz qoladi).
+  await sql('ALTER TABLE tournaments ADD COLUMN start_announced INTEGER NOT NULL DEFAULT 0');
   const players = await sql(
     `CREATE TABLE IF NOT EXISTS tournament_players (
        tournament_id TEXT NOT NULL,
@@ -84,17 +121,46 @@ async function db() {
   return schemaDone;
 }
 
-const fromTournament = ([id, name, startsAt, durationMin, prizeElo, prizeTitle, finishedAt, announced]) => ({
+const fromTournament = ([
+  id,
+  name,
+  startsAt,
+  durationMin,
+  prizeElo,
+  prizeTitle,
+  finishedAt,
+  announced,
+  startAnnounced,
+]) => ({
   id: String(id),
   name: name ?? '',
   startsAt: String(startsAt),
   durationMin: Number(durationMin) || 60,
-  prizeElo: Number(prizeElo) || 50,
+  prizeElo: Number(prizeElo) || 0,
   prizeTitle: prizeTitle ?? null,
   endsAt: new Date(Date.parse(startsAt) + (Number(durationMin) || 60) * 60_000).toISOString(),
   finishedAt: finishedAt ?? null,
   announced: Number(announced ?? 0) || 0,
+  startAnnounced: Number(startAnnounced ?? 0) || 0,
 });
+
+const TOURNAMENT_COLS =
+  'id, name, starts_at, duration_min, prize_elo, prize_title, finished_at, announced, start_announced';
+
+/** Turnir turi: `daily` | `monthly` | `weekly`. */
+export function kindOf(id) {
+  const key = String(id ?? '');
+  if (key.startsWith('daily-')) return 'daily';
+  if (key.startsWith('monthly-')) return 'monthly';
+  return 'weekly';
+}
+
+/** 1/2/3-o'rin valyuta sovrinlari (haftalikda valyuta yo'q — ELO beriladi). */
+export function prizesCoinsOf(kind) {
+  if (kind === 'daily') return DAILY_PRIZES;
+  if (kind === 'monthly') return MONTHLY_PRIZES;
+  return [];
+}
 
 /** Turnir holati vaqt bo'yicha: `upcoming` | `active` | `finished`. */
 export function statusOf(tournament, now = Date.now()) {
@@ -107,7 +173,27 @@ export function statusOf(tournament, now = Date.now()) {
   return 'finished';
 }
 
-/* --- Vaqt ---------------------------------------------------------------- */
+/* --- Vaqt (Toshkent, UTC+5) ---------------------------------------------- */
+
+/** Toshkent vaqti bo'yicha yil, oy (0..11), kun, soat, daqiqa. */
+function tashkentParts(now = Date.now()) {
+  const d = new Date(now + TASHKENT_OFFSET_MS);
+  return {
+    y: d.getUTCFullYear(),
+    m: d.getUTCMonth(),
+    d: d.getUTCDate(),
+    hh: d.getUTCHours(),
+    mm: d.getUTCMinutes(),
+  };
+}
+
+/** Toshkent vaqti bilan berilgan sananing UTC millisekundlari. */
+function tashkentMs(y, m, d, hh = 0, mm = 0) {
+  return Date.UTC(y, m, d, hh, mm, 0) - TASHKENT_OFFSET_MS;
+}
+
+/** Toshkent sanasi `YYYY-MM-DD`. */
+const tashkentDay = (ms) => new Date(ms + TASHKENT_OFFSET_MS).toISOString().slice(0, 10);
 
 /** Toshkentda yakshanba 21:00 (UTC yakshanba 16:00) — keyingisi. */
 function nextSunday2100(now = Date.now()) {
@@ -120,7 +206,25 @@ function nextSunday2100(now = Date.now()) {
   return candidate;
 }
 
-const weeklyId = (ms) => `weekly-${new Date(ms + TASHKENT_OFFSET_MS).toISOString().slice(0, 10)}`;
+const weeklyId = (ms) => `weekly-${tashkentDay(ms)}`;
+const dailyId = (ms) => `daily-${tashkentDay(ms)}`;
+
+/** "Dekabr 2026" — turnir oyining o'zbekcha nomi (medal matni uchun). */
+function monthLabelOf(tournament) {
+  const p = tashkentParts(Date.parse(tournament.startsAt));
+  return `${UZ_MONTHS[p.m]} ${p.y}`;
+}
+
+/** Toshkent vaqti `HH:MM` yoki `DD.MM HH:MM`. */
+function clockText(ms, withDate = false) {
+  const d = new Date(ms + TASHKENT_OFFSET_MS);
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mm = String(d.getUTCMinutes()).padStart(2, '0');
+  if (!withDate) return `${hh}:${mm}`;
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const mo = String(d.getUTCMonth() + 1).padStart(2, '0');
+  return `${dd}.${mo} ${hh}:${mm}`;
+}
 
 /* --- Saqlash ------------------------------------------------------------- */
 
@@ -128,8 +232,7 @@ export async function listTournaments(limit = 20) {
   const take = Math.max(1, Math.min(100, Number(limit) || 20));
   if (await db()) {
     const res = await sql(
-      `SELECT id, name, starts_at, duration_min, prize_elo, prize_title, finished_at, announced
-       FROM tournaments ORDER BY starts_at DESC LIMIT ${take}`,
+      `SELECT ${TOURNAMENT_COLS} FROM tournaments ORDER BY starts_at DESC LIMIT ${take}`,
     );
     return res.ok ? res.rows.map(fromTournament) : [];
   }
@@ -142,8 +245,9 @@ export async function createTournament({ id: customId, name, startsAt, durationM
   const cleanName = String(name ?? '').trim().slice(0, 80) || 'ShashkiPro Arena';
   const when = Date.parse(String(startsAt ?? ''));
   if (!Number.isFinite(when)) return { ok: false, error: 'time', message: 'Boshlanish vaqti noto‘g‘ri.' };
-  const duration = Math.max(5, Math.min(24 * 60, Math.round(Number(durationMin) || 60)));
-  const prize = Math.max(0, Math.min(1000, Math.round(Number(prizeElo) || 50)));
+  // Oylik turnir oxirgi 3 kun davom etadi — 45 kungacha ruxsat.
+  const duration = Math.max(5, Math.min(45 * 24 * 60, Math.round(Number(durationMin) || 60)));
+  const prize = Math.max(0, Math.min(1000, Math.round(Number(prizeElo) || 0)));
   const id = String(customId ?? '').slice(0, 60) || `t-${when.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   const row = {
     id,
@@ -156,11 +260,12 @@ export async function createTournament({ id: customId, name, startsAt, durationM
     createdAt: new Date().toISOString(),
     finishedAt: null,
     announced: 0,
+    startAnnounced: 0,
   };
   if (await db()) {
     const res = await sql(
-      `INSERT INTO tournaments (id, name, starts_at, duration_min, prize_elo, prize_title, created_by, created_at, announced)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+      `INSERT INTO tournaments (id, name, starts_at, duration_min, prize_elo, prize_title, created_by, created_at, announced, start_announced)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0)`,
       [row.id, row.name, row.startsAt, row.durationMin, row.prizeElo, row.prizeTitle, row.createdBy, row.createdAt],
     );
     if (!res.ok) return { ok: false, error: 'store', message: 'Turnir saqlanmadi.' };
@@ -194,15 +299,49 @@ async function ensureWeekly(now = Date.now()) {
   await ensureWeeklyRow(next);
 }
 
+/** Bugungi Kunlik Arena (10:00–22:00 Toshkent). */
+async function ensureDaily(now = Date.now()) {
+  const p = tashkentParts(now);
+  const start = tashkentMs(p.y, p.m, p.d, 10, 0);
+  const id = dailyId(start);
+  if (await tournamentById(id)) return;
+  await createTournament({
+    id,
+    name: DAILY_NAME,
+    startsAt: new Date(start).toISOString(),
+    durationMin: 12 * 60,
+    prizeElo: 0,
+    prizeTitle: 'Kunlik Arena',
+    createdBy: 'system',
+  });
+}
+
+/** Joriy oyning Oylik Turniri: oxirgi 3 kun (10:00 dan oxirgi kun 23:00 gacha). */
+async function ensureMonthly(now = Date.now()) {
+  const p = tashkentParts(now);
+  const lastDay = new Date(Date.UTC(p.y, p.m + 1, 0)).getUTCDate();
+  const startDay = Math.max(1, lastDay - 2);
+  const start = tashkentMs(p.y, p.m, startDay, 10, 0);
+  if (now < start) return;
+  const id = `monthly-${p.y}-${String(p.m + 1).padStart(2, '0')}`;
+  if (await tournamentById(id)) return;
+  const end = tashkentMs(p.y, p.m, lastDay, 23, 0);
+  await createTournament({
+    id,
+    name: `${UZ_MONTHS[p.m]} Turniri`,
+    startsAt: new Date(start).toISOString(),
+    durationMin: Math.round((end - start) / 60_000),
+    prizeElo: 0,
+    prizeTitle: 'Oylik Turnir',
+    createdBy: 'system',
+  });
+}
+
 export async function tournamentById(id) {
   const key = String(id ?? '');
   if (!key) return null;
   if (await db()) {
-    const res = await sql(
-      `SELECT id, name, starts_at, duration_min, prize_elo, prize_title, finished_at, announced
-       FROM tournaments WHERE id = ?`,
-      [key],
-    );
+    const res = await sql(`SELECT ${TOURNAMENT_COLS} FROM tournaments WHERE id = ?`, [key]);
     return res.ok && res.rows[0] ? fromTournament(res.rows[0]) : null;
   }
   return mem.tournaments.get(key) ?? null;
@@ -287,6 +426,7 @@ function playerRow([pid, name, region, points, games, wins, draws, losses, strea
 /** Jonli jadval: ochko bo'yicha, teng bo'lsa kamroq partiya yuqorida. */
 export async function standingsOf(tournamentId, limit = 50) {
   const take = Math.max(1, Math.min(200, Number(limit) || 50));
+  let rows = [];
   if (await db()) {
     const res = await sql(
       `SELECT pid, name, region, points, games, wins, draws, losses, streak, last_game_at
@@ -294,13 +434,20 @@ export async function standingsOf(tournamentId, limit = 50) {
        ORDER BY points DESC, games ASC, last_game_at ASC LIMIT ${take}`,
       [tournamentId],
     );
-    return res.ok ? res.rows.map(playerRow) : [];
+    rows = res.ok ? res.rows.map(playerRow) : [];
+  } else {
+    rows = [...mem.players.values()]
+      .filter((row) => row.tournamentId === tournamentId)
+      .sort((a, b) => b.points - a.points || a.games - b.games)
+      .slice(0, take)
+      .map((row) => ({ ...row }));
   }
-  return [...mem.players.values()]
-    .filter((row) => row.tournamentId === tournamentId)
-    .sort((a, b) => b.points - a.points || a.games - b.games)
-    .slice(0, take)
-    .map((row) => ({ ...row }));
+  // Niki yonida eng yuqori medal ko'rinadi.
+  const medals = await medalsForPids(rows.map((row) => row.pid));
+  return rows.map((row) => ({
+    ...row,
+    medal: medals.get(row.pid)?.medal ?? null,
+  }));
 }
 
 export async function playerStanding(tournamentId, pid) {
@@ -439,7 +586,7 @@ async function applyPoints(tournamentId, pid, outcome) {
   });
 }
 
-/* --- Mukofot va e'lon ---------------------------------------------------- */
+/* --- Mukofot, nishon va e'lon -------------------------------------------- */
 
 async function addEloRaw(pid, delta) {
   if (!pid) return;
@@ -464,21 +611,22 @@ async function addEloRaw(pid, delta) {
   }
 }
 
-async function addBadge(pid, place) {
+async function addBadge(pid, badge, place) {
+  if (!pid) return;
   const now = new Date().toISOString();
   if (await db()) {
     await sql('INSERT OR REPLACE INTO player_badges (pid, badge, place, awarded_at) VALUES (?, ?, ?, ?)', [
       pid,
-      BADGE,
+      badge,
       place,
       now,
     ]);
     return;
   }
-  mem.badges.set(`${pid}:${BADGE}`, { pid, badge: BADGE, place, awardedAt: now });
+  mem.badges.set(`${pid}:${badge}`, { pid, badge, place, awardedAt: now });
 }
 
-/** Foydalanuvchi nishonlari. */
+/** Foydalanuvchi nishonlari (haftalik nishon + oylik medallar). */
 export async function userBadges(pid) {
   if (await db()) {
     const res = await sql('SELECT badge, place, awarded_at FROM player_badges WHERE pid = ?', [pid]);
@@ -489,29 +637,36 @@ export async function userBadges(pid) {
   return [...mem.badges.values()].filter((row) => row.pid === pid);
 }
 
-/** Natijani guruhlar va foydalanuvchilarga yuboradi. */
-async function announceResults(tournament, top) {
-  if (!top.length) return 0;
-  const champion = top[0];
-  const lines = [
-    '🏆 <b>Haftalik Turnir yakunlandi!</b>',
-    `Chempion: <b>${esc(champion.name)}</b>${champion.region ? ` (${esc(champion.region)})` : ''}!`,
-  ];
-  const medals = ['🥇', '🥈', '🥉'];
-  for (let i = 1; i < top.length; i += 1) {
-    lines.push(`${medals[i] ?? `${i + 1}.`} ${esc(top[i].name)} — ${top[i].points} ochko`);
+/** Guruhdagi «⚔️ O‘yinga kirish» tugmasi uchun Mini App havolasi. */
+async function playLink() {
+  try {
+    return await botStartApp('tournament');
+  } catch {
+    return '';
   }
-  lines.push('', `Turnir: ${esc(tournament.name)} · /turnir`);
-  const text = lines.join('\n');
+}
 
-  const chats = [...(await activeGroups()).map((group) => group.chatId)];
-  const users = await recentUsers(300);
+/**
+ * Barcha faol guruhlarga xabar yuboradi. Tugma guruhda ishlashi uchun
+ * `url` (t.me Mini App havolasi) ishlatiladi.
+ */
+async function sendToGroups(text) {
+  const chats = (await activeGroups()).map((group) => group.chatId);
+  if (!chats.length) return 0;
+  const url = await playLink();
+  const replyMarkup = url ? { inline_keyboard: [[{ text: '⚔️ O‘yinga kirish', url }]] } : undefined;
   let sent = 0;
-  for (let i = 0; i < chats.length + users.length; i += 10) {
-    const batch = [...chats, ...users.map((user) => user.userId)].slice(i, i + 10);
+  for (let i = 0; i < chats.length; i += 10) {
+    const batch = chats.slice(i, i + 10);
     const results = await Promise.all(
       batch.map((chatId) =>
-        tgCall('sendMessage', { chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+        tgCall('sendMessage', {
+          chat_id: chatId,
+          text,
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+          ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+        }),
       ),
     );
     sent += results.filter((result) => result.ok).length;
@@ -519,56 +674,215 @@ async function announceResults(tournament, top) {
   return sent;
 }
 
-/** Tugagan turnirlarni yopadi: mukofot, nishon va e'lon. */
+/** G'olibga shaxsiy chatga tabrik xabari. */
+async function sendCongrats(pid, text) {
+  if (!String(pid ?? '').startsWith('tg:')) return false;
+  const chatId = Number(String(pid).slice(3)) || null;
+  if (!chatId) return false;
+  const res = await tgCall('sendMessage', {
+    chat_id: chatId,
+    text,
+    parse_mode: 'HTML',
+    disable_web_page_preview: true,
+  });
+  return Boolean(res.ok);
+}
+
+/** Turnir boshlanganda guruhlarga yuboriladigan e'lon. */
+function startText(tournament) {
+  const kind = kindOf(tournament.id);
+  const start = Date.parse(tournament.startsAt);
+  const end = start + tournament.durationMin * 60_000;
+  const rules = 'G‘alaba +3 · durang +1 · ketma-ket 2 g‘alabadan keyin +4 🔥';
+  if (kind === 'daily') {
+    return [
+      `🏟 <b>${DAILY_NAME} boshlandi!</b>`,
+      `⏰ Bugun ${clockText(start)} – ${clockText(end)} (Toshkent)`,
+      rules,
+      `🎁 Sovrinlar: 🥇 +${DAILY_PRIZES[0]} · 🥈 +${DAILY_PRIZES[1]} · 🥉 +${DAILY_PRIZES[2]} valyuta`,
+      '',
+      '«⚔️ O‘yinga kirish» tugmasini bosing va ochko yig‘ing!',
+    ].join('\n');
+  }
+  if (kind === 'monthly') {
+    const label = monthLabelOf(tournament);
+    return [
+      `🏟 <b>${esc(tournament.name)} boshlandi!</b>`,
+      `⏰ ${clockText(start, true)} – ${clockText(end, true)} (Toshkent)`,
+      rules,
+      `🎁 Sovrinlar: 🥇 +${MONTHLY_PRIZES[0]} valyuta va 🥇 Oltin medal (${label})`,
+      `🥈 +${MONTHLY_PRIZES[1]} valyuta va 🥈 Kumush medal · 🥉 +${MONTHLY_PRIZES[2]} valyuta va 🥉 Bronza medal`,
+      '',
+      '«⚔️ O‘yinga kirish» tugmasini bosing — oy chempioni bo‘ling!',
+    ].join('\n');
+  }
+  return [
+    `🏟 <b>${WEEKLY_NAME} boshlandi!</b>`,
+    `⏰ ${clockText(start, true)} – ${clockText(end)} (Toshkent) · 1 soat`,
+    rules,
+    '🎁 Sovrinlar: 🥇 +50 ELO va 👑 Hafta Chempioni · 🥈 +30 ELO · 🥉 +20 ELO',
+    '',
+    '«⚔️ O‘yinga kirish» tugmasini bosing va o‘ynang!',
+  ].join('\n');
+}
+
+/** Turnir tugaganda guruhlarga yuboriladigan yakuniy natija. */
+function resultText(tournament, top, prizeLines) {
+  const kind = kindOf(tournament.id);
+  const title =
+    kind === 'daily'
+      ? '🏆 <b>Kunlik Arena yakunlandi!</b>'
+      : kind === 'monthly'
+        ? `🏆 <b>${esc(tournament.name)} yakunlandi!</b>`
+        : '🏆 <b>Haftalik Arena yakunlandi!</b>';
+  const lines = [title, ''];
+  if (!top.length) {
+    lines.push('Bu safar ishtirokchi bo‘lmadi.');
+  } else {
+    top.forEach((row, i) => {
+      const medal = MEDALS[i] ?? `${i + 1}.`;
+      const extras = [];
+      if (prizeLines[i]) extras.push(`+${prizeLines[i]}`);
+      if (kind === 'monthly') extras.push(`${MEDALS[i]} ${MEDAL_NAMES[i]}`);
+      lines.push(`${medal} <b>${esc(row.name)}</b>${row.region ? ` (${esc(row.region)})` : ''} — ${row.points} ochko`);
+      if (extras.length) lines.push(`   🎁 ${extras.join(' · ')}`);
+    });
+  }
+  lines.push('', `Turnir: ${esc(tournament.name)} · /turnir`);
+  return lines.join('\n');
+}
+
+/** Turnir tugadi: mukofotlarni beradi va e'lon qiladi. */
+async function finishTournament(tournament, now) {
+  const kind = kindOf(tournament.id);
+  const top = await standingsOf(tournament.id, 3);
+  const finishedAt = new Date(now).toISOString();
+
+  // Avval "yopilgan" deb belgilaymiz (bir vaqtda ikki marta mukofot berilmasin).
+  if (await db()) {
+    await sql('UPDATE tournaments SET finished_at = ?, announced = 1 WHERE id = ? AND finished_at IS NULL', [
+      finishedAt,
+      tournament.id,
+    ]);
+  } else {
+    const row = mem.tournaments.get(tournament.id);
+    if (row && !row.finishedAt) mem.tournaments.set(tournament.id, { ...row, finishedAt, announced: 1 });
+  }
+
+  const prizeLines = [];
+  for (let i = 0; i < top.length; i += 1) {
+    const pid = top[i].pid;
+    const place = i + 1;
+    if (kind === 'weekly') {
+      const base = tournament.prizeElo || 50;
+      const prizes = [base, Math.round(base * 0.6), Math.round(base * 0.4)];
+      const value = prizes[i] ?? 0;
+      await addEloRaw(pid, value);
+      await addBadge(pid, BADGE, place);
+      prizeLines.push(`${value} ELO va «${BADGE}» nishoni`);
+    } else if (kind === 'daily') {
+      const coins = DAILY_PRIZES[i] ?? 0;
+      await creditCoins(pid, coins);
+      prizeLines.push(`${coins} valyuta`);
+    } else {
+      const coins = MONTHLY_PRIZES[i] ?? 0;
+      const label = monthLabelOf(tournament);
+      const medal = MEDALS[i] ?? '🥇';
+      await creditCoins(pid, coins);
+      await addBadge(pid, `${label} ${medal}`, place);
+      prizeLines.push(`${coins} valyuta + ${medal} ${MEDAL_NAMES[i] ?? 'medal'} (${label})`);
+    }
+  }
+
+  if (!top.length) return 0;
+
+  let sent = 0;
+  // 1) Guruhlarga yakuniy natija.
+  try {
+    sent += await sendToGroups(resultText(tournament, top, prizeLines));
+  } catch {
+    /* e'lon yuborilmasa ham natija saqlanadi */
+  }
+
+  // 2) G'oliblarga shaxsiy tabrik.
+  for (let i = 0; i < top.length; i += 1) {
+    const row = top[i];
+    const text = `🎉 Tabriklaymiz, <b>${esc(row.name)}</b>! Siz <b>${esc(tournament.name)}</b>da ${i + 1}-o‘rinni egalladingiz! Mukofot: ${prizeLines[i]} hisobingizga qo‘shildi!`;
+    try {
+      await sendCongrats(row.pid, text);
+    } catch {
+      /* shaxsiy xabar bloklangan bo'lsa davom etamiz */
+    }
+  }
+  return sent;
+}
+
+/** Tugagan turnirlarni yopadi: mukofot, nishon/medal va e'lon. */
 export async function closeDue(now = Date.now()) {
-  const all = await listTournaments(50);
+  const all = await listTournaments(60);
   let closed = 0;
   for (const tournament of all) {
     if (tournament.finishedAt) continue;
     const end = Date.parse(tournament.startsAt) + tournament.durationMin * 60_000;
     if (now < end) continue;
-
-    const top = await standingsOf(tournament.id, 3);
-    const base = tournament.prizeElo || 50;
-    const prizes = [base, Math.round(base * 0.6), Math.round(base * 0.4)];
-    for (let i = 0; i < top.length; i += 1) {
-      await addEloRaw(top[i].pid, prizes[i] ?? 0);
-      await addBadge(top[i].pid, i + 1);
-    }
-
-    const finishedAt = new Date(now).toISOString();
-    if (await db()) {
-      await sql('UPDATE tournaments SET finished_at = ?, announced = 1 WHERE id = ?', [finishedAt, tournament.id]);
-    } else {
-      const row = mem.tournaments.get(tournament.id);
-      if (row) mem.tournaments.set(tournament.id, { ...row, finishedAt, announced: 1 });
-    }
-    if (top.length) {
-      try {
-        await announceResults(tournament, top);
-      } catch {
-        /* e'lon yuborilmasa ham natija saqlanadi */
-      }
-    }
+    await finishTournament(tournament, now);
     closed += 1;
   }
   return closed;
 }
 
-/** Har so'rovda: haftalik turnirlar bormi va tugaganlari yopilganmi. */
+/** Boshlangan turnirlar uchun guruhlarga bir marta boshlanish e'lonini yuboradi. */
+async function announceStarts(now = Date.now()) {
+  const all = await listTournaments(60);
+  let sent = 0;
+  for (const tournament of all) {
+    if (tournament.finishedAt || tournament.startAnnounced) continue;
+    const start = Date.parse(tournament.startsAt);
+    const end = start + tournament.durationMin * 60_000;
+    if (now < start || now >= end) continue;
+    if (startedClaim.has(tournament.id)) continue;
+    startedClaim.add(tournament.id);
+    if (await db()) {
+      await sql('UPDATE tournaments SET start_announced = 1 WHERE id = ?', [tournament.id]);
+    } else {
+      const row = mem.tournaments.get(tournament.id);
+      if (row) mem.tournaments.set(tournament.id, { ...row, startAnnounced: 1 });
+    }
+    try {
+      sent += await sendToGroups(startText(tournament));
+    } catch {
+      /* e'lon yuborilmasa ham turnir davom etadi */
+    }
+  }
+  return sent;
+}
+
+/** Har so'rovda: turnirlar jadvalda bormi, e'lon va yakunlar bajarilganmi. */
 export async function maintain() {
   await ensureWeekly();
+  await ensureDaily();
+  await ensureMonthly();
+  await announceStarts();
   await closeDue();
 }
 
+const kindPriority = (tournament) => {
+  const kind = kindOf(tournament.id);
+  if (kind === 'daily') return 0;
+  if (kind === 'weekly') return 1;
+  return 2;
+};
+
 /** Joriy faol yoki eng yaqin turnir. */
 export async function currentTournament(now = Date.now()) {
-  const all = await listTournaments(50);
-  const active = all.filter((t) => statusOf(t, now) === 'active').sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const all = await listTournaments(60);
+  const active = all
+    .filter((t) => statusOf(t, now) === 'active')
+    .sort((a, b) => kindPriority(a) - kindPriority(b) || a.startsAt.localeCompare(b.startsAt));
   if (active.length) return active[0];
   const upcoming = all
     .filter((t) => statusOf(t, now) === 'upcoming')
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    .sort((a, b) => kindPriority(a) - kindPriority(b) || a.startsAt.localeCompare(b.startsAt));
   if (upcoming.length) return upcoming[0];
   return all.find((t) => t.id.startsWith('weekly-')) ?? null;
 }
@@ -579,14 +893,17 @@ export async function tournamentView(tournament, pid) {
   const status = statusOf(tournament);
   const start = Date.parse(tournament.startsAt);
   const end = start + tournament.durationMin * 60_000;
+  const kind = kindOf(tournament.id);
   return {
     id: tournament.id,
+    kind,
     name: tournament.name,
     startsAt: tournament.startsAt,
     endsAt: new Date(end).toISOString(),
     durationMin: tournament.durationMin,
     status,
     prizeElo: tournament.prizeElo,
+    prizeCoins: prizesCoinsOf(kind),
     prizeTitle: tournament.prizeTitle,
     leftMs: status === 'active' ? Math.max(0, end - Date.now()) : status === 'upcoming' ? Math.max(0, start - Date.now()) : 0,
     serverNow: Date.now(),

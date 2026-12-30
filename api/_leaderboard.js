@@ -11,6 +11,7 @@
  * Bir Telegram akkaunt uchun jadvalda bitta qator bo'ladi — telefondan ham,
  * kompyuterdan ham o'sha `telegram_id` (`UNIQUE`) topiladi.
  */
+import { medalsForPids } from './_medals.js';
 import { normalizeRegion, REGIONS } from './_regions.js';
 import { clientIp, ensureTelegramId, ensureTelegramIdUnique, mergeDuplicateTelegramIds, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { tgPlayer } from './_tg.js';
@@ -99,7 +100,10 @@ async function topPlayers(region, limit) {
     `SELECT pid, name, region, elo, games, wins FROM pvp_ratings WHERE ${where} GROUP BY telegram_id ORDER BY elo DESC LIMIT ${take}`,
     args,
   );
-  return res.ok ? res.rows.map(rowToPlayer) : [];
+  const rows = res.ok ? res.rows.map(rowToPlayer) : [];
+  // Niki yonida eng yuqori medal (🥇/🥈/🥉) ko'rinadi.
+  const medals = await medalsForPids(rows.map((row) => row.pid));
+  return rows.map((row) => ({ ...row, medal: medals.get(row.pid)?.medal ?? null }));
 }
 
 async function ownRank(pid, region) {
@@ -110,6 +114,7 @@ async function ownRank(pid, region) {
     : await sql('SELECT elo, games, name, region FROM pvp_ratings WHERE pid = ?', [pid]);
   if (!mine.ok || !mine.rows[0]) return null;
   const [elo, games, name, myRegion] = mine.rows[0];
+  const medals = await medalsForPids([pid]);
   const args = [Number(elo) || START_ELO];
   let where = 'games > 0 AND elo > ? AND telegram_id IS NOT NULL';
   if (region) {
@@ -123,6 +128,7 @@ async function ownRank(pid, region) {
     elo: Number(elo) || START_ELO,
     games: Number(games) || 0,
     region: myRegion ?? null,
+    medal: medals.get(String(pid))?.medal ?? null,
     rank: (above.ok && above.rows[0] ? Number(above.rows[0][0]) || 0 : 0) + 1,
   };
 }

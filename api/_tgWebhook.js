@@ -55,7 +55,7 @@ const START_TEXT = [
   '/play — guruhda jang yaratish',
   '/top — reyting jadvali',
   '/stat — mening reytingim',
-  '/turnir — haftalik arena turniri',
+  '/turnir — Arena turnirlari (kunlik, haftalik, oylik)',
   '/help — qo‘llanma',
 ].join('\n');
 
@@ -101,7 +101,7 @@ const HELP_TEXT = [
   '/play — guruhdagi do‘stlarni shashkaga chorlash',
   '/top — guruhning Top-10 shashkachilari',
   '/stat — mening reytingim va statistikam',
-  '/turnir — haftalik arena turniri',
+  '/turnir — Arena turnirlari (kunlik, haftalik, oylik)',
   '/help — shu yordam',
 ].join('\n');
 
@@ -278,13 +278,20 @@ async function cmdTournament(message) {
     .toISOString()
     .slice(0, 16)
     .replace('T', ' ');
+  const coins = view.prizeCoins ?? [];
+  const prizeLine =
+    view.kind === 'daily'
+      ? `Sovrinlar: 🥇 +${coins[0] ?? 100} · 🥈 +${coins[1] ?? 50} · 🥉 +${coins[2] ?? 25} valyuta`
+      : view.kind === 'monthly'
+        ? `Sovrinlar: 🥇 +${coins[0] ?? 1000} valyuta va 🥇 Oltin medal · 🥈 +${coins[1] ?? 500} · 🥉 +${coins[2] ?? 250}`
+        : `Sovrin: +${view.prizeElo} ELO va «👑 Hafta Chempioni» nishoni`;
   const text = [
     `🏟 <b>${esc(view.name)}</b>`,
     status,
     `Boshlanish: ${when} (Toshkent) · ${view.durationMin} daqiqa`,
     '',
     'G‘alaba +3 · durang +1 · ketma-ket 2 g‘alabadan keyin +4 🔥',
-    `Sovrin: +${view.prizeElo} ELO va «👑 Hafta Chempioni» nishoni`,
+    prizeLine,
   ].join('\n');
   const link = await botStartApp('tournament');
   await reply(message.chat.id, text, {

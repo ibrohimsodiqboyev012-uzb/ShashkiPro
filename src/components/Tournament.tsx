@@ -59,6 +59,8 @@ export function Tournament({ onClose, onPlay }: Props) {
 
   const left = info ? Math.max(0, info.leftMs - (tick - info.serverNow)) : 0;
   const status = info?.status ?? 'none';
+  const kind = info?.kind ?? 'weekly';
+  const coins = info?.prizeCoins ?? [];
 
   const play = async () => {
     if (!info || busy) return;
@@ -107,7 +109,21 @@ export function Tournament({ onClose, onPlay }: Props) {
             <ul className="acct-rules arena-rules">
               <li>G‘alaba +3 ochko · durang +1 · mag‘lubiyat 0.</li>
               <li>Ketma-ket 2 g‘alabadan keyingi g‘alaba +4 (🔥 Olovli seriya).</li>
-              <li>1-o‘rin +{info.prizeElo} ELO, 2-o‘rin +{Math.round(info.prizeElo * 0.6)}, 3-o‘rin +{Math.round(info.prizeElo * 0.4)} ELO va «👑 Hafta Chempioni» nishoni.</li>
+              {kind === 'daily' ? (
+                <li>
+                  1-o‘rin +{coins[0] ?? 100} valyuta, 2-o‘rin +{coins[1] ?? 50}, 3-o‘rin +{coins[2] ?? 25} valyuta.
+                </li>
+              ) : kind === 'monthly' ? (
+                <li>
+                  1-o‘rin +{coins[0] ?? 1000} valyuta va 🥇 Oltin medal, 2-o‘rin +{coins[1] ?? 500} va 🥈 Kumush medal,
+                  3-o‘rin +{coins[2] ?? 250} va 🥉 Bronza medal.
+                </li>
+              ) : (
+                <li>
+                  1-o‘rin +{info.prizeElo} ELO, 2-o‘rin +{Math.round(info.prizeElo * 0.6)}, 3-o‘rin +
+                  {Math.round(info.prizeElo * 0.4)} ELO va «👑 Hafta Chempioni» nishoni.
+                </li>
+              )}
             </ul>
 
             {info.me ? (
@@ -133,7 +149,10 @@ export function Tournament({ onClose, onPlay }: Props) {
                 <div key={row.pid} className={`rating-row${info.me?.pid === row.pid ? ' is-me' : ''}`}>
                   <span className="rating-rank">{MEDALS[index] ?? index + 1}</span>
                   <span className="rating-name">
-                    <b>{row.name}</b>
+                    <b>
+                      {row.medal ? `${row.medal} ` : ''}
+                      {row.name}
+                    </b>
                     <span className="tiny muted">
                       {row.region ? `${row.region} · ` : ''}
                       {row.games} partiya{row.streak >= 2 ? ' · 🔥' : ''}

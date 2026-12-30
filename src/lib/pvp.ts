@@ -13,6 +13,9 @@ export interface PvpRoom {
   moves: string[];
   white: string | null;
   black: string | null;
+  /** Eng yuqori medal (🥇/🥈/🥉) yoki `null`. */
+  whiteMedal?: string | null;
+  blackMedal?: string | null;
   minutes: number;
   inc: number;
   status: 'waiting' | 'playing' | 'finished';
@@ -136,6 +139,7 @@ export async function fetchRating(): Promise<number | null> {
 export interface PvpOnlineRow {
   id: string;
   name: string;
+  medal?: string | null;
   elo: number;
   minutes: number;
   inc: number;
