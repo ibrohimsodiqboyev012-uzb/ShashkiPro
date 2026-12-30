@@ -294,8 +294,15 @@ async function cmdTournament(message) {
     prizeLine,
   ].join('\n');
   const link = await botStartApp('tournament');
+  // Shaxsiy chatda Mini App tugmasi: Telegram faqat «Закрыть» tugmasini ko‘rsatadi
+  // («Назад» chiqmaydi). Guruhda web_app tugmasi ishlamaydi — t.me havolasi qoladi.
+  const base = webappUrl();
+  const button =
+    !isGroupChat(message.chat) && base
+      ? { text: '🏟 Turnirga kirish', web_app: { url: `${base}?startapp=tournament` } }
+      : { text: '🏟 Turnirga kirish', url: link };
   await reply(message.chat.id, text, {
-    reply_markup: { inline_keyboard: [[{ text: '🏟 Turnirga kirish', url: link }]] },
+    reply_markup: { inline_keyboard: [[button]] },
   });
 }
 

@@ -56,6 +56,14 @@
           if (version >= 7.7 && typeof tg.disableVerticalSwipes === 'function') {
             tg.disableVerticalSwipes();
           }
+          // Sarlavhada faqat «Закрыть» tugmasi qolsin — «Назад» ko‘rinmasin.
+          try {
+            if (version >= 6.1 && tg.BackButton && typeof tg.BackButton.hide === 'function') {
+              tg.BackButton.hide();
+            }
+          } catch (err) {
+            /* eski Telegram — BackButton yo‘q */
+          }
           // To'liq ekran: Telegram «Закрыть» tugmasini ko'rsatadi.
           // CSS --tg-content-safe-area-inset-top panel ostini bo'sh qoldiradi.
           if (version >= 8.0 && typeof tg.requestFullscreen === 'function' && tg.isFullscreen !== true) {

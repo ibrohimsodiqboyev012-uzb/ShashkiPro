@@ -124,6 +124,12 @@ export default function App() {
     if (typeof tg.ready === 'function') tg.ready();
     if (typeof tg.expand === 'function') tg.expand();
     if (version >= 7.7 && typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+    // Sarlavhada faqat Telegram’ning «Закрыть» tugmasi qolsin — «Назад» chiqmasin.
+    try {
+      if (version >= 6.1 && tg.BackButton && typeof tg.BackButton.hide === 'function') tg.BackButton.hide();
+    } catch {
+      /* eski Telegram — BackButton yo‘q */
+    }
     // To‘liq ekran: Telegram yuqorida o‘z «Закрыть» tugmasini ko‘rsatadi.
     // Panel ostiga tugmalar kirmasin — CSS `--tg-content-safe-area-inset-top`
     // ni hisobga oladi (styles.css: --safe-top).
