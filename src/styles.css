@@ -4670,6 +4670,9 @@ html[data-skin='neon'] .piece-black .crown {
 
   /* Partiya takrori va tahlil panellari: to‘liq ekran */
   .acct-panel.is-wide {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
     width: 100%;
     height: 100dvh;
     max-height: 100dvh;
@@ -4677,6 +4680,14 @@ html[data-skin='neon'] .piece-black .crown {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    /* Telegram «Закрыть» paneli va status-bar ostiga sarlavha kirmasin. */
+    padding-top: calc(6px + var(--safe-top));
+    padding-bottom: calc(6px + var(--safe-bottom));
+  }
+
+  .acct-panel.is-wide .acct-head {
+    flex: 0 0 auto;
+    padding: 10px 14px;
   }
 
   .acct-panel.is-wide .acct-body {
