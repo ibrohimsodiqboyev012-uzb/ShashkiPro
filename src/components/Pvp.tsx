@@ -110,9 +110,11 @@ interface Props {
   onHistory: () => void;
   /** «🏠 Bosh sahifaga» — o‘yindan chiqib asosiy sahifaga qaytadi. */
   onHome: () => void;
+  /** Arena o‘yini: tugagach tugma «Turnirga qaytish» bo‘ladi. */
+  arenaMode?: boolean;
 }
 
-export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
+export function Pvp({ initialRoom, onQuickReview, onHistory, onHome, arenaMode = false }: Props) {
   const wallet = useAccount();
   const [room, setRoom] = useState<PvpRoom | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -963,7 +965,7 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome }: Props) {
               📊 Partiyani tahlil qilish
             </button>
             <button className="btn" style={{ width: '100%', marginTop: 8 }} onClick={goHome}>
-              🏠 Bosh sahifaga
+              {arenaMode ? '🏟 Turnirga qaytish' : '🏠 Bosh sahifaga'}
             </button>
           </div>
         </div>

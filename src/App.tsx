@@ -109,6 +109,8 @@ export default function App() {
   const [arrow, setArrow] = useState<{ from: number; to: number } | null>(null);
   const [panel, setPanel] = useState<PanelId | null>(null);
   const [pvpCode, setPvpCode] = useState<string | null>(null);
+  /** Arena o'yini: tugagach «Turnir» bo'limiga qaytamiz. */
+  const [arenaGame, setArenaGame] = useState(false);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [quickId, setQuickId] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -437,6 +439,7 @@ export default function App() {
             inline
             onPlay={(code) => {
               setPvpCode(code.toUpperCase());
+              setArenaGame(true);
               setTab('pvp');
             }}
           />
@@ -449,6 +452,7 @@ export default function App() {
         {tab === 'pvp' ? (
           <Pvp
             initialRoom={pvpCode ?? initialRoom}
+            arenaMode={arenaGame}
             onQuickReview={(id) => {
               setQuickId(id);
               setPanel('quick');
@@ -459,7 +463,13 @@ export default function App() {
             }}
             onHome={() => {
               setPanel(null);
-              setTab('play');
+              if (arenaGame) {
+                setArenaGame(false);
+                setPvpCode(null);
+                setTab('arena');
+              } else {
+                setTab('play');
+              }
             }}
           />
         ) : null}
@@ -517,6 +527,7 @@ export default function App() {
           onClose={() => setPanel(null)}
           onPlay={(code) => {
             setPvpCode(code.toUpperCase());
+            setArenaGame(true);
             setPanel(null);
             setTab('pvp');
           }}

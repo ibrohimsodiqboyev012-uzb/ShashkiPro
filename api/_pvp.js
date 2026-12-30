@@ -1011,6 +1011,11 @@ export default async function handler(req, res) {
         waiting.white_seen = waiting.turn_at;
         waiting.black_seen = waiting.turn_at;
         await saveRoom(waiting);
+        try {
+          await completeQuickSearchAd(waiting);
+        } catch {
+          /* e'lon yangilanmasa ham o'yin boshlanadi */
+        }
         return res.status(200).json({ ok: true, matched: true, room: await view(waiting, me.pid) });
       }
     }
@@ -1024,6 +1029,14 @@ export default async function handler(req, res) {
     const room = newRoom(id, me, 3, 2000, myElo, { isPrivate: true });
     await saveRoom(room);
     await createArenaRoom(room.id, tournamentId);
+    // Turnir o'yini uchun raqib qidirilmoqda — barcha guruhlarga e'lon yuboramiz.
+    if (String(me.pid).startsWith('tg:')) {
+      try {
+        await announceQuickSearch(room);
+      } catch {
+        /* e'lon yuborilmasa ham qidiruv davom etadi */
+      }
+    }
     return res.status(200).json({ ok: true, matched: false, room: await view(room, me.pid) });
   }
 
