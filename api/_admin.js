@@ -13,6 +13,8 @@
  */
 import { isAdmin } from './_codes.js';
 import { createCode, dbLastError, deleteCode, listCodes, normalizeCode, setCodeActive } from './_codes.js';
+import { grantUntil, premiumUntil } from './_premium.js';
+import { creditCoins } from './_referral.js';
 import { clientIp, ensureSchema, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { createTournament, listTournaments } from './_tournament.js';
 import { verifyInitData } from './_tg.js';
@@ -95,6 +97,54 @@ async function handleAction(req, res, body, user) {
     return res.status(200).json({ ok: true });
   }
 
+  if (action === 'quick-grant-coins' || action === 'quick-grant-premium') {
+    const target = await resolveTarget(body.target);
+    if (!target.id) {
+      return res.status(400).json({ ok: false, error: 'target', message: target.error });
+    }
+    if (action === 'quick-grant-coins') {
+      const amount = Math.floor(Number(body.amount) || 0);
+      if (!Number.isFinite(amount) || amount < 1 || amount > 100000) {
+        return res.status(400).json({
+          ok: false,
+          error: 'amount',
+          message: 'Valyuta miqdori 1 dan 100000 gacha bo‘lishi kerak.',
+        });
+      }
+      const done = await creditCoins(`tg:${target.id}`, amount);
+      if (!done) {
+        return res.status(500).json({ ok: false, error: 'db', message: 'Valyutani yozib bo‘lmadi.' });
+      }
+      return res.status(200).json({
+        ok: true,
+        targetId: target.id,
+        message: `${amount.toLocaleString()} valyuta ${target.label} ga qo‘shildi.`,
+      });
+    }
+    const days = Math.floor(Number(body.days) || 0);
+    if (!Number.isFinite(days) || days < 1 || days > 3650) {
+      return res.status(400).json({
+        ok: false,
+        error: 'days',
+        message: 'PREMIUM muddati 1 dan 3650 kungacha bo‘lishi kerak.',
+      });
+    }
+    const key = `tg:${target.id}`;
+    const current = await premiumUntil(key);
+    const base = Math.max(Date.now(), current || 0);
+    const until = base + days * 86_400_000;
+    const saved = await grantUntil(key, until);
+    if (!saved) {
+      return res.status(500).json({ ok: false, error: 'db', message: 'PREMIUM ni yozib bo‘lmadi.' });
+    }
+    return res.status(200).json({
+      ok: true,
+      targetId: target.id,
+      until,
+      message: `${days} kunlik PREMIUM ${target.label} ga berildi.`,
+    });
+  }
+
   if (action === 'tournaments') {
     return res.status(200).json({ ok: true, tournaments: await listTournaments(20) });
   }
@@ -137,4 +187,38 @@ async function handleAction(req, res, body, user) {
   }
 
   return res.status(400).json({ ok: false, error: 'action' });
+}
+
+/** Tezkor berish uchun nishon: Telegram ID yoki @username. */
+async function resolveTarget(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return { id: null, error: 'Telegram ID yoki @username kiriting.' };
+  const numeric = text.replace(/^tg:/i, '').trim();
+  if (/^\d{1,20}$/.test(numeric)) {
+    return { id: numeric, label: `ID ${numeric}`, error: null };
+  }
+  const username = text.replace(/^@+/, '').trim();
+  if (!/^[A-Za-z0-9_]{3,32}$/.test(username)) {
+    return { id: null, label: '', error: 'Telegram ID yoki @username noto‘g‘ri.' };
+  }
+  await sql(
+    `CREATE TABLE IF NOT EXISTS tg_users (
+       user_id TEXT PRIMARY KEY,
+       name TEXT,
+       username TEXT,
+       updated_at TEXT
+     )`,
+  );
+  const res = await sql(
+    'SELECT user_id FROM tg_users WHERE lower(username) = lower(?) ORDER BY updated_at DESC LIMIT 1',
+    [username],
+  );
+  if (res.ok && res.rows[0]) {
+    return { id: String(res.rows[0][0]), label: `@${username}`, error: null };
+  }
+  return {
+    id: null,
+    label: '',
+    error: `@${username} topilmadi. Telegram ID kiriting yoki foydalanuvchi botdan ro‘yxatdan o‘tsin.`,
+  };
 }

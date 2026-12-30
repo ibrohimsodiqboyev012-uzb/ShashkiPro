@@ -12,7 +12,7 @@
  * kompyuterdan ham o'sha `telegram_id` (`UNIQUE`) topiladi.
  */
 import { normalizeRegion, REGIONS } from './_regions.js';
-import { clientIp, ensureTelegramId, rateLimit, readJson, sql, storeReady } from './_store.js';
+import { clientIp, ensureTelegramId, ensureTelegramIdUnique, mergeDuplicateTelegramIds, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { tgPlayer } from './_tg.js';
 
 const START_ELO = 1000;
@@ -49,6 +49,9 @@ async function ready() {
   );
   // Mehmon (qurilma) qatorlari reytingda ko'rinmaydi — o'chiriladi.
   await sql("DELETE FROM pvp_ratings WHERE pid NOT LIKE 'tg:%' OR telegram_id IS NULL");
+  // Mavjud dublikatlarni birlashtiramiz va UNIQUE indeks qo'yamiz.
+  await mergeDuplicateTelegramIds();
+  await ensureTelegramIdUnique();
   const info = await sql('PRAGMA table_info(pvp_ratings)');
   const cols = info.ok ? info.rows.map((row) => String(row[1])) : [];
   schemaDone = cols.includes('name') && cols.includes('region') && cols.includes('telegram_id');
@@ -62,7 +65,8 @@ async function saveProfile(me, name, region) {
   const res = await sql(
     `INSERT INTO pvp_ratings (pid, telegram_id, elo, games, wins, losses, draws, updated_at, name, region)
      VALUES (?, ?, ?, 0, 0, 0, 0, ?, ?, ?)
-     ON CONFLICT(pid) DO UPDATE SET
+     ON CONFLICT(telegram_id) DO UPDATE SET
+       pid = excluded.pid,
        telegram_id = excluded.telegram_id,
        name = COALESCE(excluded.name, pvp_ratings.name),
        region = COALESCE(excluded.region, pvp_ratings.region),
@@ -92,7 +96,7 @@ async function topPlayers(region, limit) {
     args.push(region);
   }
   const res = await sql(
-    `SELECT pid, name, region, elo, games, wins FROM pvp_ratings WHERE ${where} ORDER BY elo DESC LIMIT ${take}`,
+    `SELECT pid, name, region, elo, games, wins FROM pvp_ratings WHERE ${where} GROUP BY telegram_id ORDER BY elo DESC LIMIT ${take}`,
     args,
   );
   return res.ok ? res.rows.map(rowToPlayer) : [];
@@ -100,7 +104,10 @@ async function topPlayers(region, limit) {
 
 async function ownRank(pid, region) {
   if (!(await ready()) || !pid) return null;
-  const mine = await sql('SELECT elo, games, name, region FROM pvp_ratings WHERE pid = ?', [pid]);
+  const tid = pid && String(pid).startsWith('tg:') ? Number(String(pid).slice(3)) || null : null;
+  const mine = tid
+    ? await sql('SELECT elo, games, name, region FROM pvp_ratings WHERE telegram_id = ?', [tid])
+    : await sql('SELECT elo, games, name, region FROM pvp_ratings WHERE pid = ?', [pid]);
   if (!mine.ok || !mine.rows[0]) return null;
   const [elo, games, name, myRegion] = mine.rows[0];
   const args = [Number(elo) || START_ELO];
@@ -109,7 +116,7 @@ async function ownRank(pid, region) {
     where += ' AND region = ?';
     args.push(region);
   }
-  const above = await sql(`SELECT COUNT(*) FROM pvp_ratings WHERE ${where}`, args);
+  const above = await sql(`SELECT COUNT(DISTINCT telegram_id) FROM pvp_ratings WHERE ${where}`, args);
   return {
     pid,
     name: name || 'Siz',
@@ -123,7 +130,7 @@ async function ownRank(pid, region) {
 async function regionTable() {
   if (!(await ready())) return [];
   const res = await sql(
-    `SELECT region, COUNT(*) AS players, AVG(elo) AS avg_elo, SUM(MAX(elo - ${START_ELO}, 0)) AS points
+    `SELECT region, COUNT(DISTINCT telegram_id) AS players, AVG(elo) AS avg_elo, SUM(MAX(elo - ${START_ELO}, 0)) AS points
      FROM pvp_ratings
      WHERE games > 0 AND region IS NOT NULL AND region <> '' AND telegram_id IS NOT NULL
      GROUP BY region
@@ -172,7 +179,7 @@ export default async function handler(req, res) {
     // Har bir haqiqiy Telegram foydalanuvchisi uchun 1000 ELO / 0 partiya
     // profil birinchi kirishda yaratiladi (qurilma profili yo'q).
     if (me) {
-      const mine = await sql('SELECT 1 FROM pvp_ratings WHERE pid = ?', [me.pid]);
+      const mine = await sql('SELECT 1 FROM pvp_ratings WHERE telegram_id = ?', [me.telegramId]);
       if (mine.ok && !mine.rows.length) await saveProfile(me, me.name, null);
     }
     const region = normalizeRegion(body.region);

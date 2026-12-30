@@ -1,9 +1,11 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { coachChat, coachStatus } from './api/_coachCore.js';
-import { premiumStatus } from './api/_premium.js';
+import { coachAccess } from './api/_coachAccess.js';
 import feedbackHandler from './api/_feedback.js';
+import premiumHandler from './api/_premiumApi.js';
 import promoHandler from './api/_promo.js';
+import referralHandler from './api/_referralApi.js';
 import adminHandler from './api/_admin.js';
 import pvpHandler from './api/_pvp.js';
 import leaderboardHandler from './api/_leaderboard.js';
@@ -60,17 +62,27 @@ function coachApi(env: Record<string, string>): Plugin {
             res.end(JSON.stringify({ error: 'JSON tanasi noto‘g‘ri.', code: 'bad-request' }));
             return;
           }
-          // Ishlab chiqarishdagi kabi: AI faqat PREMIUM obunachilarga.
-          const premium = await premiumStatus(payload as { pid?: string; initData?: string });
-          if (!premium.active) {
+          // Ishlab chiqarishdagi kabi: PREMIUM cheksiz, bepulga kuniga 1 ta.
+          const access = await coachAccess(payload as { pid?: string; initData?: string; extra?: boolean });
+          if (!access.allowed) {
             res.statusCode = 403;
             res.setHeader('Content-Type', 'application/json');
             res.end(
-              JSON.stringify({
-                error: 'Bu funksiya PREMIUM obunasiga kiradi.',
-                code: 'premium',
-                isPremium: false,
-              }),
+              JSON.stringify(
+                access.code === 'daily-limit'
+                  ? {
+                      error: 'Bugungi bepul tahlil tugadi. Tanga evaziga qo‘shimcha tahlil oching yoki PREMIUM oling.',
+                      code: 'daily-limit',
+                      isPremium: false,
+                      dailyLimit: access.quota?.limit ?? 1,
+                      used: access.quota?.used ?? 1,
+                    }
+                  : {
+                      error: 'Bu funksiya PREMIUM obunasiga kiradi.',
+                      code: 'premium',
+                      isPremium: false,
+                    },
+              ),
             );
             return;
           }
@@ -93,7 +105,9 @@ function coachApi(env: Record<string, string>): Plugin {
 function apiRoutes(): Plugin {
   const routes: Record<string, (req: never, res: never) => unknown> = {
     '/api/feedback': feedbackHandler as never,
+    '/api/premium': premiumHandler as never,
     '/api/promo': promoHandler as never,
+    '/api/referral': referralHandler as never,
     '/api/admin': adminHandler as never,
     '/api/pvp': pvpHandler as never,
     '/api/leaderboard': leaderboardHandler as never,

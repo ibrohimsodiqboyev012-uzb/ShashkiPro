@@ -8,6 +8,7 @@ import { Import } from './components/Import';
 import { Account } from './components/Account';
 import { Premium } from './components/Premium';
 import { Promo } from './components/Promo';
+import { Shop } from './components/Shop';
 import { Feedback } from './components/Feedback';
 import { Admin } from './components/Admin';
 import { Pvp } from './components/Pvp';
@@ -18,9 +19,9 @@ import { Rating } from './components/Rating';
 import { Tournament } from './components/Tournament';
 import { Tv } from './components/Tv';
 import { QuickReview } from './components/QuickReview';
-import { claimReferralCoins, syncProfile } from './lib/competition';
+import { claimReferralCoins, fetchPremiumStatus, syncProfile } from './lib/competition';
 import { syncSkin } from './lib/skins';
-import { earnCoins, ensureProfile, isAdmin, setElo, telegramUser, useAccount } from './lib/account';
+import { activateProUntil, earnCoins, ensureProfile, isAdmin, setElo, telegramUser, useAccount } from './lib/account';
 import { fetchRating } from './lib/pvp';
 import { useEngine } from './lib/useEngine';
 import type { ArchiveGame, EndgameStudy, Meta, OpeningsData, Puzzle } from './lib/types';
@@ -32,6 +33,7 @@ type Tab = 'play' | 'pvp' | 'tv' | 'rating' | 'free' | 'puzzles' | 'library' | '
 type PanelId =
   | 'profile'
   | 'premium'
+  | 'shop'
   | 'promo'
   | 'feedback'
   | 'admin'
@@ -162,12 +164,29 @@ export default function App() {
     });
   }, [tgUser]);
 
-  // Referal tangalari: serverda yig'ilgan bo'lsa bir marta olinadi.
+  // Serverdagi tangalar (referal, admin grant) va PREMIUM holati sinxronlanadi.
   useEffect(() => {
-    void claimReferralCoins().then((n) => {
-      if (n > 0) earnCoins(n, 'referral');
-    });
-  }, []);
+    const id = tgUser?.id;
+    const sync = () => {
+      void claimReferralCoins().then((n) => {
+        if (n > 0) earnCoins(n, 'server');
+      });
+      if (!id) return;
+      void fetchPremiumStatus().then((status) => {
+        if (status.until > 0) activateProUntil(status.until);
+      });
+    };
+    sync();
+    const timer = window.setInterval(sync, 30_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [tgUser?.id]);
 
   // Saqlangan taxta skini qo'llanadi (`html[data-skin=...]`).
   useEffect(() => {
@@ -287,15 +306,28 @@ export default function App() {
           ))}
         </div>
 
-        {/* Balans: bosilmaydigan ko‘rsatkich, ong tepa burchakda alohida pill. */}
-        <div
-          className={`wallet-balance ${account.pro ? 'is-pro' : ''}`}
-          aria-label={`Balans: ${account.coins} tanga`}
-        >
-          <span className="coin-dot" aria-hidden="true">
-            🪙
-          </span>
-          <b>{account.coins.toLocaleString()}</b>
+        {/* Balans: "56 [+]" — raqam chapda, yonida alohida "+" tugmasi. */}
+        <div className="wallet-box">
+          <button
+            type="button"
+            className={`wallet-balance ${account.pro ? 'is-pro' : ''}`}
+            onClick={() => setPanel('shop')}
+            aria-label={`Balans: ${account.coins} tanga. Do‘konni ochish`}
+          >
+            <span className="coin-dot" aria-hidden="true">
+              🪙
+            </span>
+            <b>{account.coins.toLocaleString()}</b>
+          </button>
+          <button
+            type="button"
+            className="wallet-plus"
+            onClick={() => setPanel('shop')}
+            aria-label="Balansni to‘ldirish"
+            title="Balansni to‘ldirish"
+          >
+            +
+          </button>
         </div>
       </header>
 
@@ -328,6 +360,14 @@ export default function App() {
               ))}
             </div>
             <div className="app-menu-row">
+              <button
+                onClick={() => {
+                  setMenu(false);
+                  setPanel('shop');
+                }}
+              >
+                🪙 Do‘kon
+              </button>
               <button
                 onClick={() => {
                   setMenu(false);
@@ -447,6 +487,7 @@ export default function App() {
         />
       ) : null}
       {panel === 'premium' ? <Premium onClose={() => setPanel(null)} /> : null}
+      {panel === 'shop' ? <Shop onClose={() => setPanel(null)} /> : null}
       {panel === 'promo' ? <Promo onClose={() => setPanel(null)} /> : null}
       {panel === 'feedback' ? <Feedback onClose={() => setPanel(null)} user={{ name: account.name || tgUser?.name, id: tgUser?.id ?? null, username: tgUser?.username ?? null }} /> : null}
       {panel === 'admin' && admin ? (
@@ -480,6 +521,7 @@ export default function App() {
           initialId={historyId}
           onClose={() => setPanel(null)}
           onPremium={() => setPanel('premium')}
+          onShop={() => setPanel('shop')}
         />
       ) : null}
 

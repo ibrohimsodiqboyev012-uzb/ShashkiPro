@@ -2896,6 +2896,14 @@ html[data-device='desktop'] .app {
 
 /* ------------------------------------------------------------- hisob */
 
+.wallet-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
 .wallet-balance {
   display: inline-flex;
   align-items: center;
@@ -2908,9 +2916,37 @@ html[data-device='desktop'] .app {
   font-family: inherit;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  cursor: default;
+  cursor: pointer;
   user-select: none;
   white-space: nowrap;
+}
+
+.wallet-plus {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(240, 203, 140, 0.8);
+  border-radius: 999px;
+  background: linear-gradient(150deg, #f0cb8c, #d9a95f);
+  color: #14181f;
+  font: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(230, 188, 120, 0.25);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.wallet-plus:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(230, 188, 120, 0.35);
+}
+
+.wallet-plus:active {
+  transform: scale(0.95);
 }
 
 .wallet-balance.is-pro {
@@ -3729,8 +3765,7 @@ body.pvp-locked {
   align-items: center;
 }
 
-.hbtn,
-.wallet-balance {
+.hbtn {
   font-size: 12px;
   padding: 6px 10px;
   border-radius: 8px;
@@ -4283,7 +4318,7 @@ html[data-skin='neon'] .piece-black .crown {
   flex: 0 0 auto;
 }
 
-.topbar > .wallet-balance {
+.topbar > .wallet-box {
   margin-left: auto;
   flex: 0 0 auto;
 }
@@ -4312,7 +4347,11 @@ html[data-skin='neon'] .piece-black .crown {
     display: none;
   }
 
-  .topbar > .wallet-balance {
+  .topbar > .wallet-box {
+    margin-left: auto;
+  }
+
+  .topbar > .wallet-box .wallet-balance {
     padding: 5px 12px;
     font-size: 13px;
   }

@@ -9,3 +9,12 @@
  * server environment (`GEMINI_API_KEY`).
  */
 declare const __COACH_API__: string | null;
+
+interface ImportMetaEnv {
+  /** Adsgram.ai reward video blok ID (ochiq qiymat). */
+  readonly VITE_ADSGRAM_BLOCK_ID?: string;
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}

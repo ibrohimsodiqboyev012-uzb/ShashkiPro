@@ -79,10 +79,19 @@ export async function syncProfile(name: string, region: string): Promise<void> {
   await post('/api/leaderboard', { action: 'profile', name, region });
 }
 
-/** Serverda yig'ilgan referal tangalarini oladi (bir marta). */
+/** Serverda yig'ilgan tangalarni oladi (referal, admin grant, masala). */
 export async function claimReferralCoins(): Promise<number> {
   const data = await post<{ ok?: boolean; coins?: number }>('/api/referral', { action: 'claim' });
   return data?.ok ? Math.max(0, Math.floor(Number(data.coins) || 0)) : 0;
+}
+
+/** Serverdagi PREMIUM holati (admin panel orqali berilgan obuna ham). */
+export async function fetchPremiumStatus(): Promise<{ active: boolean; until: number }> {
+  const data = await post<{ ok?: boolean; active?: boolean; until?: number }>('/api/premium', { action: 'status' });
+  return {
+    active: Boolean(data?.ok && data?.active),
+    until: data?.ok ? Math.max(0, Number(data.until) || 0) : 0,
+  };
 }
 
 /** Top ro'yxat: `region` berilsa — shu hududning eng kuchli 50 nafari. */

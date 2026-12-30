@@ -24,7 +24,7 @@ export interface Wallet {
 }
 
 /** Narxlar va mukofotlar — bitta joyda turadi. */
-export const PRICE = { coach: 5, solution: 10 } as const;
+export const PRICE = { coach: 5, solution: 10, aiAnalysis: 10 } as const;
 export const REWARD = { win: 15, draw: 8, loss: 3, puzzle: 10 } as const;
 /** Yangi hisob nechta tanga bilan boshlanadi. */
 export const START_COINS = 40;
@@ -259,6 +259,15 @@ export function ensureProfile(): Wallet {
   const user = telegramUser();
   const fallback = `O‘yinchi ${String(Math.floor(Math.random() * 9000) + 1000)}`;
   return setProfileName(user?.name?.trim() || fallback);
+}
+
+/** Serverdan kelgan aniq tugash vaqtigacha PREMIUM ni yangilaydi. */
+export function activateProUntil(untilMs: number): Wallet {
+  const until = Math.round(Number(untilMs));
+  if (!Number.isFinite(until) || until <= Date.now()) return getWallet();
+  return update((wallet) =>
+    wallet.proUntil !== null && wallet.proUntil >= until ? wallet : { ...wallet, proUntil: until },
+  );
 }
 
 /** Pro'ni `days` kunga uzaytiradi. */

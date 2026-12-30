@@ -19,6 +19,7 @@ export interface ChatStatus {
 
 export type ChatErrorCode =
   | 'premium'
+  | 'daily-limit'
   | 'busy'
   | 'no-key'
   | 'network'
@@ -62,6 +63,8 @@ export async function chatStatus(): Promise<ChatStatus> {
 export async function chatComplete(payload: {
   messages: unknown[];
   max_tokens?: number;
+  /** Tanga evaziga olingan qo'shimcha tahlil (kunlik limitdan keyin). */
+  extra?: boolean;
 }): Promise<ChatResult> {
   try {
     const res = await fetch(API, {
@@ -73,6 +76,13 @@ export async function chatComplete(payload: {
     const raw = await res.text();
     const data = parseJson(raw);
 
+    if (data?.code === 'daily-limit') {
+      return {
+        ok: false,
+        code: 'daily-limit',
+        message: errText(data) ?? 'Bugungi bepul tahlil tugadi.',
+      };
+    }
     if (res.status === 403 || data?.code === 'premium') {
       return { ok: false, code: 'premium', message: errText(data) ?? 'Bu funksiya PREMIUM obunasiga kiradi.' };
     }

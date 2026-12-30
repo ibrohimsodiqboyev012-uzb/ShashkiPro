@@ -24,7 +24,7 @@ import { announceQuickSearch, cancelQuickSearchAd, completeQuickSearchAd } from 
 import { payReferralAfterGame } from './_referral.js';
 import { START_ELO, outcomeOf, pickWaiting } from './_elo.js';
 import { arenaOpen, createArenaRoom, findArenaRoom, isArenaJoined, recordArenaResult } from './_tournament.js';
-import { ensureSchema, ensureTelegramId, rateLimit, readJson, sql, storeReady } from './_store.js';
+import { ensureSchema, ensureTelegramId, ensureTelegramIdUnique, mergeDuplicateTelegramIds, rateLimit, readJson, sql, storeReady } from './_store.js';
 import { tgCall, tgPlayer } from './_tg.js';
 
 /** Rus shashkasi boshlang'ich holati (src/engine/rules.ts bilan bir xil). */
@@ -85,6 +85,8 @@ async function db() {
   if (schemaDone) return true;
   await ensureSchema();
   await ensureTelegramId();
+  await mergeDuplicateTelegramIds();
+  await ensureTelegramIdUnique();
   const res = await sql(
     `CREATE TABLE IF NOT EXISTS pvp_rooms (
        id TEXT PRIMARY KEY,
@@ -178,7 +180,10 @@ const telegramIdOf = (pid) =>
 async function ratingOf(pid) {
   if (!pid || !String(pid).startsWith('tg:')) return START_ELO;
   if (await db()) {
-    const res = await sql('SELECT elo FROM pvp_ratings WHERE pid = ?', [pid]);
+    const tid = telegramIdOf(pid);
+    const res = tid
+      ? await sql('SELECT elo FROM pvp_ratings WHERE telegram_id = ?', [tid])
+      : await sql('SELECT elo FROM pvp_ratings WHERE pid = ?', [pid]);
     const value = res.ok && res.rows[0] ? Number(res.rows[0][0]) : NaN;
     return Number.isFinite(value) && value > 0 ? value : START_ELO;
   }
@@ -196,7 +201,8 @@ async function saveRating(pid, elo, outcome) {
     await sql(
       `INSERT INTO pvp_ratings (pid, telegram_id, elo, games, wins, losses, draws, updated_at)
        VALUES (?, ?, ?, 1, ?, ?, ?, ?)
-       ON CONFLICT(pid) DO UPDATE SET
+       ON CONFLICT(telegram_id) DO UPDATE SET
+         pid = excluded.pid,
          telegram_id = excluded.telegram_id,
          elo = excluded.elo,
          games = pvp_ratings.games + 1,
@@ -1516,7 +1522,10 @@ export async function acceptChallengeRoom({ roomId, userId, name }) {
 async function ratingRow(pid) {
   const empty = { elo: START_ELO, games: 0, wins: 0, losses: 0, draws: 0 };
   if (await db()) {
-    const res = await sql('SELECT elo, games, wins, losses, draws FROM pvp_ratings WHERE pid = ?', [pid]);
+    const tid = telegramIdOf(pid);
+    const res = tid
+      ? await sql('SELECT elo, games, wins, losses, draws FROM pvp_ratings WHERE telegram_id = ?', [tid])
+      : await sql('SELECT elo, games, wins, losses, draws FROM pvp_ratings WHERE pid = ?', [pid]);
     if (!res.ok || !res.rows[0]) return empty;
     const [elo, games, wins, losses, draws] = res.rows[0];
     return {
@@ -1546,7 +1555,8 @@ export async function addElo(userId, delta) {
     await sql(
       `INSERT INTO pvp_ratings (pid, telegram_id, elo, games, wins, losses, draws, updated_at)
        VALUES (?, ?, ?, 0, 0, 0, 0, ?)
-       ON CONFLICT(pid) DO UPDATE SET
+       ON CONFLICT(telegram_id) DO UPDATE SET
+         pid = excluded.pid,
          telegram_id = excluded.telegram_id,
          elo = excluded.elo,
          updated_at = excluded.updated_at`,
@@ -1601,7 +1611,7 @@ export async function globalTop(limit = 10) {
   if (await db()) {
     const res = await sql(
       `SELECT pid, elo, games, wins, losses, draws FROM pvp_ratings
-       WHERE pid LIKE 'tg:%' AND games > 0 ORDER BY elo DESC LIMIT ${take}`,
+       WHERE pid LIKE 'tg:%' AND games > 0 GROUP BY telegram_id ORDER BY elo DESC LIMIT ${take}`,
     );
     return res.ok ? res.rows.map(view$) : [];
   }

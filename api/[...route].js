@@ -3,6 +3,7 @@ import coachHandler from './_coach.js';
 import feedbackHandler from './_feedback.js';
 import healthHandler from './_health.js';
 import leaderboardHandler from './_leaderboard.js';
+import premiumHandler from './_premiumApi.js';
 import promoHandler from './_promo.js';
 import pvpHandler from './_pvp.js';
 import referralHandler from './_referralApi.js';
@@ -17,6 +18,7 @@ const ROUTES = {
   '/api/feedback': feedbackHandler,
   '/api/health': healthHandler,
   '/api/leaderboard': leaderboardHandler,
+  '/api/premium': premiumHandler,
   '/api/promo': promoHandler,
   '/api/pvp': pvpHandler,
   '/api/referral': referralHandler,

@@ -94,6 +94,7 @@ async function adminCall(payload: Record<string, unknown>): Promise<{
       ok: true,
       codes: data.codes,
       code: data.code,
+      message: data.message,
       storeReady: data.storeReady,
       dbError: data.dbError,
       envInfo: data.envInfo,
@@ -134,6 +135,11 @@ export function Admin({ onClose, onCombos, onReels }: { onClose: () => void; onC
   const [maxUses, setMaxUses] = useState('100');
   const [expiresInDays, setExpiresInDays] = useState('30');
   const [customCode, setCustomCode] = useState('');
+  const [quickTarget, setQuickTarget] = useState('');
+  const [quickAmount, setQuickAmount] = useState('100');
+  const [quickDays, setQuickDays] = useState('30');
+  const [quickBusy, setQuickBusy] = useState<'coins' | 'premium' | null>(null);
+  const [quickNote, setQuickNote] = useState<Note>(null);
   const [tournaments, setTournaments] = useState<TournamentRow[]>([]);
   const [tName, setTName] = useState('ShashkiPro Arena');
   const [tStart, setTStart] = useState(() => toLocalInput(Date.now() + 3_600_000));
@@ -175,6 +181,28 @@ export function Admin({ onClose, onCombos, onReels }: { onClose: () => void; onC
   useEffect(() => {
     void loadTournaments();
   }, [loadTournaments]);
+
+  const quickGrant = async (kind: 'coins' | 'premium') => {
+    if (quickBusy) return;
+    setQuickNote(null);
+    const target = quickTarget.trim();
+    if (!target) {
+      setQuickNote({ ok: false, text: 'Telegram ID yoki @username kiriting.' });
+      return;
+    }
+    setQuickBusy(kind);
+    const res = await adminCall(
+      kind === 'coins'
+        ? { action: 'quick-grant-coins', target, amount: Number(quickAmount) }
+        : { action: 'quick-grant-premium', target, days: Number(quickDays) },
+    );
+    setQuickBusy(null);
+    if (!res.ok) {
+      setQuickNote({ ok: false, text: res.message ?? 'Amal bajarilmadi.' });
+      return;
+    }
+    setQuickNote({ ok: true, text: res.message ?? 'Bajarildi.' });
+  };
 
   const createTournament = async () => {
     if (busy) return;
@@ -247,6 +275,67 @@ export function Admin({ onClose, onCombos, onReels }: { onClose: () => void; onC
           🎬 Gold Reels Yasash
         </button>
       </div>
+      <div className="acct-sec">
+        <h4>⚡ Tezkor berish (Quick Grant)</h4>
+        <div className="admin-grid">
+          <label className="admin-field" style={{ gridColumn: '1 / -1' }}>
+            <span className="tiny muted">Foydalanuvchi Telegram ID yoki @username</span>
+            <input
+              className="acct-input"
+              placeholder="Masalan: 6438145042 yoki @username"
+              value={quickTarget}
+              maxLength={40}
+              onChange={(e) => setQuickTarget(e.target.value)}
+            />
+          </label>
+          <label className="admin-field">
+            <span className="tiny muted">Valyuta miqdori</span>
+            <input
+              className="acct-input"
+              inputMode="numeric"
+              placeholder="100"
+              value={quickAmount}
+              onChange={(e) => setQuickAmount(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <div className="admin-field" style={{ justifyContent: 'flex-end' }}>
+            <span className="tiny muted">&nbsp;</span>
+            <button
+              className="btn btn-primary"
+              onClick={() => void quickGrant('coins')}
+              disabled={quickBusy !== null}
+            >
+              {quickBusy === 'coins' ? 'Qo‘shilmoqda…' : 'Valyuta qo‘shish'}
+            </button>
+          </div>
+          <label className="admin-field">
+            <span className="tiny muted">Premium muddati (kun)</span>
+            <input
+              className="acct-input"
+              inputMode="numeric"
+              placeholder="30"
+              value={quickDays}
+              onChange={(e) => setQuickDays(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <div className="admin-field" style={{ justifyContent: 'flex-end' }}>
+            <span className="tiny muted">&nbsp;</span>
+            <button
+              className="btn btn-primary"
+              onClick={() => void quickGrant('premium')}
+              disabled={quickBusy !== null}
+            >
+              {quickBusy === 'premium' ? 'Berilmoqda…' : 'Premium berish'}
+            </button>
+          </div>
+        </div>
+        {quickNote ? <span className={`acct-msg ${quickNote.ok ? 'ok' : 'bad'}`}>{quickNote.text}</span> : null}
+        <p className="tiny muted" style={{ margin: 0 }}>
+          Profilga kirmasdan bir zumda valyuta yoki PREMIUM beriladi. Foydalanuvchi ilovasi keyingi sinxronizatsiyada
+          oladi.
+        </p>
+      </div>
+
       <div className="acct-sec">
         <h4>🏟 Turnir yaratish ({tournaments.length})</h4>
         <div className="admin-grid">

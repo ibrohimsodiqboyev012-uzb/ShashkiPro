@@ -447,7 +447,8 @@ async function addEloRaw(pid, delta) {
     await sql(
       `INSERT INTO pvp_ratings (pid, telegram_id, elo, games, wins, losses, draws, updated_at)
        VALUES (?, ?, ?, 0, 0, 0, 0, ?)
-       ON CONFLICT(pid) DO UPDATE SET
+       ON CONFLICT(telegram_id) DO UPDATE SET
+         pid = excluded.pid,
          telegram_id = excluded.telegram_id,
          elo = MAX(100, pvp_ratings.elo + ?),
          updated_at = ?`,

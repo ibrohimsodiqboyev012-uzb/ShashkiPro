@@ -4,7 +4,7 @@ import { Board } from './Board';
 import { GameReview } from './GameReview';
 import { START_FEN, applyMove, legalMoves, moveNotation, parseFen, parseMove, toFen } from '../engine/rules';
 import { HISTORY_REASON, fetchHistory, fetchHistoryGame, type PvpHistoryGame, type PvpHistoryItem } from '../lib/pvp';
-import { useAccount } from '../lib/account';
+import { PRICE, charge, earnCoins, useAccount } from '../lib/account';
 import { chatComplete } from '../lib/chatApi';
 import type { SavedGame } from '../lib/saved';
 import type { useEngine } from '../lib/useEngine';
@@ -18,6 +18,8 @@ interface Props {
   initialId?: string | null;
   /** PREMIUM panelini ochish (qulf oynasidagi tugma). */
   onPremium: () => void;
+  /** Do‘kon panelini ochish (tanga yetmaganda). */
+  onShop?: () => void;
 }
 
 const RESULT_LABEL: Record<PvpHistoryItem['result'], string> = {
@@ -56,7 +58,7 @@ function replay(item: PvpHistoryGame): SavedGame | null {
 }
 
 /** PVP o'yinlari tarixi: bepul yurish ko'rinishi va PREMIUM tahlil. */
-export function History({ engine, onClose, initialId, onPremium }: Props) {
+export function History({ engine, onClose, initialId, onPremium, onShop }: Props) {
   const wallet = useAccount();
   const [items, setItems] = useState<PvpHistoryItem[] | null>(null);
   const [game, setGame] = useState<{ meta: PvpHistoryGame; saved: SavedGame } | null>(null);
@@ -64,7 +66,7 @@ export function History({ engine, onClose, initialId, onPremium }: Props) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   /** Qulf oynasi: qaysi funksiya bosilgani. */
-  const [gate, setGate] = useState<'eval' | 'ai' | null>(null);
+  const [gate, setGate] = useState<'eval' | 'ai' | 'ai-limit' | null>(null);
   /** PREMIUM: dvigatel baholari. */
   const [evalMode, setEvalMode] = useState(false);
   /** PREMIUM: Ustoz AI javobi. */
@@ -115,12 +117,15 @@ export function History({ engine, onClose, initialId, onPremium }: Props) {
     setEvalMode(true);
   };
 
-  const startAi = async () => {
-    if (!wallet.pro) {
-      setGate('ai');
+  const startAi = async (extra = false) => {
+    if (!game) return;
+    if (extra && !charge(PRICE.aiAnalysis)) {
+      setNote(`Tanganiz yetarli emas. Qo‘shimcha tahlil ${PRICE.aiAnalysis} tanga turadi.`);
+      onShop?.();
       return;
     }
-    if (!game) return;
+    setGate(null);
+    setNote(null);
     setAi({ busy: true, text: '', error: null });
     const res = await chatComplete({
       messages: [
@@ -139,9 +144,16 @@ export function History({ engine, onClose, initialId, onPremium }: Props) {
         },
       ],
       max_tokens: 1200,
+      extra: extra || undefined,
     });
     if (res.ok && res.answer) {
       setAi({ busy: false, text: res.answer, error: null });
+      return;
+    }
+    if (extra) earnCoins(PRICE.aiAnalysis, 'refund');
+    if (res.code === 'daily-limit') {
+      setAi(null);
+      setGate('ai-limit');
       return;
     }
     if (res.code === 'premium') {
@@ -167,29 +179,59 @@ export function History({ engine, onClose, initialId, onPremium }: Props) {
   return (
     <Panel title={game ? `TAHLIL · ${game.meta.id}` : 'O‘YINLAR TARIXI'} onClose={onClose} wide>
       {gate ? (
-        <div className="premium-gate" role="dialog" aria-label="PREMIUM kerak">
+        <div className="premium-gate" role="dialog" aria-label={gate === 'ai-limit' ? 'Kunlik limit' : 'PREMIUM kerak'}>
           <div className="premium-gate-card">
-            <b>🔒 Bu funksiya PREMIUM obunasiga kiradi</b>
-            <p className="small" style={{ margin: '8px 0' }}>
-              {gate === 'eval'
-                ? '«Yurishlar bahosi» yurish sifatini, xatolarni va eng yaxshi yurishni ko‘rsatadi.'
-                : '«Ustoz AI bilan tahlil» partiyani AI ustoz bilan ko‘rib chiqadi.'}
-            </p>
-            <p className="tiny muted">Yurishlar tarixi va yurishlarni ko‘rish bepul.</p>
-            <div className="row" style={{ marginTop: 12 }}>
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  setGate(null);
-                  onPremium();
-                }}
-              >
-                💎 PREMIUM sotib olish
-              </button>
-              <button className="btn" onClick={() => setGate(null)}>
-                Yopish
-              </button>
-            </div>
+            {gate === 'ai-limit' ? (
+              <>
+                <b>⏳ Bugungi bepul tahlil tugadi</b>
+                <p className="small" style={{ margin: '8px 0' }}>
+                  Oddiy foydalanuvchiga Ustoz AI tahlili kuniga 1 marta bepul. Qo‘shimcha tahlilni{' '}
+                  {PRICE.aiAnalysis} tanga evaziga oching yoki PREMIUM oling.
+                </p>
+                <p className="tiny muted">Balansingiz: {wallet.coins.toLocaleString()} tanga.</p>
+                <div className="row" style={{ marginTop: 12 }}>
+                  <button className="btn btn-primary" onClick={() => void startAi(true)} disabled={ai?.busy}>
+                    🪙 {PRICE.aiAnalysis} tangaga ochish
+                  </button>
+                  <button
+                    className="btn"
+                    onClick={() => {
+                      setGate(null);
+                      onPremium();
+                    }}
+                  >
+                    💎 PREMIUM sotib olish
+                  </button>
+                  <button className="btn" onClick={() => setGate(null)}>
+                    Yopish
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <b>🔒 Bu funksiya PREMIUM obunasiga kiradi</b>
+                <p className="small" style={{ margin: '8px 0' }}>
+                  {gate === 'eval'
+                    ? '«Yurishlar bahosi» yurish sifatini, xatolarni va eng yaxshi yurishni ko‘rsatadi.'
+                    : '«Ustoz AI bilan tahlil» partiyani AI ustoz bilan ko‘rib chiqadi.'}
+                </p>
+                <p className="tiny muted">Yurishlar tarixi va yurishlarni ko‘rish bepul.</p>
+                <div className="row" style={{ marginTop: 12 }}>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setGate(null);
+                      onPremium();
+                    }}
+                  >
+                    💎 PREMIUM sotib olish
+                  </button>
+                  <button className="btn" onClick={() => setGate(null)}>
+                    Yopish
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       ) : null}
@@ -255,9 +297,14 @@ export function History({ engine, onClose, initialId, onPremium }: Props) {
               {wallet.pro ? '📊 Yurishlar bahosi' : '🔒 📊 Yurishlar bahosi'}
             </button>
             <button className="btn" onClick={() => void startAi()} disabled={ai?.busy}>
-              {wallet.pro ? '🤖 Ustoz AI bilan tahlil' : '🔒 🤖 Ustoz AI bilan tahlil'}
+              {wallet.pro ? '🤖 Ustoz AI bilan tahlil' : '🤖 Ustoz AI bilan tahlil (kuniga 1 bepul)'}
             </button>
-            {wallet.pro ? null : <span className="tiny muted">Bu tugmalar PREMIUM obunasida.</span>}
+            {wallet.pro ? null : (
+              <span className="tiny muted">
+                Ustoz AI — kuniga 1 ta bepul, keyin {PRICE.aiAnalysis} tanga yoki PREMIUM. «Yurishlar bahosi» — PREMIUM
+                obunasida.
+              </span>
+            )}
           </div>
 
           {ai ? (
@@ -277,7 +324,7 @@ export function History({ engine, onClose, initialId, onPremium }: Props) {
         <>
           <p className="small muted" style={{ marginTop: 0 }}>
             Onlayn (PVP) o‘yinlaringiz shu yerda. O‘yinni bosing — yurishlarni oldinga va orqaga ko‘chirib
-            bepul ko‘rasiz. Baho va Ustoz AI — PREMIUM obunasida.
+            bepul ko‘rasiz. Yurishlar bahosi — PREMIUM obunasida, Ustoz AI esa kuniga 1 ta bepul.
           </p>
 
           {note ? <div className="feedback bad">{note}</div> : null}

@@ -13,7 +13,7 @@
  * GET /api/coach — chat holati (kalit, model nomi). Kalitning o‘zi qaytmaydi.
  */
 import { checkRate, coachChat, coachStatus } from './_coachCore.js';
-import { premiumStatus } from './_premium.js';
+import { coachAccess } from './_coachAccess.js';
 
 const DEFAULT_ORIGINS = ['https://localhost', 'capacitor://localhost', 'http://localhost', 'http://127.0.0.1'];
 
@@ -92,9 +92,19 @@ export default async function handler(req, res) {
     return;
   }
 
-  // AI Ustoz faqat PREMIUM obunachilar uchun. Bepul so'rov: 403.
-  const premium = await premiumStatus(payload);
-  if (!premium.active) {
+  // PREMIUM — cheksiz. Bepul foydalanuvchi — kuniga 1 ta tahlil.
+  const access = await coachAccess(payload);
+  if (!access.allowed) {
+    if (access.code === 'daily-limit') {
+      res.status(403).json({
+        error: 'Bugungi bepul tahlil tugadi. Tanga evaziga qo‘shimcha tahlil oching yoki PREMIUM oling.',
+        code: 'daily-limit',
+        isPremium: false,
+        dailyLimit: access.quota?.limit ?? 1,
+        used: access.quota?.used ?? 1,
+      });
+      return;
+    }
     res.status(403).json({
       error: 'Bu funksiya PREMIUM obunasiga kiradi.',
       code: 'premium',

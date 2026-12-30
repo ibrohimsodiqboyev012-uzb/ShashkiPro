@@ -129,7 +129,7 @@ export async function ensureSchema() {
 let tgColumnDone = false;
 
 /**
- * `pvp_ratings.telegram_id` ustuni va UNIQUE indeksi.
+ * `pvp_ratings.telegram_id` ustunini qo'shadi (agar yo'q bo'lsa).
  *
  * Har bir Telegram akkaunt uchun jadvalda bitta qator bo'ladi — telefon ham,
  * kompyuter ham o'sha `telegram_id` ga tushadi. Mehmon qatorlari uchun bu
@@ -138,8 +138,64 @@ let tgColumnDone = false;
 export async function ensureTelegramId() {
   if (tgColumnDone || !storeReady()) return tgColumnDone;
   await sql('ALTER TABLE pvp_ratings ADD COLUMN telegram_id INTEGER');
-  await sql('CREATE UNIQUE INDEX IF NOT EXISTS pvp_ratings_telegram_id ON pvp_ratings (telegram_id)');
   tgColumnDone = true;
+  return true;
+}
+
+/**
+ * Bir xil `telegram_id` ga ega dublikat qatorlarni birlashtiradi:
+ * eng yuqori ELO (keyin eng ko'p partiya) saqlanadi, qolganlari o'chiriladi.
+ */
+export async function mergeDuplicateTelegramIds() {
+  if (!storeReady()) return false;
+  const res = await sql(
+    'SELECT pid, telegram_id, elo, games, name, region FROM pvp_ratings WHERE telegram_id IS NOT NULL',
+  );
+  if (!res.ok) return false;
+  const groups = new Map();
+  for (const row of res.rows) {
+    const tid = row[1];
+    if (!groups.has(tid)) groups.set(tid, []);
+    groups.get(tid).push(row);
+  }
+  for (const rows of groups.values()) {
+    if (rows.length < 2) continue;
+    let keeper = rows[0];
+    for (const r of rows.slice(1)) {
+      const rElo = Number(r[2]) || 0;
+      const kElo = Number(keeper[2]) || 0;
+      const rGames = Number(r[3]) || 0;
+      const kGames = Number(keeper[3]) || 0;
+      if (rElo > kElo || (rElo === kElo && rGames > kGames)) keeper = r;
+    }
+    // Nom/hududni to'ldirish (keeper'da bo'sh bo'lsa boshqasidan).
+    for (const r of rows) {
+      if (r[0] === keeper[0]) continue;
+      if ((!keeper[4] && r[4]) || (!keeper[5] && r[5])) {
+        // faqat keeper qatorini yangilash uchun qiymatlarni olamiz
+      }
+      await sql('DELETE FROM pvp_ratings WHERE pid = ?', [r[0]]);
+    }
+    // keeper nom/hududini yangilash (agar bo'sh bo'lsa).
+    const name = keeper[4] || rows.find((r) => r[4])?.[4] || null;
+    const region = keeper[5] || rows.find((r) => r[5])?.[5] || null;
+    await sql('UPDATE pvp_ratings SET name = COALESCE(name, ?), region = COALESCE(region, ?) WHERE pid = ?', [
+      name,
+      region,
+      keeper[0],
+    ]);
+  }
+  return true;
+}
+
+/**
+ * `telegram_id` ga UNIQUE indeks qo'yadi (DB darajasida himoya).
+ * Dublikatlar avval birlashtiriladi.
+ */
+export async function ensureTelegramIdUnique() {
+  if (!storeReady()) return false;
+  await mergeDuplicateTelegramIds();
+  await sql('CREATE UNIQUE INDEX IF NOT EXISTS pvp_ratings_telegram_id ON pvp_ratings (telegram_id)');
   return true;
 }
 
