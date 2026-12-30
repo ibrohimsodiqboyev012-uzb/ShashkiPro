@@ -108,17 +108,17 @@ async function handleAction(req, res, body, user) {
         return res.status(400).json({
           ok: false,
           error: 'amount',
-          message: 'Valyuta miqdori 1 dan 100000 gacha bo‘lishi kerak.',
+          message: 'Tanga miqdori 1 dan 100000 gacha bo‘lishi kerak.',
         });
       }
       const done = await creditCoins(`tg:${target.id}`, amount);
       if (!done) {
-        return res.status(500).json({ ok: false, error: 'db', message: 'Valyutani yozib bo‘lmadi.' });
+        return res.status(500).json({ ok: false, error: 'db', message: 'Tangani yozib bo‘lmadi.' });
       }
       return res.status(200).json({
         ok: true,
         targetId: target.id,
-        message: `${amount.toLocaleString()} valyuta ${target.label} ga qo‘shildi.`,
+        message: `${amount.toLocaleString()} tanga ${target.label} ga qo‘shildi.`,
       });
     }
     const days = Math.floor(Number(body.days) || 0);

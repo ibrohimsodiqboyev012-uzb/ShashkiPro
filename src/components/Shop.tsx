@@ -37,7 +37,7 @@ function openAdminChat(text: string) {
   window.open(url, '_blank');
 }
 
-/** Balansni to‘ldirish / Do‘kon: Adsgram, valyuta paketlari va promokod. */
+/** Balansni to‘ldirish / Do‘kon: Adsgram, tanga paketlari va promokod. */
 export function Shop({ onClose }: { onClose: () => void }) {
   const wallet = useAccount();
   const tg = telegramUser();
@@ -69,7 +69,7 @@ export function Shop({ onClose }: { onClose: () => void }) {
     setAdBusy(false);
     if (res.rewarded) {
       earnCoins(AD_REWARD, 'adsgram');
-      setAdNote({ ok: true, text: `Reklama uchun +${AD_REWARD} valyuta qo‘shildi.` });
+      setAdNote({ ok: true, text: `Reklama uchun +${AD_REWARD} tanga qo‘shildi.` });
       return;
     }
     setAdNote({ ok: false, text: res.message ?? 'Reklama to‘liq ko‘rilmadi. Bonus berilmadi.' });
@@ -79,7 +79,7 @@ export function Shop({ onClose }: { onClose: () => void }) {
     const who = tg
       ? `Telegram ID: ${tg.id}${tg.username ? ` (@${tg.username})` : ''}`
       : `Profil: ${wallet.name || 'Mehmon'}`;
-    const text = `Salom! Valyuta paketi sotib olmoqchiman: ${coins} valyuta — ${price}. ${who}.`;
+    const text = `Salom! Tanga paketi sotib olmoqchiman: ${coins} tanga — ${price}. ${who}.`;
     openAdminChat(text);
   };
 
@@ -102,7 +102,7 @@ export function Shop({ onClose }: { onClose: () => void }) {
       <div className="acct-coins">
         <div>
           <span className="tiny">Joriy balans</span>
-          <b>{wallet.coins.toLocaleString()} valyuta</b>
+          <b>{wallet.coins.toLocaleString()} tanga</b>
         </div>
         <div style={{ textAlign: 'right' }}>
           <span className="tiny">{wallet.pro ? 'PREMIUM' : 'Bepul hisob'}</span>
@@ -111,7 +111,7 @@ export function Shop({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="acct-sec">
-        <h4>🎬 Bepul: reklama ko‘rib +{AD_REWARD} valyuta olish</h4>
+        <h4>🎬 Bepul: reklama ko‘rib +{AD_REWARD} tanga olish</h4>
         {wallet.pro ? (
           <p className="tiny muted" style={{ margin: 0 }}>
             Siz PREMIUM obunachisiz — reklama ko‘rsatilmaydi va tanga allaqachon bepul olinadi.
@@ -119,10 +119,10 @@ export function Shop({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <button className="btn btn-primary" onClick={() => void watchAd()} disabled={adBusy}>
-              {adBusy ? 'Reklama yuklanmoqda…' : `Reklama ko‘rib +${AD_REWARD} valyuta olish`}
+              {adBusy ? 'Reklama yuklanmoqda…' : `Reklama ko‘rib +${AD_REWARD} tanga olish`}
             </button>
             <p className="tiny muted" style={{ margin: 0 }}>
-              Reklama to‘liq ko‘rilgach balansga +{AD_REWARD} valyuta qo‘shiladi. Premium obunachilarga reklama
+              Reklama to‘liq ko‘rilgach balansga +{AD_REWARD} tanga qo‘shiladi. Premium obunachilarga reklama
               chiqmaydi.
             </p>
             {adNote ? <span className={`acct-msg ${adNote.ok ? 'ok' : 'bad'}`}>{adNote.text}</span> : null}
@@ -131,11 +131,11 @@ export function Shop({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="acct-sec">
-        <h4>💳 Valyuta paketlari</h4>
+        <h4>💳 Tanga paketlari</h4>
         <div className="acct-plans">
           {PACKS.map((pack) => (
             <div className="acct-plan" key={pack.coins}>
-              <b>{pack.coins.toLocaleString()} valyuta</b>
+              <b>{pack.coins.toLocaleString()} tanga</b>
               <span className="tiny muted">{pack.label}</span>
               <span className="tiny">{pack.price}</span>
               <button className="btn btn-primary acct-buy" onClick={() => buyPack(pack.coins, pack.price)}>
@@ -146,7 +146,7 @@ export function Shop({ onClose }: { onClose: () => void }) {
         </div>
         <p className="tiny muted" style={{ margin: 0 }}>
           «Sotib olish» bosilganda admin chati ochiladi va foydalanuvchi ID bilan tayyor xabar bo‘ladi. To‘lov
-          tasdiqlangach valyuta hisobingizga qo‘shiladi.
+          tasdiqlangach tanga hisobingizga qo‘shiladi.
         </p>
       </div>
 

@@ -40,9 +40,9 @@ const MEDAL_NAMES = ['Oltin medal', 'Kumush medal', 'Bronza medal'];
 
 /** Tugagan turnir Top-3 sovrini matni. */
 function prizeOf(result: ArenaResult, place: number): string {
-  if (result.kind === 'daily') return `+${result.prizeCoins[place - 1] ?? 0} valyuta`;
+  if (result.kind === 'daily') return `+${result.prizeCoins[place - 1] ?? 0} tanga`;
   if (result.kind === 'monthly') {
-    return `+${result.prizeCoins[place - 1] ?? 0} valyuta · ${MEDALS[place - 1] ?? ''} ${MEDAL_NAMES[place - 1] ?? ''}`;
+    return `+${result.prizeCoins[place - 1] ?? 0} tanga · ${MEDALS[place - 1] ?? ''} ${MEDAL_NAMES[place - 1] ?? ''}`;
   }
   const base = result.prizeElo || 50;
   const elo = [base, Math.round(base * 0.6), Math.round(base * 0.4)][place - 1] ?? 0;
@@ -59,15 +59,17 @@ function kindLabel(kind: string): string {
 export function Tournament({ onClose, onPlay, inline = false }: Props) {
   const wallet = useAccount();
   const [info, setInfo] = useState<ArenaInfo | null>(null);
+  const [monthly, setMonthly] = useState<ArenaInfo | null>(null);
   const [results, setResults] = useState<ArenaResult[]>([]);
-  const [note, setNote] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ id: string; text: string } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(Date.now());
 
   const load = useCallback(async () => {
     const [data, recent] = await Promise.all([fetchArena(), fetchRecentResults()]);
     setInfo(data.tournament);
+    setMonthly(data.monthly);
     setResults(recent);
     setLoading(false);
   }, []);
@@ -83,114 +85,132 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
     return () => window.clearInterval(timer);
   }, []);
 
-  const left = info ? Math.max(0, info.leftMs - (tick - info.serverNow)) : 0;
-  const status = info?.status ?? 'none';
-  const kind = info?.kind ?? 'weekly';
-  const coins = info?.prizeCoins ?? [];
-
-  const play = async () => {
-    if (!info || busy) return;
-    setBusy(true);
+  const play = async (target: ArenaInfo) => {
+    if (busyId) return;
+    setBusyId(target.id);
     setNote(null);
-    const joined = await joinArena(info.id, wallet.region);
+    const joined = await joinArena(target.id, wallet.region);
     if (!joined.ok) {
-      setBusy(false);
-      setNote(joined.message ?? 'Turnirga yozilib bo‘lmadi.');
+      setBusyId(null);
+      setNote({ id: target.id, text: joined.message ?? 'Turnirga yozilib bo‘lmadi.' });
       return;
     }
-    const match = await arenaMatch(info.id);
-    setBusy(false);
+    const match = await arenaMatch(target.id);
+    setBusyId(null);
     if (match.ok && match.room?.id) {
       onPlay(match.room.id);
       return;
     }
-    setNote(match.message ?? 'Raqib topilmadi. Qayta urinib ko‘ring.');
+    setNote({ id: target.id, text: match.message ?? 'Raqib topilmadi. Qayta urinib ko‘ring.' });
   };
+
+  const cards = [info, monthly].filter(
+    (entry, index, list): entry is ArenaInfo => Boolean(entry) && list.findIndex((item) => item?.id === entry?.id) === index,
+  );
 
   return (
     <Panel title="🏟 SHASHKIPRO ARENA — TURNIRLAR" onClose={onClose} wide inline={inline}>
       {loading ? <p className="tiny muted">Yuklanmoqda…</p> : null}
 
-      {info ? (
+      {cards.length ? (
         <>
-          <div className="card arena-card">
-            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <h3 style={{ margin: 0 }}>{info.name}</h3>
-                <p className="tiny muted" style={{ margin: '4px 0 0' }}>
-                  {status === 'active'
-                    ? '🔴 Jonli'
-                    : status === 'upcoming'
-                      ? '⏳ Boshlanmagan'
-                      : '✅ Tugagan'}{' '}
-                  · {info.durationMin} daqiqa
-                </p>
-              </div>
-              <div className="arena-timer" aria-label="Qolgan vaqt">
-                <b>{status === 'active' ? clock(left) : status === 'upcoming' ? whenText(info.startsAt) : '0:00'}</b>
-                <span className="tiny muted">{status === 'active' ? 'qoldi' : status === 'upcoming' ? 'boshlanadi' : 'yakun'}</span>
-              </div>
-            </div>
+          {cards.map((entry) => {
+            const left = Math.max(0, entry.leftMs - (tick - entry.serverNow));
+            const status = entry.status;
+            const kind = entry.kind ?? 'weekly';
+            const coins = entry.prizeCoins ?? [];
+            const busy = busyId === entry.id;
+            return (
+              <div key={entry.id}>
+                <div className="card arena-card">
+                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <h3 style={{ margin: 0 }}>{entry.name}</h3>
+                      <p className="tiny muted" style={{ margin: '4px 0 0' }}>
+                        {status === 'active'
+                          ? '🔴 Jonli'
+                          : status === 'upcoming'
+                            ? '⏳ Boshlanmagan'
+                            : '✅ Tugagan'}{' '}
+                        · {entry.durationMin} daqiqa
+                      </p>
+                    </div>
+                    <div className="arena-timer" aria-label="Qolgan vaqt">
+                      <b>
+                        {status === 'active' ? clock(left) : status === 'upcoming' ? whenText(entry.startsAt) : '0:00'}
+                      </b>
+                      <span className="tiny muted">
+                        {status === 'active' ? 'qoldi' : status === 'upcoming' ? 'boshlanadi' : 'yakun'}
+                      </span>
+                    </div>
+                  </div>
 
-            <ul className="acct-rules arena-rules">
-              <li>G‘alaba +3 ochko · durang +1 · mag‘lubiyat 0.</li>
-              <li>Ketma-ket 2 g‘alabadan keyingi g‘alaba +4 (🔥 Olovli seriya).</li>
-              {kind === 'daily' ? (
-                <li>
-                  1-o‘rin +{coins[0] ?? 100} valyuta, 2-o‘rin +{coins[1] ?? 50}, 3-o‘rin +{coins[2] ?? 25} valyuta.
-                </li>
-              ) : kind === 'monthly' ? (
-                <li>
-                  1-o‘rin +{coins[0] ?? 1000} valyuta va 🥇 Oltin medal, 2-o‘rin +{coins[1] ?? 500} va 🥈 Kumush medal,
-                  3-o‘rin +{coins[2] ?? 250} va 🥉 Bronza medal.
-                </li>
-              ) : (
-                <li>
-                  1-o‘rin +{info.prizeElo} ELO, 2-o‘rin +{Math.round(info.prizeElo * 0.6)}, 3-o‘rin +
-                  {Math.round(info.prizeElo * 0.4)} ELO va «👑 Hafta Chempioni» nishoni.
-                </li>
-              )}
-            </ul>
+                  <ul className="acct-rules arena-rules">
+                    <li>G‘alaba +3 ochko · durang +1 · mag‘lubiyat 0.</li>
+                    <li>Ketma-ket 2 g‘alabadan keyingi g‘alaba +4 (🔥 Olovli seriya).</li>
+                    {kind === 'daily' ? (
+                      <li>
+                        1-o‘rin +{coins[0] ?? 100} tanga, 2-o‘rin +{coins[1] ?? 50}, 3-o‘rin +{coins[2] ?? 25} tanga.
+                      </li>
+                    ) : kind === 'monthly' ? (
+                      <li>
+                        1-o‘rin +{coins[0] ?? 1000} tanga va 🥇 Oltin medal, 2-o‘rin +{coins[1] ?? 500} va 🥈 Kumush
+                        medal, 3-o‘rin +{coins[2] ?? 250} va 🥉 Bronza medal.
+                      </li>
+                    ) : (
+                      <li>
+                        1-o‘rin +{entry.prizeElo} ELO, 2-o‘rin +{Math.round(entry.prizeElo * 0.6)}, 3-o‘rin +
+                        {Math.round(entry.prizeElo * 0.4)} ELO va «👑 Hafta Chempioni» nishoni.
+                      </li>
+                    )}
+                  </ul>
 
-            {info.me ? (
-              <p className="tiny" style={{ margin: '0 0 8px' }}>
-                Siz: <b>#{info.me.rank}</b> · {info.me.points} ochko · {info.me.games} partiya
-                {info.me.streak >= 2 ? ' · 🔥 seriya' : ''}
-              </p>
-            ) : null}
+                  {entry.me ? (
+                    <p className="tiny" style={{ margin: '0 0 8px' }}>
+                      Siz: <b>#{entry.me.rank}</b> · {entry.me.points} ochko · {entry.me.games} partiya
+                      {entry.me.streak >= 2 ? ' · 🔥 seriya' : ''}
+                    </p>
+                  ) : null}
 
-            <button className="btn btn-primary" onClick={() => void play()} disabled={busy || status !== 'active'}>
-              {busy ? 'Raqib qidirilmoqda…' : status === 'active' ? '⚔️ Turnirda o‘ynash' : 'Turnir faol emas'}
-            </button>
-            {note ? <div className="acct-msg bad">{note}</div> : null}
-          </div>
-
-          <div className="card rating-list">
-            <div className="rating-list-head">
-              <b>Jonli jadval</b>
-              <span className="tiny muted">{info.standings.length} o‘yinchi</span>
-            </div>
-            {info.standings.length ? (
-              info.standings.map((row, index) => (
-                <div key={row.pid} className={`rating-row${info.me?.pid === row.pid ? ' is-me' : ''}`}>
-                  <span className="rating-rank">{MEDALS[index] ?? index + 1}</span>
-                  <span className="rating-name">
-                    <b>
-                      {row.medal ? `${row.medal} ` : ''}
-                      {row.name}
-                    </b>
-                    <span className="tiny muted">
-                      {row.region ? `${row.region} · ` : ''}
-                      {row.games} partiya{row.streak >= 2 ? ' · 🔥' : ''}
-                    </span>
-                  </span>
-                  <span className="rating-elo">{row.points}</span>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => void play(entry)}
+                    disabled={Boolean(busyId) || status !== 'active'}
+                  >
+                    {busy ? 'Raqib qidirilmoqda…' : status === 'active' ? '⚔️ Turnirda o‘ynash' : 'Turnir faol emas'}
+                  </button>
+                  {note?.id === entry.id ? <div className="acct-msg bad">{note.text}</div> : null}
                 </div>
-              ))
-            ) : (
-              <p className="tiny muted">Hali hech kim o‘ynamadi. Birinchi bo‘ling!</p>
-            )}
-          </div>
+
+                <div className="card rating-list">
+                  <div className="rating-list-head">
+                    <b>Jonli jadval</b>
+                    <span className="tiny muted">{entry.standings.length} o‘yinchi</span>
+                  </div>
+                  {entry.standings.length ? (
+                    entry.standings.map((row, index) => (
+                      <div key={row.pid} className={`rating-row${entry.me?.pid === row.pid ? ' is-me' : ''}`}>
+                        <span className="rating-rank">{MEDALS[index] ?? index + 1}</span>
+                        <span className="rating-name">
+                          <b>
+                            {row.medal ? `${row.medal} ` : ''}
+                            {row.name}
+                          </b>
+                          <span className="tiny muted">
+                            {row.region ? `${row.region} · ` : ''}
+                            {row.games} partiya{row.streak >= 2 ? ' · 🔥' : ''}
+                          </span>
+                        </span>
+                        <span className="rating-elo">{row.points}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="tiny muted">Hali hech kim o‘ynamadi. Birinchi bo‘ling!</p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
 
           <div className="card rating-list">
             <div className="rating-list-head">
@@ -234,7 +254,7 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
               ))
             ) : (
               <p className="tiny muted" style={{ margin: 0 }}>
-                Hozircha tugagan turnir yo‘q. Natijalar 3 kun saqlanadi, keyin o‘chiriladi — medallar va valyutalar
+                Hozircha tugagan turnir yo‘q. Natijalar 3 kun saqlanadi, keyin o‘chiriladi — medallar va tangalar
                 profilingizda qoladi.
               </p>
             )}

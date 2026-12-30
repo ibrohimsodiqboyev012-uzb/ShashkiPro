@@ -4,10 +4,10 @@
  *   • Haftalik — "Hafta Chempioni Kubogi": har yakshanba 21:00, 1 soat.
  *     1/2/3-o'rin: +50/+30/+20 ELO va "👑 Hafta Chempioni" nishoni.
  *   • Kunlik — "Kunlik Arena": har kuni 10:00–22:00 (12 soat).
- *     1/2/3-o'rin: +100/+50/+25 valyuta.
+ *     1/2/3-o'rin: +100/+50/+25 tanga.
  *   • Oylik — "Yanvar Turniri" ... "Dekabr Turniri": oyning oxirgi 3 kunida
  *     (10:00 dan oxirgi kun 23:00 gacha).
- *     1/2/3-o'rin: +1000/+500/+250 valyuta va medallar
+ *     1/2/3-o'rin: +1000/+500/+250 tanga va medallar
  *     "Dekabr 2026 🥇 / 🥈 / 🥉".
  *
  * Arena qoidalari (barchasida bir xil):
@@ -161,7 +161,7 @@ export function kindOf(id) {
   return 'weekly';
 }
 
-/** 1/2/3-o'rin valyuta sovrinlari (haftalikda valyuta yo'q — ELO beriladi). */
+/** 1/2/3-o'rin tanga sovrinlari (haftalikda tanga yo'q — ELO beriladi). */
 export function prizesCoinsOf(kind) {
   if (kind === 'daily') return DAILY_PRIZES;
   if (kind === 'monthly') return MONTHLY_PRIZES;
@@ -731,7 +731,7 @@ function startText(tournament) {
       `🏟 <b>${DAILY_NAME} boshlandi!</b>`,
       `⏰ Bugun ${clockText(start)} – ${clockText(end)} (Toshkent)`,
       rules,
-      `🎁 Sovrinlar: 🥇 +${DAILY_PRIZES[0]} · 🥈 +${DAILY_PRIZES[1]} · 🥉 +${DAILY_PRIZES[2]} valyuta`,
+      `🎁 Sovrinlar: 🥇 +${DAILY_PRIZES[0]} · 🥈 +${DAILY_PRIZES[1]} · 🥉 +${DAILY_PRIZES[2]} tanga`,
       '',
       '«⚔️ O‘yinga kirish» tugmasini bosing va ochko yig‘ing!',
     ].join('\n');
@@ -742,8 +742,8 @@ function startText(tournament) {
       `🏟 <b>${esc(tournament.name)} boshlandi!</b>`,
       `⏰ ${clockText(start, true)} – ${clockText(end, true)} (Toshkent)`,
       rules,
-      `🎁 Sovrinlar: 🥇 +${MONTHLY_PRIZES[0]} valyuta va 🥇 Oltin medal (${label})`,
-      `🥈 +${MONTHLY_PRIZES[1]} valyuta va 🥈 Kumush medal · 🥉 +${MONTHLY_PRIZES[2]} valyuta va 🥉 Bronza medal`,
+      `🎁 Sovrinlar: 🥇 +${MONTHLY_PRIZES[0]} tanga va 🥇 Oltin medal (${label})`,
+      `🥈 +${MONTHLY_PRIZES[1]} tanga va 🥈 Kumush medal · 🥉 +${MONTHLY_PRIZES[2]} tanga va 🥉 Bronza medal`,
       '',
       '«⚔️ O‘yinga kirish» tugmasini bosing — oy chempioni bo‘ling!',
     ].join('\n');
@@ -815,14 +815,14 @@ async function finishTournament(tournament, now) {
     } else if (kind === 'daily') {
       const coins = DAILY_PRIZES[i] ?? 0;
       await creditCoins(pid, coins);
-      prizeLines.push(`${coins} valyuta`);
+      prizeLines.push(`${coins} tanga`);
     } else {
       const coins = MONTHLY_PRIZES[i] ?? 0;
       const label = monthLabelOf(tournament);
       const medal = MEDALS[i] ?? '🥇';
       await creditCoins(pid, coins);
       await addBadge(pid, `${label} ${medal}`, place);
-      prizeLines.push(`${coins} valyuta + ${medal} ${MEDAL_NAMES[i] ?? 'medal'} (${label})`);
+      prizeLines.push(`${coins} tanga + ${medal} ${MEDAL_NAMES[i] ?? 'medal'} (${label})`);
     }
   }
 
@@ -893,7 +893,7 @@ async function announceStarts(now = Date.now()) {
 
 /**
  * Tugaganiga 72 soatdan oshgan turnirlar natijalarini bazadan o'chiradi.
- * Medallar (`player_badges`) va valyutalar (`tg_coins`) TEGILMAYDI — ular
+ * Medallar (`player_badges`) va tangalar (`tg_coins`) TEGILMAYDI — ular
  * o'yinchi profilida doimiy qoladi.
  */
 export async function purgeOldResults(now = Date.now()) {
@@ -969,6 +969,17 @@ const kindPriority = (tournament) => {
   if (kind === 'weekly') return 1;
   return 2;
 };
+
+/** Joriy faol yoki eng yaqin Oylik turnir (kunlikdan alohida ko'rsatiladi). */
+export async function currentMonthly(now = Date.now()) {
+  const all = await listTournaments(60);
+  const monthly = all.filter((t) => kindOf(t.id) === 'monthly');
+  return (
+    monthly.find((t) => statusOf(t, now) === 'active') ??
+    monthly.find((t) => statusOf(t, now) === 'upcoming') ??
+    null
+  );
+}
 
 /** Joriy faol yoki eng yaqin turnir. */
 export async function currentTournament(now = Date.now()) {

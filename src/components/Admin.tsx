@@ -289,7 +289,7 @@ export function Admin({ onClose, onCombos, onReels }: { onClose: () => void; onC
             />
           </label>
           <label className="admin-field">
-            <span className="tiny muted">Valyuta miqdori</span>
+            <span className="tiny muted">Tanga miqdori</span>
             <input
               className="acct-input"
               inputMode="numeric"
@@ -305,7 +305,7 @@ export function Admin({ onClose, onCombos, onReels }: { onClose: () => void; onC
               onClick={() => void quickGrant('coins')}
               disabled={quickBusy !== null}
             >
-              {quickBusy === 'coins' ? 'Qo‘shilmoqda…' : 'Valyuta qo‘shish'}
+              {quickBusy === 'coins' ? 'Qo‘shilmoqda…' : 'Tanga qo‘shish'}
             </button>
           </div>
           <label className="admin-field">
@@ -331,7 +331,7 @@ export function Admin({ onClose, onCombos, onReels }: { onClose: () => void; onC
         </div>
         {quickNote ? <span className={`acct-msg ${quickNote.ok ? 'ok' : 'bad'}`}>{quickNote.text}</span> : null}
         <p className="tiny muted" style={{ margin: 0 }}>
-          Profilga kirmasdan bir zumda valyuta yoki PREMIUM beriladi. Foydalanuvchi ilovasi keyingi sinxronizatsiyada
+          Profilga kirmasdan bir zumda tanga yoki PREMIUM beriladi. Foydalanuvchi ilovasi keyingi sinxronizatsiyada
           oladi.
         </p>
       </div>

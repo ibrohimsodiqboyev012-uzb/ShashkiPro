@@ -281,9 +281,9 @@ async function cmdTournament(message) {
   const coins = view.prizeCoins ?? [];
   const prizeLine =
     view.kind === 'daily'
-      ? `Sovrinlar: 🥇 +${coins[0] ?? 100} · 🥈 +${coins[1] ?? 50} · 🥉 +${coins[2] ?? 25} valyuta`
+      ? `Sovrinlar: 🥇 +${coins[0] ?? 100} · 🥈 +${coins[1] ?? 50} · 🥉 +${coins[2] ?? 25} tanga`
       : view.kind === 'monthly'
-        ? `Sovrinlar: 🥇 +${coins[0] ?? 1000} valyuta va 🥇 Oltin medal · 🥈 +${coins[1] ?? 500} · 🥉 +${coins[2] ?? 250}`
+        ? `Sovrinlar: 🥇 +${coins[0] ?? 1000} tanga va 🥇 Oltin medal · 🥈 +${coins[1] ?? 500} · 🥉 +${coins[2] ?? 250}`
         : `Sovrin: +${view.prizeElo} ELO va «👑 Hafta Chempioni» nishoni`;
   const text = [
     `🏟 <b>${esc(view.name)}</b>`,

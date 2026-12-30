@@ -151,13 +151,20 @@ export interface ArenaBadge {
   awardedAt?: string | null;
 }
 
-/** Joriy yoki eng yaqin turnir + foydalanuvchi nishonlari. */
-export async function fetchArena(): Promise<{ tournament: ArenaInfo | null; badges: ArenaBadge[] }> {
-  const data = await post<{ ok?: boolean; tournament?: ArenaInfo | null; badges?: ArenaBadge[] }>('/api/tournament', {
-    action: 'info',
-  });
-  if (!data?.ok) return { tournament: null, badges: [] };
-  return { tournament: data.tournament ?? null, badges: data.badges ?? [] };
+/** Joriy yoki eng yaqin turnir, Oylik turnir + foydalanuvchi nishonlari. */
+export async function fetchArena(): Promise<{
+  tournament: ArenaInfo | null;
+  monthly: ArenaInfo | null;
+  badges: ArenaBadge[];
+}> {
+  const data = await post<{
+    ok?: boolean;
+    tournament?: ArenaInfo | null;
+    monthly?: ArenaInfo | null;
+    badges?: ArenaBadge[];
+  }>('/api/tournament', { action: 'info' });
+  if (!data?.ok) return { tournament: null, monthly: null, badges: [] };
+  return { tournament: data.tournament ?? null, monthly: data.monthly ?? null, badges: data.badges ?? [] };
 }
 
 /** Turnirga yozilish (bir marta; qayta chaqirish zarar qilmaydi). */

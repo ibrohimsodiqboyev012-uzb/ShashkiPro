@@ -14,6 +14,7 @@ import { normalizeRegion } from './_regions.js';
 import { clientIp, rateLimit, readJson } from './_store.js';
 import { tgPlayer } from './_tg.js';
 import {
+  currentMonthly,
   currentTournament,
   joinTournament,
   maintain,
@@ -57,9 +58,11 @@ export default async function handler(req, res) {
 
   if (action === 'info') {
     const tournament = body.tournament ? await tournamentById(body.tournament) : await currentTournament();
+    const monthly = await currentMonthly();
     return res.status(200).json({
       ok: true,
       tournament: await tournamentView(tournament, me?.pid),
+      monthly: monthly && monthly.id !== tournament?.id ? await tournamentView(monthly, me?.pid) : null,
       badges: me ? await userBadges(me.pid) : [],
     });
   }
