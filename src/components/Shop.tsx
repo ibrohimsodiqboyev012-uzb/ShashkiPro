@@ -12,9 +12,9 @@ const ADMIN_TG = 'ShashkiProAdmin';
 const AD_REWARD = 10;
 
 const PACKS = [
-  { coins: 100, price: '9 000 so‘m', label: 'Boshlang‘ich' },
-  { coins: 500, price: '35 000 so‘m', label: 'Faol o‘yinchi' },
-  { coins: 1500, price: '90 000 so‘m', label: 'Eng foydali' },
+  { coins: 100, price: '12 000 so‘m', label: 'Boshlang‘ich' },
+  { coins: 500, price: '55 000 so‘m', label: 'Faol o‘yinchi' },
+  { coins: 1500, price: '135 000 so‘m', label: 'Eng foydali' },
 ];
 
 function openAdminChat(text: string) {
