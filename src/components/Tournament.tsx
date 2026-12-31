@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Panel } from './Panel';
-import { useAccount } from '../lib/account';
+import { useAccount, isPro, charge, earnCoins } from '../lib/account';
+import { PRICE } from '../lib/account';
 import { arenaMatch, fetchArena, fetchRecentResults, joinArena, type ArenaInfo, type ArenaResult } from '../lib/competition';
 
 interface Props {
@@ -91,8 +92,16 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
     if (busyId) return;
     setBusyId(target.id);
     setNote(null);
+    const entryFee = target.status === 'upcoming' ? PRICE.tournament : PRICE.arena;
+    const charged = !isPro() && entryFee > 0;
+    if (charged && !charge(entryFee)) {
+      setBusyId(null);
+      setNote({ id: target.id, text: `Turnirga kirish ${entryFee} tanga turadi. Balansingizda yetarli tanga yo‘q.` });
+      return;
+    }
     const joined = await joinArena(target.id, wallet.region);
     if (!joined.ok) {
+      if (charged) earnCoins(entryFee, 'refund');
       setBusyId(null);
       setNote({ id: target.id, text: joined.message ?? 'Turnirga yozilib bo‘lmadi.' });
       return;
@@ -156,6 +165,7 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
 
                   <ul className="acct-rules arena-rules">
                     <li>G‘alaba +3 ochko · durang +1 · mag‘lubiyat 0.</li>
+                    <li>Turnirga kirish: {PRICE.tournament} tanga · arena o‘yini: {PRICE.arena} tanga (PREMIUM bepul).</li>
                     <li>Ketma-ket 2 g‘alabadan keyingi g‘alaba +4 (🔥 Olovli seriya).</li>
                     {kind === 'daily' ? (
                       <li>

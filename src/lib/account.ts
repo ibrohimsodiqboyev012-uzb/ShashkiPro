@@ -24,7 +24,7 @@ export interface Wallet {
 }
 
 /** Narxlar va mukofotlar — bitta joyda turadi. */
-export const PRICE = { coach: 12, solution: 6, aiAnalysis: 12 } as const;
+export const PRICE = { coach: 12, solution: 6, aiAnalysis: 12, tournament: 30, arena: 10 } as const;
 export const REWARD = { win: 15, draw: 8, loss: 3, puzzle: 10 } as const;
 /** Yangi hisob nechta tanga bilan boshlanadi. */
 export const START_COINS = 40;
