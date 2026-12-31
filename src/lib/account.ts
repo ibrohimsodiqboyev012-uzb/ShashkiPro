@@ -509,9 +509,9 @@ export interface Plan {
 
 /** Pro tariflari (so'm). */
 export const PLANS: Plan[] = [
-  { days: 30, price: 25_000 },
-  { days: 60, price: 50_000 },
-  { days: 365, price: 199_000 },
+  { days: 30, price: 20_000 },
+  { days: 60, price: 35_000 },
+  { days: 365, price: 120_000 },
 ];
 
 /* ------------------------------------------------------------------ ichki */
