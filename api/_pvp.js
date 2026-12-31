@@ -1402,7 +1402,21 @@ export async function liveRooms(limit = 20) {
   // Tashlab ketilgan (zombi) xonalar ko'rinmasin: 90 daqiqa harakatsiz.
   const since = new Date(Date.now() - 90 * 60_000).toISOString();
   if (await db()) {
+    // Ommaviy xonalar va Arena (turnir) xonalari — Arena xonalari is_private = 1
+    // bo‘ladi (tez o‘yin qidiruviga tushmasin), lekin TV’da ko‘rinishi kerak.
     const res = await sql(
+      `SELECT id, white_name, black_name, white_elo, black_elo, minutes, inc_ms, fen, turn, moves, last_move_at
+       FROM pvp_rooms
+       WHERE status = 'playing'
+         AND (is_private = 0 OR id IN (SELECT room_id FROM tournament_rooms))
+         AND COALESCE(last_move_at, created_at) > ?
+       ORDER BY (COALESCE(white_elo, ${START_ELO}) + COALESCE(black_elo, ${START_ELO})) DESC
+       LIMIT ${take}`,
+      [since],
+    );
+    if (res.ok) return res.rows.map(rowToGame);
+    // `tournament_rooms` jadvali hali yaratilmagan bo‘lsa — faqat ommaviy xonalar.
+    const fallback = await sql(
       `SELECT id, white_name, black_name, white_elo, black_elo, minutes, inc_ms, fen, turn, moves, last_move_at
        FROM pvp_rooms
        WHERE status = 'playing' AND is_private = 0 AND COALESCE(last_move_at, created_at) > ?
@@ -1410,7 +1424,7 @@ export async function liveRooms(limit = 20) {
        LIMIT ${take}`,
       [since],
     );
-    return res.ok ? res.rows.map(rowToGame) : [];
+    return fallback.ok ? fallback.rows.map(rowToGame) : [];
   }
   return [...mem.values()]
     .filter(
