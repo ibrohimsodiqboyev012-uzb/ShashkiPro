@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Panel } from './Panel';
-import { PRICE, REWARD, referralLink, setProfileName, setRegion, telegramUser, useAccount } from '../lib/account';
+import { PRICE, REWARD, START_COINS, referralLink, setProfileName, setRegion, telegramUser, useAccount } from '../lib/account';
 import { REGIONS, fetchArena, type ArenaBadge } from '../lib/competition';
 import { STREAK_REWARDS, nextReward, streakToday, useStreak } from '../lib/streak';
 import { SKINS, applySkin, buySkin, isUnlocked, skinPrice, useSkins, type SkinId } from '../lib/skins';
@@ -299,12 +299,27 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
       </div>
 
       <div className="acct-sec">
-        <h4>Tangalar qanday ishlaydi</h4>
+        <h4>Tangalar: qanday yig‘iladi</h4>
+        <ul className="acct-rules">
+          <li>Boshlang‘ich hisob — {START_COINS} tanga.</li>
+          <li>Partiya: g‘alaba +{REWARD.win}, durang +{REWARD.draw}, mag‘lubiyat +{REWARD.loss}.</li>
+          <li>Masala yechildi — +{REWARD.puzzle} tanga.</li>
+          <li>Kunlik streak mukofotlari — streak bo‘limida.</li>
+          <li>Reklama ko‘rish — +10 tanga (PREMIUM'da reklama yo‘q).</li>
+          <li>Do‘st taklifi — yangi odam +50, taklif qilgan +100 tanga.</li>
+          <li>Turnir sovrinlari — Top-3 ga kirsa tanga beriladi.</li>
+        </ul>
+      </div>
+
+      <div className="acct-sec">
+        <h4>Tangalar: qayerga ishlatiladi</h4>
         <ul className="acct-rules">
           <li>Ustoz AI savoli — {PRICE.coach} tanga (PREMIUM'da bepul).</li>
           <li>Masala yechimini ko‘rish — {PRICE.solution} tanga (PREMIUM'da bepul).</li>
-          <li>Masala yechildi — +{REWARD.puzzle} tanga.</li>
-          <li>Partiya: g‘alaba +{REWARD.win}, durang +{REWARD.draw}, mag‘lubiyat +{REWARD.loss}.</li>
+          <li>Partiya tahlili (qo‘shimcha) — {PRICE.aiAnalysis} tanga.</li>
+          <li>Turnirga kirish — {PRICE.tournament} tanga (PREMIUM bepul).</li>
+          <li>Arena o‘yini — {PRICE.arena} tanga (PREMIUM bepul).</li>
+          <li>Skinlar — skin narxi bo‘yicha tanga.</li>
         </ul>
       </div>
 
