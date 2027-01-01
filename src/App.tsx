@@ -158,6 +158,8 @@ export default function App() {
     if (typeof tg.ready === 'function') tg.ready();
     if (typeof tg.expand === 'function') tg.expand();
     if (version >= 7.7 && typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
+    const platform = String(tg.platform ?? '').toLowerCase();
+    const phonePlatform = platform === 'android' || platform === 'ios' || platform === '';
     // Telegram «Назад» tugmasi: barcha bo‘limlarda ko‘rinadi va orqaga qaytaradi.
     try {
       if (version >= 6.1 && tg.BackButton) {
@@ -175,8 +177,10 @@ export default function App() {
             }
             return;
           }
-          // Bosh sahifada «Назад» ilovani yopadi.
-          try { if (typeof tg.close === 'function') tg.close(); } catch { /* */ }
+          // Bosh sahifa: telefonda «Назад» ilovani yopadi, kompyuterda «O‘yin»ni yopmaydi.
+          if (phonePlatform) {
+            try { if (typeof tg.close === 'function') tg.close(); } catch { /* */ }
+          }
         };
         if (typeof tg.BackButton.onClick === 'function') tg.BackButton.onClick(goBack);
         if (typeof tg.BackButton.show === 'function') tg.BackButton.show();
@@ -187,7 +191,6 @@ export default function App() {
     // To‘liq ekran: Telegram yuqorida o‘z «Закрыть» tugmasini ko‘rsatadi.
     // Panel ostiga tugmalar kirmasin — CSS `--tg-content-safe-area-inset-top`
     // ni hisobga oladi (styles.css: --safe-top).
-    const platform = String(tg.platform ?? '').toLowerCase();
     const isMobile = platform === 'android' || platform === 'ios' || platform === '';
     const goFullscreen = () => {
       try {

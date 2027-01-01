@@ -153,6 +153,7 @@ export interface ArenaBadge {
 
 /** Joriy yoki eng yaqin turnir, Oylik turnir + foydalanuvchi nishonlari. */
 export async function fetchArena(): Promise<{
+  ok: boolean;
   tournament: ArenaInfo | null;
   monthly: ArenaInfo | null;
   upcoming: ArenaInfo[];
@@ -165,8 +166,9 @@ export async function fetchArena(): Promise<{
     upcoming?: ArenaInfo[];
     badges?: ArenaBadge[];
   }>('/api/tournament', { action: 'info' });
-  if (!data?.ok) return { tournament: null, monthly: null, upcoming: [], badges: [] };
+  if (!data?.ok) return { ok: false, tournament: null, monthly: null, upcoming: [], badges: [] };
   return {
+    ok: true,
     tournament: data.tournament ?? null,
     monthly: data.monthly ?? null,
     upcoming: Array.isArray(data.upcoming) ? data.upcoming : [],
@@ -206,7 +208,7 @@ export interface ArenaResult {
 }
 
 /** Oxirgi 72 soatda tugagan Kunlik, Haftalik va Oylik turnirlar. */
-export async function fetchRecentResults(): Promise<ArenaResult[]> {
+export async function fetchRecentResults(): Promise<{ ok: boolean; results: ArenaResult[] }> {
   const data = await post<{ ok?: boolean; results?: ArenaResult[] }>('/api/tournament', { action: 'results' });
-  return data?.ok && Array.isArray(data.results) ? data.results : [];
+  return { ok: Boolean(data?.ok), results: data?.ok && Array.isArray(data.results) ? data.results : [] };
 }

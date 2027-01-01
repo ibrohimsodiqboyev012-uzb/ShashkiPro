@@ -564,9 +564,13 @@ export function puzzleAnswer(puzzle) {
 
 /** Masala variantlari: 1 to'g'ri + 3 chalg'ituvchi. */
 export function puzzlePoll(puzzle) {
+  // Asosiy manba — masalaning o'z variantlari (_puzzles.js).
+  if (Array.isArray(puzzle?.options) && puzzle.options.length >= 2) {
+    const correct = puzzle.options.findIndex((o) => o.ok);
+    if (correct >= 0) return { options: puzzle.options.map((o) => o.move), correct };
+  }
   const saved = PUZZLE_POLLS[puzzle.id];
   if (saved && saved.options.length >= 2) return saved;
-  // Zaxira: eski A/B/C variantlari.
   return { options: puzzle.options.map((o) => o.move), correct: puzzle.options.findIndex((o) => o.ok) };
 }
 

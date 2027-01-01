@@ -120,31 +120,36 @@ export function Import({ meta, games }: Props) {
   };
 
   return (
-    <div className="import">
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h3>Yangi PDN kitob/baza yuklash</h3>
-        <p className="small muted" style={{ marginTop: 0 }}>
-          .pdn faylni tanlang — dastur har bir yurishni rus shashkasi qoidalari bo‘yicha tekshiradi, partiyalarni
-          darslarga, ko‘p toshli zarbalarni esa masalalarga aylantiradi.
-        </p>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => inputRef.current?.click()}
-        >
-          PDN yuklash
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".pdn,.txt,text/plain"
-          style={{ display: 'none' }}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void handleFile(file);
-            if (inputRef.current) inputRef.current.value = '';
-          }}
-        />
+    <div className={`import${data ? ' has-data' : ''}`}>
+      <div className="card import-upload" style={{ marginBottom: 16 }}>
+        <div className="import-upload-row">
+          <h3>Yangi PDN kitob/baza yuklash</h3>
+          <p
+            className="small muted import-upload-desc"
+            title=".pdn faylni tanlang — dastur har bir yurishni rus shashkasi qoidalari bo‘yicha tekshiradi, partiyalarni darslarga, ko‘p toshli zarbalarni esa masalalarga aylantiradi."
+          >
+            .pdn faylni tanlang — dastur har bir yurishni rus shashkasi qoidalari bo‘yicha tekshiradi, partiyalarni
+            darslarga, ko‘p toshli zarbalarni esa masalalarga aylantiradi.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => inputRef.current?.click()}
+          >
+            PDN yuklash
+          </button>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".pdn,.txt,text/plain"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleFile(file);
+              if (inputRef.current) inputRef.current.value = '';
+            }}
+          />
+        </div>
         {error ? <div className="feedback bad" style={{ marginTop: 12 }}>{error}</div> : null}
         {data ? (
           <div className="kv" style={{ marginTop: 14 }}>
@@ -169,7 +174,7 @@ export function Import({ meta, games }: Props) {
       </div>
 
       {data && lesson ? (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card import-lessons" style={{ marginBottom: 16 }}>
           <div className="spread">
             <h3 style={{ margin: 0 }}>Yuklangan darslar</h3>
             <span className="chip">{data.lessons.length} ta</span>
@@ -180,6 +185,7 @@ export function Import({ meta, games }: Props) {
                 <button
                   key={l.id}
                   className={`item ${i === selected ? 'active' : ''}`}
+                  title={lessonTitle(l, i)}
                   onClick={() => {
                     setSelected(i);
                     setPly(0);

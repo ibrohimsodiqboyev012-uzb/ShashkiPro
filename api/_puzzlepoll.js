@@ -1,372 +1,372 @@
 /**
  * Quiz variantlari (avtomatik yaratilgan).
  *
- * Manba: `bun scripts/gen-puzzle-assets.ts`. Har masalada 1 to'g'ri va
- * 3 chalg'ituvchi bor; hammasi bitta yurish va o'sha taxtadagi donalarga tegishli.
+ * Manba: `bun scripts/gen-daily-pool.ts` / `bun scripts/gen-puzzle-assets.ts`.
+ * Har masalada 1 to'g'ri va 3 chalg'ituvchi bor.
  *
  * @typedef {{ options: string[], correct: number }} PuzzlePoll
  */
 
 /** @type {Record<string, PuzzlePoll>} */
 export const PUZZLE_POLLS = {
-  q01: { correct: 3, options: [
+  q01: { correct: 1, options: [
     "h2-g3",
-    "c3-d4",
-    "a3-b4",
     "d2-e3",
+    "a3-b4",
+    "c3-d4",
   ] },
   q02: { correct: 3, options: [
     "e1-f2",
     "d2-c3",
-    "e3-d4",
+    "f4-g5",
     "h2-g3",
   ] },
-  q03: { correct: 3, options: [
-    "a3-b4",
-    "c3-d4",
-    "e1-f2",
+  q03: { correct: 0, options: [
     "f4-e5",
+    "e3-d4",
+    "h4-g5",
+    "f4-g5",
   ] },
-  q04: { correct: 3, options: [
-    "c1-d2",
+  q04: { correct: 2, options: [
     "f2-g3",
-    "c1-b2",
+    "e3-d4",
     "e1-d2",
-  ] },
-  q05: { correct: 3, options: [
     "c1-d2",
-    "c1-b2",
-    "e1-d2",
+  ] },
+  q05: { correct: 0, options: [
     "c3-b4",
+    "c1-b2",
+    "e3-d4",
+    "c3-d4",
   ] },
   q06: { correct: 3, options: [
     "c3-d4",
-    "b4-a5",
-    "e1-d2",
+    "f4-e5",
+    "h4-g5",
     "f4-g5",
   ] },
-  q07: { correct: 3, options: [
-    "c1-d2",
-    "e1-f2",
-    "c1-b2",
+  q07: { correct: 2, options: [
+    "e3-f4",
+    "c3-d4",
     "g3-f4",
+    "e1-f2",
   ] },
-  q08: { correct: 3, options: [
+  q08: { correct: 1, options: [
     "e1-d2",
-    "a3-b4",
-    "h2-g3",
     "f2-g3",
+    "h2-g3",
+    "e3-d4",
   ] },
-  q09: { correct: 3, options: [
-    "d2-e3",
+  q09: { correct: 0, options: [
+    "c3-d4",
     "f2-e3",
-    "g1-h2",
-    "c3-d4",
-  ] },
-  q10: { correct: 3, options: [
-    "c1-b2",
     "d2-e3",
-    "a1-b2",
+    "b4-c5",
+  ] },
+  q10: { correct: 1, options: [
+    "d2-e3",
     "c3-d4",
+    "a3-b4",
+    "c3-b4",
   ] },
   q11: { correct: 3, options: [
+    "f4-e5",
     "d2-e3",
-    "f4-g5",
     "d4-e5",
     "c3-b4",
   ] },
-  q12: { correct: 3, options: [
-    "g1-h2",
-    "b2-c3",
+  q12: { correct: 2, options: [
+    "e3-d4",
     "e1-d2",
     "f2-g3",
+    "g1-h2",
   ] },
   q13: { correct: 3, options: [
-    "c1-d2",
+    "e3-d4",
     "e1-d2",
-    "b2-c3",
+    "h2-g3",
     "f2-g3",
   ] },
-  q14: { correct: 3, options: [
-    "e1-f2",
-    "g1-f2",
-    "e1-d2",
+  q14: { correct: 0, options: [
     "e3-f4",
+    "e1-f2",
+    "c3-d4",
+    "e3-d4",
   ] },
-  q15: { correct: 3, options: [
-    "b2-c3",
+  q15: { correct: 2, options: [
     "f2-e3",
     "d2-e3",
     "d2-c3",
-  ] },
-  q16: { correct: 3, options: [
-    "e1-d2",
     "b2-c3",
-    "g1-h2",
+  ] },
+  q16: { correct: 1, options: [
+    "e1-d2",
     "f2-g3",
+    "g1-h2",
+    "e3-d4",
   ] },
   q17: { correct: 3, options: [
-    "b2-c3",
-    "b2-a3",
+    "h2-g3",
     "e1-d2",
+    "e3-d4",
     "f2-g3",
   ] },
-  q18: { correct: 3, options: [
-    "c1-b2",
-    "e1-d2",
-    "c1-d2",
+  q18: { correct: 2, options: [
+    "c3-b4",
+    "a3-b4",
     "c5-b6",
+    "c5-d6",
   ] },
-  q19: { correct: 3, options: [
-    "d2-e3",
+  q19: { correct: 1, options: [
     "c3-d4",
-    "c1-b2",
     "g1-f2",
+    "d2-e3",
+    "c1-b2",
   ] },
-  q20: { correct: 3, options: [
+  q20: { correct: 0, options: [
+    "g3-f4",
     "d2-c3",
     "e3-f4",
-    "e3-d4",
-    "g3-f4",
+    "b4-c5",
   ] },
-  q21: { correct: 3, options: [
+  q21: { correct: 2, options: [
+    "b4-c5",
     "b2-a3",
-    "f2-g3",
-    "d2-e3",
     "a5-b6",
+    "d2-e3",
   ] },
-  q22: { correct: 3, options: [
-    "a1-b2",
-    "e3-d4",
-    "e3-f4",
+  q22: { correct: 0, options: [
     "c3-d4",
-  ] },
-  q23: { correct: 3, options: [
     "a1-b2",
-    "f2-g3",
-    "h2-g3",
+    "g3-f4",
+    "e3-d4",
+  ] },
+  q23: { correct: 1, options: [
+    "c3-b4",
     "a3-b4",
+    "a1-b2",
+    "e3-f4",
   ] },
   q24: { correct: 3, options: [
-    "c3-d4",
-    "g3-h4",
+    "e5-f6",
     "g3-f4",
+    "g5-h6",
     "g5-f6",
   ] },
-  q25: { correct: 3, options: [
-    "g3-h4",
-    "g3-f4",
+  q25: { correct: 2, options: [
     "b4-a5",
+    "d4-c5",
     "b4-c5",
+    "e5-d6",
   ] },
   q26: { correct: 3, options: [
-    "d4-e5",
     "c5-b6",
+    "d4-e5",
     "g3-f4",
     "g3-h4",
   ] },
-  q27: { correct: 3, options: [
-    "e1-f2",
-    "e3-d4",
-    "e3-f4",
+  q27: { correct: 0, options: [
     "e1-d2",
-  ] },
-  q28: { correct: 3, options: [
+    "e3-d4",
+    "g3-f4",
     "e1-f2",
-    "b2-c3",
+  ] },
+  q28: { correct: 1, options: [
     "e1-d2",
     "b2-a3",
+    "b4-c5",
+    "b2-c3",
   ] },
-  q29: { correct: 3, options: [
-    "c1-d2",
-    "e1-d2",
-    "c1-b2",
+  q29: { correct: 0, options: [
     "a3-b4",
-  ] },
-  q30: { correct: 3, options: [
-    "g1-f2",
-    "c3-b4",
-    "e3-f4",
-    "g1-h2",
-  ] },
-  q31: { correct: 3, options: [
     "e1-d2",
     "f2-g3",
-    "h2-g3",
+    "c1-b2",
+  ] },
+  q30: { correct: 1, options: [
+    "g1-f2",
+    "g1-h2",
+    "g3-f4",
+    "e3-f4",
+  ] },
+  q31: { correct: 2, options: [
+    "e1-d2",
+    "a3-b4",
     "a1-b2",
+    "a5-b6",
   ] },
   q32: { correct: 3, options: [
-    "a1-b2",
-    "c1-b2",
-    "g1-h2",
+    "f2-g3",
+    "c3-d4",
+    "e3-f4",
     "e3-d4",
   ] },
-  q33: { correct: 3, options: [
-    "d2-c3",
+  q33: { correct: 1, options: [
     "f4-g5",
-    "h4-g5",
     "f4-e5",
+    "h4-g5",
+    "d2-c3",
   ] },
-  q34: { correct: 3, options: [
-    "c1-b2",
-    "c3-d4",
-    "e1-f2",
+  q34: { correct: 0, options: [
     "b4-c5",
+    "f4-e5",
+    "c3-d4",
+    "e3-d4",
   ] },
   q35: { correct: 3, options: [
-    "b2-c3",
-    "d2-c3",
+    "h4-g5",
     "f4-g5",
+    "d2-c3",
     "f4-e5",
   ] },
-  q36: { correct: 3, options: [
-    "c1-d2",
-    "c1-b2",
-    "c3-d4",
+  q36: { correct: 2, options: [
+    "f4-g5",
+    "h4-g5",
     "h6-g7",
+    "e3-d4",
   ] },
-  q37: { correct: 3, options: [
-    "d2-c3",
-    "f2-g3",
-    "g1-h2",
+  q37: { correct: 0, options: [
     "a3-b4",
+    "f4-e5",
+    "d2-c3",
+    "e3-d4",
   ] },
-  q38: { correct: 3, options: [
-    "e1-f2",
+  q38: { correct: 2, options: [
+    "b2-a3",
     "c5-d6",
-    "b2-a3",
     "g3-f4",
-  ] },
-  q39: { correct: 3, options: [
     "e1-f2",
-    "b2-a3",
-    "g1-f2",
+  ] },
+  q39: { correct: 1, options: [
+    "e1-f2",
     "g3-f4",
+    "c5-d6",
+    "g1-f2",
   ] },
   q40: { correct: 3, options: [
-    "b2-a3",
+    "a5-b6",
+    "f2-e3",
     "d2-e3",
-    "b2-c3",
     "f6-e7",
   ] },
-  q41: { correct: 3, options: [
-    "d2-c3",
+  q41: { correct: 1, options: [
+    "f4-e5",
+    "d4-e5",
     "d4-c5",
     "d2-e3",
-    "d4-e5",
   ] },
   q42: { correct: 3, options: [
-    "a1-b2",
+    "f4-g5",
+    "h6-g7",
     "c3-d4",
-    "a3-b4",
     "h4-g5",
   ] },
-  q43: { correct: 3, options: [
-    "f2-e3",
-    "c3-b4",
-    "a3-b4",
+  q43: { correct: 0, options: [
     "d2-e3",
+    "f2-e3",
+    "a3-b4",
+    "c3-b4",
   ] },
-  q44: { correct: 3, options: [
-    "a1-b2",
-    "h2-g3",
+  q44: { correct: 2, options: [
+    "c5-b6",
     "g1-f2",
     "c1-b2",
+    "a1-b2",
   ] },
-  q45: { correct: 3, options: [
-    "g3-f4",
+  q45: { correct: 1, options: [
     "h4-g5",
-    "e1-d2",
     "e1-f2",
+    "e1-d2",
+    "g3-f4",
   ] },
-  q46: { correct: 3, options: [
-    "f2-e3",
-    "a3-b4",
+  q46: { correct: 2, options: [
     "d2-e3",
+    "d4-e5",
     "f2-g3",
+    "f2-e3",
   ] },
-  q47: { correct: 3, options: [
-    "d2-c3",
-    "f4-e5",
-    "f4-g5",
+  q47: { correct: 0, options: [
     "e3-d4",
+    "f4-e5",
+    "d2-c3",
+    "h4-g5",
   ] },
   q48: { correct: 3, options: [
-    "c1-d2",
-    "e1-d2",
-    "g1-h2",
+    "f2-g3",
+    "f4-e5",
+    "h4-g5",
     "f4-g5",
   ] },
-  q49: { correct: 3, options: [
+  q49: { correct: 1, options: [
     "c1-d2",
-    "g1-h2",
-    "b2-a3",
     "c3-b4",
+    "d4-e5",
+    "b2-a3",
   ] },
-  q50: { correct: 3, options: [
+  q50: { correct: 0, options: [
+    "d2-e3",
+    "c3-b4",
     "b2-a3",
     "f2-e3",
-    "c3-b4",
-    "d2-e3",
   ] },
   q51: { correct: 3, options: [
-    "c1-b2",
-    "g1-h2",
+    "e3-d4",
     "c1-d2",
+    "g1-h2",
     "e1-d2",
   ] },
-  q52: { correct: 3, options: [
+  q52: { correct: 2, options: [
     "g1-h2",
     "e3-d4",
-    "c1-b2",
     "d2-c3",
+    "c1-b2",
   ] },
-  q53: { correct: 3, options: [
-    "f2-g3",
-    "f2-e3",
+  q53: { correct: 1, options: [
     "h2-g3",
     "d6-c7",
+    "f2-e3",
+    "b6-c7",
   ] },
-  q54: { correct: 3, options: [
-    "g1-f2",
+  q54: { correct: 2, options: [
     "d2-c3",
-    "e1-f2",
+    "d4-c5",
     "d4-e5",
+    "e1-f2",
   ] },
-  q55: { correct: 3, options: [
-    "c1-d2",
-    "c1-b2",
-    "e1-d2",
+  q55: { correct: 0, options: [
     "e3-d4",
+    "e1-d2",
+    "c3-d4",
+    "f2-g3",
   ] },
   q56: { correct: 3, options: [
-    "d2-c3",
-    "d2-e3",
+    "f2-e3",
     "c1-b2",
+    "d2-c3",
     "d4-c5",
   ] },
-  q57: { correct: 3, options: [
-    "a1-b2",
-    "c3-d4",
-    "c3-b4",
+  q57: { correct: 1, options: [
+    "e3-d4",
     "a3-b4",
+    "c3-b4",
+    "a1-b2",
   ] },
   q58: { correct: 3, options: [
     "e1-f2",
-    "a3-b4",
-    "e1-d2",
+    "g3-h4",
+    "e3-f4",
     "g3-f4",
   ] },
-  q59: { correct: 3, options: [
+  q59: { correct: 2, options: [
     "e1-f2",
-    "b2-c3",
-    "e1-d2",
+    "e5-f6",
     "g3-h4",
+    "g5-h6",
   ] },
-  q60: { correct: 3, options: [
-    "e3-d4",
-    "f4-e5",
-    "c1-b2",
+  q60: { correct: 0, options: [
     "d2-c3",
+    "c1-b2",
+    "f4-e5",
+    "e3-d4",
   ] },
 };

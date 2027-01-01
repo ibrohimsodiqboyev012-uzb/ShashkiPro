@@ -213,9 +213,9 @@ export function Puzzles({ counts }: { counts: number[] }) {
           </p>
         </div>
 
-        <div className="card">
-          <h3>Masala haqida</h3>
-          <p className="small muted" style={{ marginTop: 0, lineHeight: 1.6 }}>
+        <details className="card puzzle-about">
+          <summary>Masala haqida</summary>
+          <p className="small muted" style={{ marginTop: 10, lineHeight: 1.6 }}>
             Masala tinch yurish bilan boshlanadi: siz ataylab tosh qurbon qilasiz, raqib majburan
             urishga o‘tadi, so‘ng siz zanjirli zarb bilan javob berasiz. Har bir yurishingiz dvigatel
             bilan tekshirilgan: faqat bitta mutlaq to‘g‘ri yechim bor, boshqa yurishlar noto‘g‘ri.
@@ -232,7 +232,7 @@ export function Puzzles({ counts }: { counts: number[] }) {
               </div>
             </div>
           ) : null}
-        </div>
+        </details>
       </div>
     </div>
   );

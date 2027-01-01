@@ -38,6 +38,39 @@ function whenText(iso: string): string {
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 const MEDAL_NAMES = ['Oltin medal', 'Kumush medal', 'Bronza medal'];
+const CACHE_KEY = 'shashki.arena.cache.v1';
+
+interface ArenaCache {
+  info: ArenaInfo | null;
+  monthly: ArenaInfo | null;
+  upcoming: ArenaInfo[];
+  results: ArenaResult[];
+}
+
+function readArenaCache(): ArenaCache | null {
+  try {
+    const raw = window.localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<ArenaCache> | null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      info: parsed.info ?? null,
+      monthly: parsed.monthly ?? null,
+      upcoming: Array.isArray(parsed.upcoming) ? parsed.upcoming : [],
+      results: Array.isArray(parsed.results) ? parsed.results : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeArenaCache(cache: ArenaCache) {
+  try {
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    /* localStorage yo‘q bo‘lsa ham turnir ishlaydi */
+  }
+}
 
 /** Tugagan turnir Top-3 sovrini matni. */
 function prizeOf(result: ArenaResult, place: number): string {
@@ -59,21 +92,35 @@ function kindLabel(kind: string): string {
 /** "Hafta Chempioni Kubogi" — Arena turniri sahifasi. */
 export function Tournament({ onClose, onPlay, inline = false }: Props) {
   const wallet = useAccount();
-  const [info, setInfo] = useState<ArenaInfo | null>(null);
-  const [monthly, setMonthly] = useState<ArenaInfo | null>(null);
-  const [upcoming, setUpcoming] = useState<ArenaInfo[]>([]);
-  const [results, setResults] = useState<ArenaResult[]>([]);
+  const [cached] = useState<ArenaCache | null>(() => readArenaCache());
+  const [info, setInfo] = useState<ArenaInfo | null>(cached?.info ?? null);
+  const [monthly, setMonthly] = useState<ArenaInfo | null>(cached?.monthly ?? null);
+  const [upcoming, setUpcoming] = useState<ArenaInfo[]>(cached?.upcoming ?? []);
+  const [results, setResults] = useState<ArenaResult[]>(cached?.results ?? []);
   const [note, setNote] = useState<{ id: string; text: string; ok?: boolean } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
   const [tick, setTick] = useState(Date.now());
 
   const load = useCallback(async () => {
     const [data, recent] = await Promise.all([fetchArena(), fetchRecentResults()]);
-    setInfo(data.tournament);
-    setMonthly(data.monthly);
-    setUpcoming(data.upcoming);
-    setResults(recent);
+    if (data.ok) {
+      setInfo(data.tournament);
+      setMonthly(data.monthly);
+      setUpcoming(data.upcoming);
+      if (recent.ok) setResults(recent.results);
+      const previous = readArenaCache();
+      writeArenaCache({
+        info: data.tournament,
+        monthly: data.monthly,
+        upcoming: data.upcoming,
+        results: recent.ok ? recent.results : (previous?.results ?? []),
+      });
+    } else if (recent.ok) {
+      setResults(recent.results);
+      const previous = readArenaCache();
+      if (previous) writeArenaCache({ ...previous, results: recent.results });
+    }
     setLoading(false);
   }, []);
 

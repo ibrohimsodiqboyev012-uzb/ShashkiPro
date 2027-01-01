@@ -52,6 +52,81 @@ function firstStep(move: ReturnType<typeof legalMoves>[number]): string {
   return `${parts[0]}${sep}${parts[1]}`;
 }
 
+/** Barqaror PRNG: Math.imul ishlatiladi, son aniqligi yo'qolmaydi. */
+function hashSeed(text: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleMoves(options: string[], seedKey: string): string[] {
+  const out = [...options];
+  const rand = mulberry32(hashSeed(`${seedKey}:${out.join('|')}`));
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Chalg'ituvchilar: qonuniy, lekin to'g'ri yurishga yaqin va turli donalardan. */
+function pickWrongMoves(candidates: string[], correct: string): string[] {
+  const parse = (step: string) => {
+    const m = step.match(/^([a-h][1-8])([-:])([a-h][1-8])$/);
+    if (!m) return null;
+    return {
+      from: m[1],
+      to: m[3],
+      sep: m[2],
+      file: m[1].charCodeAt(0) - 97,
+      rank: Number(m[1][1]),
+      toFile: m[3].charCodeAt(0) - 97,
+      toRank: Number(m[3][1]),
+    };
+  };
+  const target = parse(correct);
+  if (!target) return candidates.slice(0, 3);
+  const scored = candidates.map((step, index) => {
+    const p = parse(step);
+    if (!p) return { step, index, score: 0, from: step, to: step };
+    let score = 0;
+    if (p.from === target.from) score += 45;
+    if (p.to === target.to) score += 30;
+    if (p.sep === target.sep) score += 8;
+    // To'g'ri yurish joylashgan hududga yaqin donalar ko'proq chalg'itadi.
+    const fromDist = Math.abs(p.file - target.file) + Math.abs(p.rank - target.rank);
+    const toDist = Math.abs(p.toFile - target.toFile) + Math.abs(p.toRank - target.toRank);
+    score += Math.max(0, 18 - fromDist * 2) + Math.max(0, 8 - toDist);
+    return { step, index, score, from: p.from, to: p.to };
+  });
+  scored.sort((a, b) => b.score - a.score || a.index - b.index);
+  const picked: typeof scored = [];
+  // Avval turli boshlang'ich kataklardan — bir xil yurishlar takrorlanmasin.
+  for (const item of scored) {
+    if (picked.length >= 3) break;
+    if (picked.some((p) => p.from === item.from)) continue;
+    picked.push(item);
+  }
+  for (const item of scored) {
+    if (picked.length >= 3) break;
+    if (!picked.includes(item)) picked.push(item);
+  }
+  return picked.map((item) => item.step);
+}
+
 function buildOptions(fen: string, best: string, seedKey: string) {
   const pos = parseFen(fen);
   const legal = legalMoves(pos);
@@ -100,15 +175,9 @@ function buildOptions(fen: string, best: string, seedKey: string) {
     }
   }
   if (wrong.length < 3) return null;
-  const options = [correct, ...wrong.slice(0, 3)];
-  let seed = 0;
-  const text = `${seedKey}${options.join('')}`;
-  for (const ch of text) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
-  for (let i = options.length - 1; i > 0; i -= 1) {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    const j = seed % (i + 1);
-    [options[i], options[j]] = [options[j], options[i]];
-  }
+  const picked = pickWrongMoves(wrong, correct);
+  if (picked.length < 3) return null;
+  const options = shuffleMoves([correct, ...picked], seedKey);
   return { options, correct: options.indexOf(correct) };
 }
 
@@ -120,7 +189,20 @@ for (const old of OLD_PUZZLES as BotPuzzle[]) {
   if (!/^q\d{2}$/.test(old.id)) continue;
   if (seenFens.has(old.fen)) continue;
   seenFens.add(old.fen);
-  puzzles.push(old);
+  const poll = buildOptions(old.fen, old.best, old.id);
+  if (poll) {
+    puzzles.push({
+      ...old,
+      options: poll.options.map((move, n) => ({ key: 'ABCD'[n], move, ok: n === poll.correct })),
+    });
+  } else {
+    const correctMove = old.options.find((o) => o.ok)?.move ?? old.best;
+    const moves = shuffleMoves(old.options.map((o) => o.move), `${old.id}:old`);
+    puzzles.push({
+      ...old,
+      options: moves.map((move, n) => ({ key: 'ABCD'[n], move, ok: move === correctMove })),
+    });
+  }
 }
 
 let skipped = 0;
@@ -143,6 +225,34 @@ for (const row of rows) {
     line: row.line.map(String),
     options: poll.options.map((move, n) => ({ key: 'ABCD'[n], move, ok: n === poll.correct })),
   });
+}
+
+/* To'g'ri javob o'rni: har to'rtlikda A/B/C/D aralashtiriladi, lekin
+   ketma-ket ikki masalada bir xil o'rin takrorlanmaydi. Shu sababli kunlik
+   masalalarda javob doim bitta variant bo'lib qolmaydi. */
+const targetOrder: number[] = [];
+for (let start = 0; start < puzzles.length; start += 4) {
+  const size = Math.min(4, puzzles.length - start);
+  const block = [0, 1, 2, 3].slice(0, size);
+  const rand = mulberry32(hashSeed(`block:${start}`));
+  for (let i = block.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [block[i], block[j]] = [block[j], block[i]];
+  }
+  if (targetOrder.length && block[0] === targetOrder[targetOrder.length - 1]) {
+    const swapAt = block.findIndex((v, idx) => idx > 0 && v !== targetOrder[targetOrder.length - 1]);
+    if (swapAt > 0) [block[0], block[swapAt]] = [block[swapAt], block[0]];
+  }
+  targetOrder.push(...block);
+}
+for (let i = 0; i < puzzles.length; i += 1) {
+  const puzzle = puzzles[i];
+  const current = puzzle.options.findIndex((o) => o.ok);
+  const target = targetOrder[i];
+  if (current < 0 || current === target) continue;
+  const options = [...puzzle.options];
+  [options[current], options[target]] = [options[target], options[current]];
+  puzzle.options = options.map((o, n) => ({ key: 'ABCD'[n], move: o.move, ok: n === target }));
 }
 
 const head = [
@@ -175,7 +285,32 @@ for (const p of puzzles) {
   head.push('  },');
 }
 head.push('];', '');
-if (!IMAGES_ONLY) writeFileSync(join(ROOT, 'api', '_puzzles.js'), head.join('\n'), 'utf8');
+if (!IMAGES_ONLY) {
+  writeFileSync(join(ROOT, 'api', '_puzzles.js'), head.join('\n'), 'utf8');
+  // q01..q60 uchun quiz variantlari ham _puzzles.js bilan bir xil bo'lsin.
+  const pollFile = [
+    '/**',
+    ' * Quiz variantlari (avtomatik yaratilgan).',
+    ' *',
+    " * Manba: `bun scripts/gen-daily-pool.ts` / `bun scripts/gen-puzzle-assets.ts`.",
+    " * Har masalada 1 to'g'ri va 3 chalg'ituvchi bor.",
+    ' *',
+    ' * @typedef {{ options: string[], correct: number }} PuzzlePoll',
+    ' */',
+    '',
+    '/** @type {Record<string, PuzzlePoll>} */',
+    'export const PUZZLE_POLLS = {',
+  ];
+  for (const p of puzzles) {
+    if (!/^q\d{2}$/.test(p.id)) continue;
+    const correct = p.options.findIndex((o) => o.ok);
+    pollFile.push(`  ${p.id}: { correct: ${Math.max(0, correct)}, options: [`);
+    for (const option of p.options) pollFile.push(`    ${JSON.stringify(option.move)},`);
+    pollFile.push('  ] },');
+  }
+  pollFile.push('};', '');
+  writeFileSync(join(ROOT, 'api', '_puzzlepoll.js'), pollFile.join('\n'), 'utf8');
+}
 
 console.log(`jami: ${puzzles.length} masala (o'tkazib yuborildi: ${skipped}) -> api/_puzzles.js`);
 

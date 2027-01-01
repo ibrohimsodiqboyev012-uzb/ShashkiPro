@@ -123,10 +123,78 @@ function firstStep(move: ReturnType<typeof legalMoves>[number]): string {
   return `${parts[0]}${sep}${parts[1]}`;
 }
 
+function hashSeed(text: string): number {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleMoves(options: string[], seedKey: string): string[] {
+  const out = [...options];
+  const rand = mulberry32(hashSeed(`${seedKey}:${out.join('|')}`));
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Chalg'ituvchilar: qonuniy, lekin to'g'ri yurishga yaqin va turli donalardan. */
+function pickWrongMoves(candidates: string[], correct: string): string[] {
+  const parse = (step: string) => {
+    const m = step.match(/^([a-h][1-8])([-:])([a-h][1-8])$/);
+    if (!m) return null;
+    return {
+      from: m[1], to: m[3], sep: m[2],
+      file: m[1].charCodeAt(0) - 97, rank: Number(m[1][1]),
+      toFile: m[3].charCodeAt(0) - 97, toRank: Number(m[3][1]),
+    };
+  };
+  const target = parse(correct);
+  if (!target) return candidates.slice(0, 3);
+  const scored = candidates.map((step, index) => {
+    const p = parse(step);
+    if (!p) return { step, index, score: 0, from: step, to: step };
+    let score = 0;
+    if (p.from === target.from) score += 45;
+    if (p.to === target.to) score += 30;
+    if (p.sep === target.sep) score += 8;
+    const fromDist = Math.abs(p.file - target.file) + Math.abs(p.rank - target.rank);
+    const toDist = Math.abs(p.toFile - target.toFile) + Math.abs(p.toRank - target.toRank);
+    score += Math.max(0, 18 - fromDist * 2) + Math.max(0, 8 - toDist);
+    return { step, index, score, from: p.from, to: p.to };
+  });
+  scored.sort((a, b) => b.score - a.score || a.index - b.index);
+  const picked: typeof scored = [];
+  for (const item of scored) {
+    if (picked.length >= 3) break;
+    if (picked.some((p) => p.from === item.from)) continue;
+    picked.push(item);
+  }
+  for (const item of scored) {
+    if (picked.length >= 3) break;
+    if (!picked.includes(item)) picked.push(item);
+  }
+  return picked.map((item) => item.step);
+}
+
 /**
  * Variantlar bir xil uzunlikda — bitta yurish. To'g'ri javob: yagona eng
  * kuchli yurishning birinchi qadami. Qolganlari shu taxtadagi boshqa qonuniy
- * tinch yurishlar.
+ * tinch yurishlar, imkon qadar to'g'ri yurishga yaqin va turli donalardan.
  */
 function buildPoll(pos: ReturnType<typeof parseFen>, move: ReturnType<typeof legalMoves>[number], seedKey: string) {
   const correct = firstStep(move);
@@ -137,16 +205,9 @@ function buildPoll(pos: ReturnType<typeof parseFen>, move: ReturnType<typeof leg
     wrong.push(step);
   }
   if (wrong.length < 3) return null;
-  const options = [correct, ...wrong.slice(0, 3)];
-  // Barqaror "aralashtirish": pozitsiya bo'yicha bir xil tartib.
-  let seed = 0;
-  const text = `${seedKey}${options.join('')}`;
-  for (const ch of text) seed = (seed * 31 + ch.charCodeAt(0)) % 2147483647;
-  for (let i = options.length - 1; i > 0; i -= 1) {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    const j = seed % (i + 1);
-    [options[i], options[j]] = [options[j], options[i]];
-  }
+  const picked = pickWrongMoves(wrong, correct);
+  if (picked.length < 3) return null;
+  const options = shuffleMoves([correct, ...picked], seedKey);
   return { options, correct: options.indexOf(correct) };
 }
 
