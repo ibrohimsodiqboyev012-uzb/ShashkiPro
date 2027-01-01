@@ -5257,82 +5257,18 @@ textarea:focus-visible {
   .tiny { font-size: 12px; }
 }
 
-/* =====================================================================
-   VAQTINCHALIK: kattaroq taxtalar + «Dizayn» 1/2 variantlari
-   ===================================================================== */
+/* Kattaroq taxtalar (2-variant dizayni) */
 
-.design-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.03);
-  flex: 0 0 auto;
-}
-
-.design-switch .design-label {
-  padding: 0 5px;
-  font-size: 11px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.design-switch button {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  padding: 4px 9px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-}
-
-.design-switch button.active {
-  background: rgba(232, 182, 90, 0.18);
-  color: var(--accent);
-}
-
-.topbar > .design-switch {
-  margin-left: auto;
-}
-
-.topbar > .design-switch + .wallet-box {
-  margin-left: 0;
-}
-
-.design-switch-mobile {
-  margin: 0 14px 10px;
-  width: fit-content;
-}
-
-/* --- Dizayn 1 (asosiy): barcha taxtalar sezilarli kattaroq --- */
-html[data-design='1'] .board-wrap {
-  max-width: 560px;
-}
 
 html[data-design='2'] .board-wrap {
   max-width: 720px;
 }
 
 @media (min-width: 901px) {
-  html[data-design='1'] .app.is-game {
-    --fit-board: min(94vw, calc(100dvh - 270px - var(--safe-top)));
-  }
   html[data-design='2'] .app.is-game {
     --fit-board: min(94vw, calc(100dvh - 270px - var(--safe-top)));
   }
 
-  html[data-design='1'] .board-stage .board-wrap {
-    width: var(--fit-board);
-    height: auto;
-    max-width: min(calc(100% - 56px), 72vh, 720px);
-    max-height: none;
-    flex: 0 1 auto;
-  }
   html[data-design='2'] .board-stage .board-wrap {
     width: var(--fit-board);
     height: auto;
@@ -5341,7 +5277,7 @@ html[data-design='2'] .board-wrap {
     flex: 0 1 auto;
   }
 
-  /* Dizayn 2: kengroq ish maydoni, ixchamroq yon panellar */
+  /* Kengroq ish maydoni, ixchamroq yon panellar */
   html[data-design='2'] .app {
     max-width: 1640px;
   }
@@ -5358,44 +5294,19 @@ html[data-design='2'] .board-wrap {
     grid-template-columns: minmax(0, 1fr) 240px;
   }
 
-  /* Dizayn 1: yon panellar biroz ixcham, taxtaga joy ochiladi */
-  html[data-design='1'] .library {
-    grid-template-columns: 280px minmax(0, 1fr);
-  }
-  html[data-design='1'] .game-viewer {
-    grid-template-columns: minmax(0, 1fr) 260px;
-  }
-  html[data-design='1'] .library .grid-2 {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  }
   html[data-design='2'] .library .grid-2 {
     grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
   }
 
   /* Kutubxona va Baza: taxta kvadrat bo‘lib, qolgan balandlikka sig‘adi.
      Tugmalar (yurish boshqaruvi) bilan birga ekranga to‘liq kiradi. */
-  html[data-design='1'] .library-main .board-wrap {
-    width: min(100%, calc(100dvh - 308px - var(--safe-top)), 640px);
-    max-width: 100%;
-    margin: 0 auto;
-  }
   html[data-design='2'] .library-main .board-wrap {
     width: min(100%, calc(100dvh - 308px - var(--safe-top)), 720px);
     max-width: 100%;
     margin: 0 auto;
   }
-  html[data-design='1'] .import .game-viewer .board-wrap {
-    width: min(100%, calc(100dvh - 500px - var(--safe-top)), 640px);
-    max-width: 100%;
-    margin: 0 auto;
-  }
   html[data-design='2'] .import .game-viewer .board-wrap {
     width: min(100%, calc(100dvh - 500px - var(--safe-top)), 720px);
-    max-width: 100%;
-    margin: 0 auto;
-  }
-  html[data-design='1'] .import .library .board-wrap {
-    width: min(100%, calc(100dvh - 260px - var(--safe-top)), 600px);
     max-width: 100%;
     margin: 0 auto;
   }
@@ -5406,12 +5317,6 @@ html[data-design='2'] .board-wrap {
   }
 
   /* Play / Puzzles / Erkin doska / TV / PVP / Kutubxona / Baza / Tarix */
-  html[data-design='1'] .stage-fixed .puzzle-wrap .board-wrap,
-  html[data-design='1'] .app.tab-free .board-wrap,
-  html[data-design='1'] .tv-watch .board-wrap,
-  html[data-design='1'] .pvp-game .board-wrap {
-    max-width: 560px;
-  }
   html[data-design='2'] .stage-fixed .puzzle-wrap .board-wrap,
   html[data-design='2'] .app.tab-free .board-wrap,
   html[data-design='2'] .tv-watch .board-wrap,
@@ -5419,20 +5324,11 @@ html[data-design='2'] .board-wrap {
     max-width: 720px;
   }
 
-  html[data-design='1'] .tv-watch {
-    max-width: 640px;
-  }
   html[data-design='2'] .tv-watch {
     max-width: 800px;
   }
 
   /* PVP jonli o‘yin: taxta ekran balandligini to‘liq ishlatadi */
-  html[data-design='1'] .pvp-live-board .board-wrap {
-    width: min(94vw, calc(100dvh - 140px));
-    height: auto;
-    max-width: 560px;
-    max-height: 100%;
-  }
   html[data-design='2'] .pvp-live-board .board-wrap {
     width: min(94vw, calc(100dvh - 120px));
     height: auto;
@@ -5441,26 +5337,14 @@ html[data-design='2'] .board-wrap {
   }
 
   /* Tarix / tahlil / Reels */
-  html[data-design='1'] .hist-board {
-    width: min(100%, 560px);
-  }
   html[data-design='2'] .hist-board {
     width: min(100%, 720px);
-  }
-  html[data-design='1'] .review-grid {
-    grid-template-columns: minmax(0, 1fr) 340px;
   }
   html[data-design='2'] .review-grid {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
-  html[data-design='1'] .reels-layout {
-    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
-  }
   html[data-design='2'] .reels-layout {
     grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
-  }
-  html[data-design='1'] .reels-board .board-wrap {
-    max-width: 560px;
   }
   html[data-design='2'] .reels-board .board-wrap {
     max-width: 720px;
@@ -5468,16 +5352,10 @@ html[data-design='2'] .board-wrap {
 }
 
 @media (max-width: 900px) {
-  html[data-design='1'] .app.is-game {
-    --fit-board: min(94vw, calc(100dvh - 368px - var(--safe-top) - var(--safe-bottom)));
-  }
   html[data-design='2'] .app.is-game {
     --fit-board: min(95vw, calc(100dvh - 368px - var(--safe-top) - var(--safe-bottom)));
   }
   /* Masalalarda sarlavha, «Yechim» qatori va pastki tugmalar ham hisobga olinadi. */
-  html[data-design='1'] .app.tab-puzzles {
-    --fit-board: min(94vw, calc(100dvh - 320px - var(--safe-top) - var(--safe-bottom)));
-  }
   html[data-design='2'] .app.tab-puzzles {
     --fit-board: min(95vw, calc(100dvh - 320px - var(--safe-top) - var(--safe-bottom)));
   }

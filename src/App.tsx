@@ -115,21 +115,6 @@ export default function App() {
   const [quickId, setQuickId] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [design, setDesign] = useState<'1' | '2'>(() => {
-    try {
-      return window.localStorage.getItem('shashki-design') === '2' ? '2' : '1';
-    } catch {
-      return '1';
-    }
-  });
-  useEffect(() => {
-    document.documentElement.dataset.design = design;
-    try {
-      window.localStorage.setItem('shashki-design', design);
-    } catch {
-      /* localStorage yo‘q bo‘lsa ham dizayn ishlaydi */
-    }
-  }, [design]);
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 900px)').matches : false,
   );
@@ -346,17 +331,6 @@ export default function App() {
             <h1 className="desktop-title">{mobileTitle}</h1>
           </div>
         )}
-        {!isMobile ? (
-          <div className="design-switch" role="group" aria-label="Dizayn">
-            <span className="design-label">Dizayn</span>
-            <button type="button" className={design === '1' ? 'active' : ''} onClick={() => setDesign('1')}>
-              1-variant
-            </button>
-            <button type="button" className={design === '2' ? 'active' : ''} onClick={() => setDesign('2')}>
-              2-variant
-            </button>
-          </div>
-        ) : null}
         {isMobile ? (
           <div className="hdr-actions">
           <button
@@ -703,15 +677,6 @@ export default function App() {
             <div className="more-sheet" role="dialog" aria-label="Yana">
               <div className="more-sheet-head">
                 <h3>Yana</h3>
-              </div>
-              <div className="design-switch design-switch-mobile" role="group" aria-label="Dizayn">
-                <span className="design-label">Dizayn</span>
-                <button type="button" className={design === '1' ? 'active' : ''} onClick={() => setDesign('1')}>
-                  1-variant
-                </button>
-                <button type="button" className={design === '2' ? 'active' : ''} onClick={() => setDesign('2')}>
-                  2-variant
-                </button>
               </div>
               <div className="more-grid">
                 {[
