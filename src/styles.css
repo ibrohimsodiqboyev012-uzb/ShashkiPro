@@ -955,6 +955,10 @@ input[type='search'] {
   align-items: start;
 }
 
+.debuts-picker {
+  display: none;
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -1032,10 +1036,11 @@ input[type='search'] {
   border-radius: 10px;
   padding: 10px 12px;
   display: grid;
-  grid-template-columns: 62px 1fr auto;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
   text-align: left;
+  min-width: 0;
 }
 
 .tree-moves button:hover {
@@ -1052,7 +1057,9 @@ input[type='search'] {
   height: 8px;
   border-radius: 999px;
   overflow: hidden;
-  width: 130px;
+  width: 100%;
+  max-width: 130px;
+  min-width: 0;
   background: #2b3548;
 }
 
@@ -1794,7 +1801,7 @@ body {
   width: 100%;
   max-width: 460px;
   margin: 0 auto;
-  padding: 0 12px 24px;
+  padding: 0 12px 100px;
   display: flex;
   flex-direction: column;
   background: #0b0f14;
@@ -2083,7 +2090,7 @@ html[data-device='desktop'] .app {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 292px 306px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 14px;
 }
 
@@ -2363,7 +2370,8 @@ html[data-device='desktop'] .app {
   margin-bottom: 10px;
 }
 
-.seg-3 button {
+.seg-3 button,
+.seg-4 button {
   flex: 1;
   justify-content: center;
   padding: 7px 4px;
@@ -2649,8 +2657,7 @@ html[data-device='desktop'] .app {
 
 .stage-fixed .puzzle-wrap > * {
   min-height: 0;
-  overflow: auto;
-  scrollbar-width: thin;
+  overflow: visible;
 }
 
 .stage-fixed .puzzle-wrap .board-col {
@@ -2872,6 +2879,9 @@ html[data-device='desktop'] .app {
   .app.tab-puzzles .stage-fixed {
     display: block;
     overflow: auto;
+  }
+  .app.tab-puzzles .stage-fixed .puzzle-wrap > * {
+    overflow: visible;
   }
   .app.tab-puzzles .stage-fixed .puzzle-wrap > * {
     overflow: visible;
@@ -4498,9 +4508,11 @@ html[data-skin='neon'] .piece-black .crown {
 }
 
 .app.tab-play .stage,
-.app.tab-puzzles .stage,
 .app.tab-tv .stage {
   overflow: hidden;
+}
+.app.tab-puzzles .stage {
+  overflow: auto;
 }
 
 /* Taxta o‘lchovi: barcha sahifalarda bir xil kvadrat. */
@@ -4549,8 +4561,11 @@ html[data-skin='neon'] .piece-black .crown {
   .app.tab-puzzles .stage-fixed {
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    overflow: auto;
     padding: 8px 10px 10px;
+  }
+  .app.tab-puzzles .stage-fixed .puzzle-wrap > * {
+    overflow: visible;
   }
 
   .app.tab-puzzles .puzzle-wrap {
@@ -4891,5 +4906,569 @@ button:not(.sq):not(:disabled):active {
 
   button:not(.sq):not(:disabled):active {
     transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------- mobile bottom nav (<=900px) */
+@media (max-width: 900px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+  .app {
+    overflow-x: hidden;
+    padding-bottom: 74px;
+  }
+  .app.is-game {
+    padding-bottom: 74px;
+  }
+  .topbar {
+    padding-top: env(safe-area-inset-top);
+  }
+  .mobile-title-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .mobile-title {
+    font-size: 18px;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-stats {
+    display: none;
+  }
+  .brand {
+    display: none;
+  }
+  .tiny {
+    font-size: 12px;
+  }
+  .small {
+    font-size: 14px;
+  }
+  .btn {
+    min-height: 44px;
+  }
+  .act {
+    min-height: 44px;
+  }
+  .stage {
+    overflow-x: hidden;
+  }
+  .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 55;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(16, 21, 29, 0.96), rgba(13, 17, 24, 0.98));
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(14px);
+  }
+  .bottom-nav button {
+    min-height: 44px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 2px;
+  }
+  .bottom-nav button svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .bottom-nav button.active {
+    color: #10141b;
+    background: linear-gradient(160deg, #f0cb8c, #d9a95f);
+  }
+  .more-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 58;
+    background: rgba(6, 9, 14, 0.6);
+  }
+  .more-sheet {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 74px;
+    z-index: 59;
+    padding: 12px;
+    border-radius: 14px;
+    background: #121721;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+  .more-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .import .kv {
+    gap: 6px;
+  }
+  .import .kv div {
+    padding: 6px 8px;
+  }
+  .import .kv b {
+    font-size: 16px;
+  }
+  .import .kv span {
+    font-size: 10.5px;
+  }
+  .debuts .library-side {
+    display: none;
+  }
+  .debuts-picker {
+    display: block;
+    margin-bottom: 12px;
+  }
+  .debuts-picker input,
+  .debuts-picker select {
+    width: 100%;
+    margin-bottom: 8px;
+  }
+  .more-sheet-head {
+    margin-bottom: 8px;
+  }
+  .more-sheet-head h3 {
+    font-size: 15px;
+    margin: 0;
+  }
+  .more-grid button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text);
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+}
+
+/* ---------------------------------------------------------------- account tabs */
+.acct-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.acct-tabs button {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.acct-tabs button.active {
+  color: #14181f;
+  background: var(--accent);
+  border-color: transparent;
+}
+.tourn-details {
+  margin-top: 8px;
+}
+.tourn-details summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.pvp-info summary {
+  cursor: pointer;
+  font-size: 16px;
+  color: var(--accent);
+  list-style: none;
+}
+.pvp-info p {
+  margin: 6px 0 0;
+}
+
+/* ---------------------------------------------------------------- library mobile */
+@media (max-width: 900px) {
+  .library {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library-side .list {
+    max-height: 150px;
+  }
+  .library-main .board-wrap,
+  .library-main .board-grid {
+    max-width: 100%;
+  }
+  .library-main .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------------------------------------------------------------- import mobile */
+@media (max-width: 900px) {
+  .library .list {
+    max-height: 180px;
+  }
+  .import select {
+    width: 100%;
+    max-width: 100%;
+    font-size: 13px;
+  }
+  .import .game-viewer {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------------------------------------------------------- desktop sidebar (>=901px) */
+@media (min-width: 901px) {
+  .desktop-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .desktop-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.1;
+  }
+  .side-nav {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(180deg, rgba(23, 30, 41, 0.92), rgba(16, 21, 29, 0.96));
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.3);
+    z-index: 30;
+    overflow: auto;
+  }
+  .side-nav-main,
+  .side-nav-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .side-nav-bottom {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .side-nav button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: 0.16s ease;
+    white-space: nowrap;
+  }
+  .side-nav button:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .side-nav button.active {
+    color: #10141b;
+    background: linear-gradient(160deg, #f0cb8c, #d9a95f);
+    box-shadow: 0 6px 16px rgba(230, 188, 120, 0.22);
+  }
+  .side-nav button svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex: 0 0 auto;
+  }
+  .topbar {
+    margin-left: 236px;
+    flex-wrap: nowrap;
+  }
+  .stage {
+    margin-left: 236px;
+  }
+  .topbar-stats {
+    display: none;
+  }
+  .brand,
+  .nav-scroll,
+  .hdr-actions,
+  .topbar-leading,
+  .menu-btn {
+    display: none;
+  }
+  .board-stage .board-wrap {
+    max-width: min(62vh, 640px);
+    max-height: min(62vh, 640px);
+  }
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent, #e8b65a);
+  outline-offset: 2px;
+}
+
+@media (min-width: 901px) {
+  .small { font-size: 14px; }
+  .tiny { font-size: 12px; }
+}
+
+/* =====================================================================
+   VAQTINCHALIK: kattaroq taxtalar + «Dizayn» 1/2 variantlari
+   ===================================================================== */
+
+.design-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  flex: 0 0 auto;
+}
+
+.design-switch .design-label {
+  padding: 0 5px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.design-switch button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.design-switch button.active {
+  background: rgba(232, 182, 90, 0.18);
+  color: var(--accent);
+}
+
+.topbar > .design-switch {
+  margin-left: auto;
+}
+
+.topbar > .design-switch + .wallet-box {
+  margin-left: 0;
+}
+
+.design-switch-mobile {
+  margin: 0 14px 10px;
+  width: fit-content;
+}
+
+/* --- Dizayn 1 (asosiy): barcha taxtalar sezilarli kattaroq --- */
+html[data-design='1'] .board-wrap {
+  max-width: 560px;
+}
+
+html[data-design='2'] .board-wrap {
+  max-width: 720px;
+}
+
+@media (min-width: 901px) {
+  html[data-design='1'] .app.is-game {
+    --fit-board: min(94vw, calc(100dvh - 250px - var(--safe-top)));
+  }
+  html[data-design='2'] .app.is-game {
+    --fit-board: min(94vw, calc(100dvh - 210px - var(--safe-top)));
+  }
+
+  html[data-design='1'] .board-stage .board-wrap {
+    width: var(--fit-board);
+    height: auto;
+    max-width: min(calc(100% - 56px), 72vh, 720px);
+    max-height: none;
+    flex: 0 1 auto;
+  }
+  html[data-design='2'] .board-stage .board-wrap {
+    width: var(--fit-board);
+    height: auto;
+    max-width: min(calc(100% - 56px), 82vh, 880px);
+    max-height: none;
+    flex: 0 1 auto;
+  }
+
+  /* Dizayn 2: kengroq ish maydoni, ixchamroq yon panellar */
+  html[data-design='2'] .app {
+    max-width: 1640px;
+  }
+  html[data-design='2'] .stage {
+    padding: 10px 14px 14px;
+  }
+  html[data-design='2'] .play3 {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  html[data-design='2'] .library {
+    grid-template-columns: 260px minmax(0, 1fr);
+  }
+  html[data-design='2'] .game-viewer {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+
+  /* Dizayn 1: yon panellar biroz ixcham, taxtaga joy ochiladi */
+  html[data-design='1'] .library {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+  html[data-design='1'] .game-viewer {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+  html[data-design='1'] .library .grid-2 {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+  html[data-design='2'] .library .grid-2 {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  }
+
+  /* Play / Puzzles / Erkin doska / TV / PVP / Kutubxona / Baza / Tarix */
+  html[data-design='1'] .stage-fixed .puzzle-wrap .board-wrap,
+  html[data-design='1'] .app.tab-free .board-wrap,
+  html[data-design='1'] .tv-watch .board-wrap,
+  html[data-design='1'] .pvp-game .board-wrap {
+    max-width: 560px;
+  }
+  html[data-design='2'] .stage-fixed .puzzle-wrap .board-wrap,
+  html[data-design='2'] .app.tab-free .board-wrap,
+  html[data-design='2'] .tv-watch .board-wrap,
+  html[data-design='2'] .pvp-game .board-wrap {
+    max-width: 720px;
+  }
+
+  html[data-design='1'] .tv-watch {
+    max-width: 640px;
+  }
+  html[data-design='2'] .tv-watch {
+    max-width: 800px;
+  }
+
+  /* PVP jonli o‘yin: taxta ekran balandligini to‘liq ishlatadi */
+  html[data-design='1'] .pvp-live-board .board-wrap {
+    width: min(94vw, calc(100dvh - 140px));
+    height: auto;
+    max-width: 560px;
+    max-height: 100%;
+  }
+  html[data-design='2'] .pvp-live-board .board-wrap {
+    width: min(94vw, calc(100dvh - 120px));
+    height: auto;
+    max-width: 720px;
+    max-height: 100%;
+  }
+
+  /* Tarix / tahlil / Reels */
+  html[data-design='1'] .hist-board {
+    width: min(100%, 560px);
+  }
+  html[data-design='2'] .hist-board {
+    width: min(100%, 720px);
+  }
+  html[data-design='1'] .review-grid {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  html[data-design='2'] .review-grid {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  html[data-design='1'] .reels-layout {
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+  }
+  html[data-design='2'] .reels-layout {
+    grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
+  }
+  html[data-design='1'] .reels-board .board-wrap {
+    max-width: 560px;
+  }
+  html[data-design='2'] .reels-board .board-wrap {
+    max-width: 720px;
+  }
+}
+
+@media (max-width: 900px) {
+  html[data-design='1'] .app.is-game {
+    --fit-board: min(94vw, calc(100dvh - 240px - var(--safe-top)));
+  }
+  html[data-design='2'] .app.is-game {
+    --fit-board: min(95vw, calc(100dvh - 210px - var(--safe-top)));
+  }
+
+  html[data-design] .board-wrap {
+    max-width: 100%;
+  }
+  html[data-design] .board-stage .board-wrap {
+    width: var(--fit-board);
+    max-width: 100%;
+    max-height: none;
+  }
+  html[data-design] .app.tab-play .board-wrap,
+  html[data-design] .app.tab-puzzles .board-wrap,
+  html[data-design] .app.tab-free .board-wrap,
+  html[data-design] .app.tab-tv .tv-watch .board-wrap {
+    width: var(--fit-board);
+    max-width: 100%;
+    max-height: none;
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+  html[data-design] .hist-board {
+    width: 100%;
+  }
+  html[data-design] .pvp-live-board .board-wrap {
+    width: var(--fit-board);
+    max-width: 100%;
+    max-height: 100%;
+  }
+  html[data-design] .reels-board .board-wrap {
+    max-width: 100%;
+  }
+  html[data-design] .library .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

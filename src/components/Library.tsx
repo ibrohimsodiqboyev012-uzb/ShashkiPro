@@ -92,7 +92,28 @@ function Debuts({ openings }: { openings: OpeningsData }) {
   const index = Math.min(ply, view.fens.length - 1);
 
   return (
-    <div className="library">
+    <div className="library debuts">
+      <div className="debuts-picker">
+        <input
+          type="search"
+          placeholder="Debyut qidirish…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          value={opening.id}
+          onChange={(e) => {
+            setId(e.target.value);
+            setPly(0);
+          }}
+        >
+          {filtered.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.uz}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="card library-side">
         <input
           type="search"
@@ -298,7 +319,7 @@ function Tactics({ tactics }: { tactics: Puzzle[] }) {
                 {p.theme} · {p.caps} tosh
               </span>
               <span className="sub">
-                {p.src.w} — {p.src.b} · +{(p.score / 100).toFixed(1)}
+                {p.src.w} — {p.src.b} · {p.score >= 5000 ? 'To‘liq yutish' : `+${(p.score / 100).toFixed(1)}`}
               </span>
             </button>
           ))}

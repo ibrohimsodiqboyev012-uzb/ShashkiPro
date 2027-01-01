@@ -114,6 +114,31 @@ export default function App() {
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [quickId, setQuickId] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [design, setDesign] = useState<'1' | '2'>(() => {
+    try {
+      return window.localStorage.getItem('shashki-design') === '2' ? '2' : '1';
+    } catch {
+      return '1';
+    }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.design = design;
+    try {
+      window.localStorage.setItem('shashki-design', design);
+    } catch {
+      /* localStorage yo‘q bo‘lsa ham dizayn ishlaydi */
+    }
+  }, [design]);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 900px)').matches : false,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 900px)');
+    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
   const arrowTimer = useRef<number | null>(null);
   // Telegram «Назад» tugmasi uchun joriy holat (stale closure oldini olish).
   const chatOpenRef = useRef(chatOpen);
@@ -275,49 +300,57 @@ export default function App() {
 
   const isGame = GAME_TABS.includes(tab);
 
+  const PAGE_TITLES: Record<string, string> = {
+    play: 'O\u2018yin',
+    pvp: 'PVP',
+    arena: 'Turnir',
+    tv: 'Jonli TV',
+    rating: 'Reyting',
+    free: 'Erkin doska',
+    puzzles: 'Masalalar',
+    library: 'Kutubxona',
+    data: 'Baza',
+  };
+  const PANEL_TITLES: Record<string, string> = {
+    profile: 'Profil',
+    premium: 'Premium',
+    shop: 'Do\u2018kon',
+    promo: 'Promokod',
+    feedback: 'Izoh',
+    admin: 'Sozlamalar',
+    history: 'Tarix',
+    combos: 'Kombinatsiyalar',
+    reels: 'Reels',
+    tournament: 'Turnir',
+    quick: 'Tahlil',
+  };
+  const mobileTitle = panel ? (PANEL_TITLES[panel] ?? 'Shashki Pro') : (PAGE_TITLES[tab] ?? 'Shashki Pro');
+
   return (
     <div className={`app tab-${tab}${isGame ? ' is-game' : ''}`}>
       <header className="topbar">
-        <div className="topbar-leading">
-          <button
-            type="button"
-            className="menu-btn"
-            onClick={() => setMenu((open) => !open)}
-            aria-label="Menyu"
-            aria-expanded={menu}
-          >
-            ☰
-          </button>
-          {account.pro ? <span className="pro-pill pro-pill-header">💎 PREMIUM</span> : null}
-        </div>
-        <div className="brand">
-          <div className="logo" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <circle cx="12" cy="8.4" r="4.2" />
-              <circle cx="12" cy="15.8" r="6" />
-              <path d="M6 21.6h12v1.6H6z" />
-            </svg>
+        {isMobile ? (
+          <div className="mobile-title-wrap">
+            <h1 className="mobile-title">{mobileTitle}</h1>
           </div>
-          <div className="brand-text">
-            <h1>Shashki Pro</h1>
-            <p>Rus shashkasi akademiyasi</p>
+        ) : (
+          <div className="desktop-title-wrap">
+            <h1 className="desktop-title">{mobileTitle}</h1>
           </div>
-        </div>
-
-        <div className="nav-scroll">
-          <nav className="seg nav-seg" aria-label="Bo‘limlar">
-            {TABS.map((t) => (
-              <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d={t.icon} />
-                </svg>
-                <span>{t.label}</span>
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        <div className="hdr-actions">
+        )}
+        {!isMobile ? (
+          <div className="design-switch" role="group" aria-label="Dizayn">
+            <span className="design-label">Dizayn</span>
+            <button type="button" className={design === '1' ? 'active' : ''} onClick={() => setDesign('1')}>
+              1-variant
+            </button>
+            <button type="button" className={design === '2' ? 'active' : ''} onClick={() => setDesign('2')}>
+              2-variant
+            </button>
+          </div>
+        ) : null}
+        {isMobile ? (
+          <div className="hdr-actions">
           <button
             className={`hbtn hbtn-live ${tab === 'tv' ? 'is-on' : ''}`}
             onClick={() => setTab('tv')}
@@ -340,7 +373,9 @@ export default function App() {
             </button>
           ) : null}
         </div>
+        ) : null}
 
+        {isMobile ? (
         <div className="topbar-stats">
           {stats.map((s) => (
             <div className="mini-stat" key={s.label}>
@@ -349,6 +384,7 @@ export default function App() {
             </div>
           ))}
         </div>
+        ) : null}
 
         {/* Balans: "56 [+]" — raqam chapda, yonida alohida "+" tugmasi. */}
         <div className="wallet-box">
@@ -451,6 +487,50 @@ export default function App() {
         </>
       ) : null}
 
+      {!isMobile ? (
+        <aside className="side-nav" aria-label="Bo‘limlar">
+          <nav className="side-nav-main">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                className={tab === t.id && !panel ? 'active' : ''}
+                onClick={() => {
+                  setTab(t.id);
+                  setPanel(null);
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={t.icon} />
+                </svg>
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="side-nav-bottom">
+            <button className={panel === 'profile' ? 'active' : ''} onClick={() => setPanel('profile')}>
+              👤 Profil
+            </button>
+            <button className={panel === 'shop' ? 'active' : ''} onClick={() => setPanel('shop')}>
+              🪙 Do‘kon
+            </button>
+            <button className={panel === 'premium' ? 'active' : ''} onClick={() => setPanel('premium')}>
+              💎 Premium
+            </button>
+            <button className={panel === 'promo' ? 'active' : ''} onClick={() => setPanel('promo')}>
+              🎁 Promokod
+            </button>
+            <button className={panel === 'feedback' ? 'active' : ''} onClick={() => setPanel('feedback')}>
+              💬 Izoh
+            </button>
+            {admin ? (
+              <button className={panel === 'admin' ? 'active' : ''} onClick={() => setPanel('admin')}>
+                ⚙️ Sozlamalar
+              </button>
+            ) : null}
+          </div>
+        </aside>
+      ) : null}
+
       <main
         className={
           tab === 'play' || tab === 'puzzles'
@@ -482,7 +562,7 @@ export default function App() {
 
         {tab === 'rating' ? <Rating /> : null}
 
-        {tab === 'tv' ? <Tv /> : null}
+        {tab === 'tv' ? <Tv onGoPvp={() => setTab('pvp')} /> : null}
 
         {tab === 'pvp' ? (
           <Pvp
@@ -511,8 +591,15 @@ export default function App() {
 
         {!data && !error && tab !== 'pvp' && tab !== 'tv' ? (
           <div className="card state-card">
+            <div className="logo" aria-hidden="true" style={{ margin: '0 auto 12px' }}>
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="8.4" r="4.2" />
+                <circle cx="12" cy="15.8" r="6" />
+                <path d="M6 21.6h12v1.6H6z" />
+              </svg>
+            </div>
             <div className="loader" aria-hidden="true" />
-            <p className="muted">Baza yuklanmoqda…</p>
+            <p className="muted">Yuklanmoqda...</p>
           </div>
         ) : null}
 
@@ -597,6 +684,85 @@ export default function App() {
           onArrow={showArrow}
           onClose={() => setChatOpen(false)}
         />
+      ) : null}
+
+      {isMobile ? (
+        <>
+          {moreOpen ? (
+            <div className="more-backdrop" onClick={() => setMoreOpen(false)} />
+          ) : null}
+          {moreOpen ? (
+            <div className="more-sheet" role="dialog" aria-label="Yana">
+              <div className="more-sheet-head">
+                <h3>Yana</h3>
+              </div>
+              <div className="design-switch design-switch-mobile" role="group" aria-label="Dizayn">
+                <span className="design-label">Dizayn</span>
+                <button type="button" className={design === '1' ? 'active' : ''} onClick={() => setDesign('1')}>
+                  1-variant
+                </button>
+                <button type="button" className={design === '2' ? 'active' : ''} onClick={() => setDesign('2')}>
+                  2-variant
+                </button>
+              </div>
+              <div className="more-grid">
+                {[
+                  { icon: '📊', label: 'Reyting', action: () => setTab('rating') },
+                  { icon: '♟', label: 'Erkin doska', action: () => setTab('free') },
+                  { icon: '📚', label: 'Kutubxona', action: () => setTab('library') },
+                  { icon: '🗄', label: 'Baza', action: () => setTab('data') },
+                  { icon: '📺', label: 'Jonli TV', action: () => setTab('tv') },
+                  { icon: '👤', label: 'Profil', action: () => setPanel('profile') },
+                  { icon: '🪙', label: 'Do‘kon', action: () => setPanel('shop') },
+                  { icon: '💎', label: 'Premium', action: () => setPanel('premium') },
+                  { icon: '🎁', label: 'Promokod', action: () => setPanel('promo') },
+                  { icon: '💬', label: 'Izoh', action: () => setPanel('feedback') },
+                  ...(admin ? [{ icon: '⚙️', label: 'Sozlamalar', action: () => setPanel('admin') }] : []),
+                ].map((item) => (
+                  <button
+                    key={item.label}
+                    onClick={() => {
+                      item.action();
+                      setMoreOpen(false);
+                    }}
+                  >
+                    <span className="more-icon" aria-hidden="true">{item.icon}</span>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <nav className="bottom-nav" aria-label="Asosiy menyu">
+            {[
+              { id: 'play', label: 'O‘yin', icon: 'M4 5h16v11H4zM9 20h6M12 16v4' },
+              { id: 'pvp', label: 'PVP', icon: 'M7 4l3 3-4 4-3-3zM17 4l3 3-4 4-3-3zM8 16h8v4H8zM12 11v5' },
+              { id: 'puzzles', label: 'Masalalar', icon: 'M12 3l2.6 6.2 6.4.5-4.9 4.2 1.5 6.3L12 16.9 6.4 20.2l1.5-6.3L3 9.7l6.4-.5z' },
+              { id: 'arena', label: 'Turnir', icon: 'M5 3h14v18l-7-4.5L5 21z' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                className={tab === item.id && !panel ? 'active' : ''}
+                onClick={() => {
+                  setTab(item.id as Tab);
+                  setPanel(null);
+                  setMoreOpen(false);
+                }}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={item.icon} />
+                </svg>
+                {item.label}
+              </button>
+            ))}
+            <button className={moreOpen ? 'active' : ''} onClick={() => setMoreOpen((v) => !v)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
+              </svg>
+              Yana
+            </button>
+          </nav>
+        </>
       ) : null}
     </div>
   );

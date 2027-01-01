@@ -163,26 +163,37 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
                     </div>
                   </div>
 
-                  <ul className="acct-rules arena-rules">
-                    <li>G‘alaba +3 ochko · durang +1 · mag‘lubiyat 0.</li>
-                    <li>Turnirga kirish: {PRICE.tournament} tanga · arena o‘yini: {PRICE.arena} tanga (PREMIUM bepul).</li>
-                    <li>Ketma-ket 2 g‘alabadan keyingi g‘alaba +4 (🔥 Olovli seriya).</li>
-                    {kind === 'daily' ? (
-                      <li>
-                        1-o‘rin +{coins[0] ?? 100} tanga, 2-o‘rin +{coins[1] ?? 50}, 3-o‘rin +{coins[2] ?? 25} tanga.
-                      </li>
-                    ) : kind === 'monthly' ? (
-                      <li>
-                        1-o‘rin +{coins[0] ?? 1000} tanga va 🥇 Oltin medal, 2-o‘rin +{coins[1] ?? 500} va 🥈 Kumush
-                        medal, 3-o‘rin +{coins[2] ?? 250} va 🥉 Bronza medal.
-                      </li>
-                    ) : (
-                      <li>
-                        1-o‘rin +{entry.prizeElo} ELO, 2-o‘rin +{Math.round(entry.prizeElo * 0.6)}, 3-o‘rin +
-                        {Math.round(entry.prizeElo * 0.4)} ELO va «👑 Hafta Chempioni» nishoni.
-                      </li>
-                    )}
-                  </ul>
+                  <p className="tiny" style={{ margin: '4px 0 8px' }}>
+                    Mukofot: {kind === 'daily'
+                      ? `+${coins[0] ?? 100} tanga (1-o‘rin)`
+                      : kind === 'monthly'
+                        ? `+${coins[0] ?? 1000} tanga + 🥇 (1-o‘rin)`
+                        : `+${entry.prizeElo} ELO (1-o‘rin)`}
+                  </p>
+
+                  <details className="tourn-details">
+                    <summary>Qoidalar</summary>
+                    <ul className="acct-rules arena-rules">
+                      <li>G‘alaba +3 ochko · durang +1 · mag‘lubiyat 0.</li>
+                      <li>Turnirga kirish: {PRICE.tournament} tanga · arena o‘yini: {PRICE.arena} tanga (PREMIUM bepul).</li>
+                      <li>Ketma-ket 2 g‘alabadan keyingi g‘alaba +4 (🔥 Olovli seriya).</li>
+                      {kind === 'daily' ? (
+                        <li>
+                          1-o‘rin +{coins[0] ?? 100} tanga, 2-o‘rin +{coins[1] ?? 50}, 3-o‘rin +{coins[2] ?? 25} tanga.
+                        </li>
+                      ) : kind === 'monthly' ? (
+                        <li>
+                          1-o‘rin +{coins[0] ?? 1000} tanga va 🥇 Oltin medal, 2-o‘rin +{coins[1] ?? 500} va 🥈 Kumush
+                          medal, 3-o‘rin +{coins[2] ?? 250} va 🥉 Bronza medal.
+                        </li>
+                      ) : (
+                        <li>
+                          1-o‘rin +{entry.prizeElo} ELO, 2-o‘rin +{Math.round(entry.prizeElo * 0.6)}, 3-o‘rin +
+                          {Math.round(entry.prizeElo * 0.4)} ELO va «👑 Hafta Chempioni» nishoni.
+                        </li>
+                      )}
+                    </ul>
+                  </details>
 
                   {entry.me ? (
                     <p className="tiny" style={{ margin: '0 0 8px' }}>
@@ -212,11 +223,9 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
                 </div>
 
                 {status !== 'upcoming' ? (
-                  <div className="card rating-list">
-                  <div className="rating-list-head">
-                    <b>Jonli jadval</b>
-                    <span className="tiny muted">{entry.standings.length} o‘yinchi</span>
-                  </div>
+                  <details className="tourn-details">
+                    <summary>Jonli jadval ({entry.standings.length})</summary>
+                    <div className="card rating-list" style={{ marginTop: 8 }}>
                   {entry.standings.length ? (
                     entry.standings.map((row, index) => (
                       <div key={row.pid} className={`rating-row${entry.me?.pid === row.pid ? ' is-me' : ''}`}>
@@ -238,6 +247,7 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
                     <p className="tiny muted">Hali hech kim o‘ynamadi. Birinchi bo‘ling!</p>
                   )}
                   </div>
+                  </details>
                 ) : null}
               </div>
             );

@@ -120,25 +120,31 @@ export function Import({ meta, games }: Props) {
   };
 
   return (
-    <div>
+    <div className="import">
       <div className="card" style={{ marginBottom: 16 }}>
         <h3>Yangi PDN kitob/baza yuklash</h3>
         <p className="small muted" style={{ marginTop: 0 }}>
           .pdn faylni tanlang — dastur har bir yurishni rus shashkasi qoidalari bo‘yicha tekshiradi, partiyalarni
           darslarga, ko‘p toshli zarbalarni esa masalalarga aylantiradi.
         </p>
-        <label className="drop" style={{ display: 'block' }}>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".pdn,.txt,text/plain"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void handleFile(file);
-            }}
-          />
-          Faylni tanlash yoki bu yerga tashlang
-        </label>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => inputRef.current?.click()}
+        >
+          PDN yuklash
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".pdn,.txt,text/plain"
+          style={{ display: 'none' }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void handleFile(file);
+            if (inputRef.current) inputRef.current.value = '';
+          }}
+        />
         {error ? <div className="feedback bad" style={{ marginTop: 12 }}>{error}</div> : null}
         {data ? (
           <div className="kv" style={{ marginTop: 14 }}>
@@ -180,7 +186,9 @@ export function Import({ meta, games }: Props) {
                   }}
                 >
                   <span className="title">
-                    {l.white} — {l.black}
+                    {l.white && l.black && l.white !== '?' && l.black !== '?'
+                      ? `${l.white} — ${l.black}`
+                      : l.event || `Dars #${i + 1}`}
                   </span>
                   <span className="sub">
                     {l.date} · {l.moves.length} yarim yurish
@@ -198,7 +206,10 @@ export function Import({ meta, games }: Props) {
                   ›
                 </button>
                 <span className="small muted">
-                  {lesson.white} — {lesson.black} · {lesson.event}
+                  {lesson.white && lesson.black && lesson.white !== '?' && lesson.black !== '?'
+                    ? `${lesson.white} — ${lesson.black}`
+                    : lesson.event || `Dars #${selected + 1}`}{' '}
+                  · {lesson.event}
                 </span>
               </div>
             </div>
@@ -209,7 +220,7 @@ export function Import({ meta, games }: Props) {
       <div className="card">
         <div className="spread">
           <h3 style={{ margin: 0 }}>O‘rnatilgan baza</h3>
-          <span className="chip">{meta.source}</span>
+          <span className="chip" title={meta.source} aria-label={`Manba: ${meta.source}`}>ⓘ</span>
         </div>
         <div className="kv" style={{ marginTop: 12 }}>
           <div>
@@ -230,7 +241,7 @@ export function Import({ meta, games }: Props) {
           </div>
           <div>
             <b>{meta.players.toLocaleString()}</b>
-            <span>shaxschi</span>
+            <span>o‘yinchi</span>
           </div>
         </div>
 
@@ -241,7 +252,10 @@ export function Import({ meta, games }: Props) {
               <select value={archiveIndex} onChange={(e) => { setArchiveIndex(Number(e.target.value)); setPly(0); }}>
                 {games.map((g, i) => (
                   <option key={g.id + i} value={i}>
-                    {g.w} — {g.b} ({g.d})
+                    {g.w && g.b && g.w !== '?' && g.b !== '?'
+                      ? `${g.w} — ${g.b}`
+                      : g.e || `Partiya #${i + 1}`}{' '}
+                    ({g.d})
                   </option>
                 ))}
               </select>

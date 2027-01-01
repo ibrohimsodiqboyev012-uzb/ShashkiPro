@@ -545,34 +545,18 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome, arenaMode =
   if (!room) {
     return (
       <div className="pvp-lobby">
-        <div className="card pvp-hero">
-          <h3>PVP — odam bilan o‘yin</h3>
-          <p className="small muted" style={{ margin: '6px 0 0' }}>
-            «Tez o‘yin» reytingi yaqin raqibni topadi. Kod bilan do‘stingizni ham chaqirsangiz bo‘ladi.
-          </p>
-          <p className="small muted" style={{ margin: '6px 0 0' }}>
-            Stavka: <b>{STAKE} tanga</b> · g‘olib {STAKE * 2} tanga va <b>+15 ELO</b> oladi, mag‘lub{' '}
-            <b>-15 ELO</b>. Durrangda stavka qaytadi.
-          </p>
-        </div>
-
         <div className="card">
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0 }}>Reyting</h3>
-            <span className="chip">ELO {wallet.elo}</span>
+          <div className="spread" style={{ alignItems: 'center', marginBottom: 8 }}>
+            <h3 style={{ margin: 0 }}>Tez o‘yin — ELO bo‘yicha raqib</h3>
+            <details className="pvp-info" style={{ margin: 0 }}>
+              <summary>ⓘ</summary>
+              <p className="small muted" style={{ margin: '6px 0 0' }}>
+                «Tez o‘yin» reytingi yaqin raqibni topadi. Stavka: <b>{STAKE} tanga</b> · g‘olib {STAKE * 2} tanga va{' '}
+                <b>+15 ELO</b>, mag‘lub <b>-15 ELO</b>. Durrangda stavka qaytadi. Raqib ELO farqi ±200 dan oshmaydi.
+              </p>
+            </details>
           </div>
-          <p className="small muted" style={{ margin: '6px 0 0' }}>
-            Raqib ELO farqi ±200 dan oshmaydigan xonadan olinadi. Har partiya: +15 / −15 ELO.
-          </p>
-          <button className="btn btn-mini" style={{ marginTop: 10 }} onClick={onHistory}>
-            📜 O‘yinlar tarixi
-          </button>
-          {note ? <span className="acct-msg bad">{note}</span> : null}
-        </div>
-
-        <div className="card">
-          <h3>Tez o‘yin — ELO bo‘yicha raqib</h3>
-          <label className="switch" style={{ marginBottom: 10 }}>
+          <label className="switch" style={{ marginBottom: 10, marginTop: 8 }}>
             <input type="checkbox" checked={variant === 'idf'} onChange={(e) => setVariant(e.target.checked ? 'idf' : 'standard')} />
             <span>🎲 Jerebyovka (IDF PRO)</span>
           </label>
@@ -585,6 +569,56 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome, arenaMode =
             ))}
           </div>
           {busy ? <span className="acct-msg muted">Raqib qidirilmoqda…</span> : null}
+        </div>
+
+        <div className="card">
+          <div className="spread" style={{ alignItems: 'center', marginBottom: 8 }}>
+            <h3 style={{ margin: 0 }}>👥 Do‘st bilan o‘ynash (shaxsiy xona)</h3>
+            <details className="pvp-info" style={{ margin: 0 }}>
+              <summary>ⓘ</summary>
+              <p className="small muted" style={{ margin: '6px 0 0' }}>
+                Kod bilan do‘stingizni chaqiring. Stavka: {STAKE} tanga · g‘olib {STAKE * 2} tanga.
+              </p>
+            </details>
+          </div>
+          <div className="row">
+            <label className="admin-field">
+              <span className="tiny muted">Daqiqa</span>
+              <input
+                className="acct-input"
+                inputMode="numeric"
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ''))}
+              />
+            </label>
+            <label className="admin-field">
+              <span className="tiny muted">Qo‘shimcha, sek</span>
+              <input
+                className="acct-input"
+                inputMode="numeric"
+                value={inc}
+                onChange={(e) => setInc(e.target.value.replace(/\D/g, ''))}
+              />
+            </label>
+          </div>
+          <button className="btn btn-primary" onClick={startCustom} disabled={busy} style={{ width: '100%', marginTop: 8 }}>
+            Xona yaratish: {minutes || 5}+{inc || 0}
+          </button>
+          <div className="row" style={{ marginTop: 10 }}>
+            <input
+              className="acct-input"
+              placeholder="XONA KODI"
+              value={joinCode}
+              maxLength={8}
+              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void join();
+              }}
+            />
+            <button className="btn" onClick={() => void join()} disabled={busy}>
+              Kirish
+            </button>
+          </div>
         </div>
 
         <div className="card">
@@ -626,45 +660,17 @@ export function Pvp({ initialRoom, onQuickReview, onHistory, onHome, arenaMode =
         </div>
 
         <div className="card">
-          <h3>👥 Do‘st bilan o‘ynash (shaxsiy xona)</h3>
-          <div className="row">
-            <label className="admin-field">
-              <span className="tiny muted">Daqiqa</span>
-              <input
-                className="acct-input"
-                inputMode="numeric"
-                value={minutes}
-                onChange={(e) => setMinutes(e.target.value.replace(/\D/g, ''))}
-              />
-            </label>
-            <label className="admin-field">
-              <span className="tiny muted">Qo‘shimcha, sek</span>
-              <input
-                className="acct-input"
-                inputMode="numeric"
-                value={inc}
-                onChange={(e) => setInc(e.target.value.replace(/\D/g, ''))}
-              />
-            </label>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <h3 style={{ margin: 0 }}>Reyting</h3>
+            <span className="chip">ELO {wallet.elo}</span>
           </div>
-          <button className="btn btn-primary" onClick={startCustom} disabled={busy} style={{ width: '100%', marginTop: 8 }}>
-            Xona yaratish: {minutes || 5}+{inc || 0}
+          <p className="small muted" style={{ margin: '6px 0 0' }}>
+            Raqib ELO farqi ±200 dan oshmaydigan xonadan olinadi. Har partiya: +15 / −15 ELO.
+          </p>
+          <button className="btn btn-mini" style={{ marginTop: 10 }} onClick={onHistory}>
+            📜 O‘yinlar tarixi
           </button>
-          <div className="row" style={{ marginTop: 10 }}>
-            <input
-              className="acct-input"
-              placeholder="XONA KODI"
-              value={joinCode}
-              maxLength={8}
-              onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void join();
-              }}
-            />
-            <button className="btn" onClick={() => void join()} disabled={busy}>
-              Kirish
-            </button>
-          </div>
+          {note ? <span className="acct-msg bad">{note}</span> : null}
         </div>
 
       </div>

@@ -56,7 +56,7 @@ const NOTE_WORD: Record<string, string> = {
   '??': 'Qo‘pol xato',
 };
 
-type AsideTab = 'settings' | 'analysis' | 'rules';
+type AsideTab = 'moves' | 'settings' | 'analysis' | 'rules';
 
 const ICONS = {
   new: 'M12 5v14M5 12h14',
@@ -102,7 +102,7 @@ export function Play({
   const [games, setGames] = useState<SavedGame[]>(() => loadGames());
   const [reviewId, setReviewId] = useState<string | null>(null);
   const [flipped, setFlipped] = useState(false);
-  const [aside, setAside] = useState<AsideTab>('settings');
+  const [aside, setAside] = useState<AsideTab>('moves');
   const [sheet, setSheet] = useState(false);
   const quiet = useRef(0);
   const noCapture = useRef(0);
@@ -483,70 +483,14 @@ export function Play({
         </div>
       </section>
 
-      {/* ------------------------------------------------------- notation */}
-      <section className="play-mid">
-        <div className="card panel-card">
-          <div className="panel-head">
-            <h3>Yurishlar</h3>
-            <span className="tiny muted">{history.length} ply</span>
-          </div>
-          {pairs.length === 0 ? (
-            <p className="small muted pad">Oq toshni bosing — o‘yin boshlanadi.</p>
-          ) : (
-            <div className="moves scroll-area" ref={movesRef}>
-              {pairs.map((p) => (
-                <MoveRow
-                  key={p.n}
-                  pair={p}
-                  lastIndex={history.length - 1}
-                  onJump={(idx) => gotoPly(idx + 1)}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="card panel-card note-panel">
-          <div className="panel-head">
-            <h3>Ustoz izohi</h3>
-            <span className={`dot ${coach ? 'on' : ''}`} />
-          </div>
-          <div className="scroll-area note-body">
-            {result ? <div className="result">{result}</div> : null}
-            {!premium ? (
-              <div className="tip soft">
-                <b>🔒 Ustoz izohi — PREMIUM tarifida</b>
-                <div className="small" style={{ marginTop: 6 }}>
-                  Bepul rejimda Ustoz xatoni ko‘rsatmaydi va AI Ustoz chati yopiq.
-                </div>
-                <button className="btn btn-primary btn-mini" style={{ marginTop: 8 }} onClick={() => onPremium?.()}>
-                  💎 PREMIUM sotib olish
-                </button>
-              </div>
-            ) : (
-              <>
-                {tip ? <div className="tip">{tip.text}</div> : null}
-                {!tip && !result && lastNote?.note ? (
-                  <div className="tip soft">
-                    <b className={NOTE_CLASS[lastNote.note] ?? ''}>{NOTE_WORD[lastNote.note] ?? lastNote.note}</b> —{' '}
-                    {lastNote.uci}
-                  </div>
-                ) : null}
-                {!tip && !result && !lastNote ? (
-                  <p className="small muted pad">
-                    Har yurishdan keyin Ustoz xatoni, eng kuchli davomni va kombinatsiyani shu yerda tushuntiradi.
-                  </p>
-                ) : null}
-              </>
-            )}
-          </div>
-        </div>
-      </section>
 
       {/* ---------------------------------------------------------- aside */}
       {sheet ? <div className="sheet-backdrop" onClick={() => setSheet(false)} /> : null}
       <aside className={`play-aside ${sheet ? 'open' : ''}`}>
-        <div className="seg seg-3 aside-seg">
+        <div className="seg seg-4 aside-seg">
+          <button className={aside === 'moves' ? 'active' : ''} onClick={() => setAside('moves')}>
+            Yurishlar
+          </button>
           <button className={aside === 'settings' ? 'active' : ''} onClick={() => setAside('settings')}>
             Sozlamalar
           </button>
@@ -559,6 +503,65 @@ export function Play({
         </div>
 
         <div className="scroll-area aside-body">
+          {aside === 'moves' ? (
+            <>
+              <div className="card panel-card">
+                <div className="panel-head">
+                  <h3>Yurishlar</h3>
+                  <span className="tiny muted">{history.length} ply</span>
+                </div>
+                {pairs.length === 0 ? (
+                  <p className="small muted pad">Oq toshni bosing — o‘yin boshlanadi.</p>
+                ) : (
+                  <div className="moves scroll-area" ref={movesRef}>
+                    {pairs.map((p) => (
+                      <MoveRow
+                        key={`aside-${p.n}`}
+                        pair={p}
+                        lastIndex={history.length - 1}
+                        onJump={(idx) => gotoPly(idx + 1)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="card panel-card note-panel">
+                <div className="panel-head">
+                  <h3>Ustoz izohi</h3>
+                  <span className={`dot ${coach ? 'on' : ''}`} />
+                </div>
+                <div className="scroll-area note-body">
+                  {result ? <div className="result">{result}</div> : null}
+                  {!premium ? (
+                    <div className="tip soft">
+                      <b>🔒 Ustoz izohi — PREMIUM tarifida</b>
+                      <div className="small" style={{ marginTop: 6 }}>
+                        Bepul rejimda Ustoz xatoni ko‘rsatmaydi va AI Ustoz chati yopiq.
+                      </div>
+                      <button className="btn btn-primary btn-mini" style={{ marginTop: 8 }} onClick={() => onPremium?.()}>
+                        💎 PREMIUM sotib olish
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      {tip ? <div className="tip">{tip.text}</div> : null}
+                      {!tip && !result && lastNote?.note ? (
+                        <div className="tip soft">
+                          <b className={NOTE_CLASS[lastNote.note] ?? ''}>{NOTE_WORD[lastNote.note] ?? lastNote.note}</b> —{' '}
+                          {lastNote.uci}
+                        </div>
+                      ) : null}
+                      {!tip && !result && !lastNote ? (
+                        <p className="small muted pad">
+                          Har yurishdan keyin Ustoz xatoni, eng kuchli davomni va kombinatsiyani shu yerda tushuntiradi.
+                        </p>
+                      ) : null}
+                    </>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : null}
           {aside === 'settings' ? (
             <>
               <div className="field">

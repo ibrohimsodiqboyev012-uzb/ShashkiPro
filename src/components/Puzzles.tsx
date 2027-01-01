@@ -135,9 +135,8 @@ export function Puzzles({ counts }: { counts: number[] }) {
               <div className="card" style={{ padding: 14 }}>
                 <div className="spread small muted">
                   <span>
-                    Manba: {puzzle.src.w} — {puzzle.src.b} ({puzzle.src.date})
+                    Manba: {puzzle.src.w} — {puzzle.src.b}{puzzle.src.date ? ` (${puzzle.src.date})` : ''}
                   </span>
-                  <span>{puzzle.src.event}</span>
                 </div>
               </div>
             }

@@ -79,10 +79,11 @@ async function call<T>(payload: Record<string, unknown>): Promise<T | null> {
   }
 }
 
-/** Jonli partiyalar ro'yxati (eng yuqori ELO birinchi). */
-export async function fetchLive(): Promise<TvGame[]> {
+/** Jonli partiyalar ro'yxati (eng yuqori ELO birinchi). Xato bo'lsa null qaytaradi. */
+export async function fetchLive(): Promise<TvGame[] | null> {
   const data = await call<{ games?: TvGame[] }>({ action: 'list' });
-  return data?.games ?? [];
+  if (!data) return null;
+  return data.games ?? [];
 }
 
 /** Bitta partiyani tomosha qilish. `since` — oxirgi ko'rilgan reaksiya vaqti. */

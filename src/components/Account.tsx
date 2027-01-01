@@ -22,6 +22,7 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
   const streak = useStreak();
   const skins = useSkins();
   const [skinNote, setSkinNote] = useState<string | null>(null);
+  const [acctTab, setAcctTab] = useState<'profile' | 'rewards' | 'skins' | 'referral'>('profile');
 
   useEffect(() => {
     void fetchArena().then((data) => setBadges(data.badges));
@@ -123,6 +124,19 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
         </div>
       </div>
 
+      <div className="acct-tabs">
+        {(['profile', 'rewards', 'skins', 'referral'] as const).map((id) => (
+          <button
+            key={id}
+            className={acctTab === id ? 'active' : ''}
+            onClick={() => setAcctTab(id)}
+          >
+            {id === 'profile' ? 'Profil' : id === 'rewards' ? 'Mukofotlar' : id === 'skins' ? 'Skinlar' : 'Do‘st taklifi'}
+          </button>
+        ))}
+      </div>
+
+      {acctTab === 'rewards' ? (
       <div className="acct-sec">
         <h4>🏅 Yutuqlar / Medallar</h4>
         {sortedBadges.length ? (
@@ -145,7 +159,9 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
           </p>
         )}
       </div>
+      ) : null}
 
+      {acctTab === 'profile' ? ( <>
       <div className="acct-sec">
         <h4>Viloyat / hudud</h4>
         <label className="admin-field">
@@ -175,7 +191,9 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
           📜 O‘yinlar tarixi
         </button>
       </div>
+      </> ) : null}
 
+      {acctTab === 'referral' ? (
       <div className="acct-sec">
         <h4>🎁 Do‘stni taklif qilish</h4>
         {refLink ? (
@@ -208,7 +226,9 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
           </p>
         )}
       </div>
+      ) : null}
 
+      {acctTab === 'rewards' ? ( <>
       <div className="acct-coins">
         <div>
           <span className="tiny">Tangalar</span>
@@ -243,7 +263,9 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
             : `Bugun hali yo‘q. Bitta o‘yin yoki masala — streak +1 va keyingi mukofot ${reward.day}-kunda ${reward.coins} tanga.`}
         </p>
       </div>
+      </> ) : null}
 
+      {acctTab === 'skins' ? (
       <div className="acct-sec">
         <h4>🎨 Taxta va donalar (skinlar)</h4>
         <div className="skin-grid">
@@ -288,7 +310,9 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
         </div>
         {skinNote ? <span className="acct-msg bad">{skinNote}</span> : null}
       </div>
+      ) : null}
 
+      {acctTab === 'profile' ? (
       <div className="acct-sec">
         <h4>Reyting (ELO)</h4>
         <ul className="acct-rules">
@@ -297,7 +321,9 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
           <li>G‘alaba ELO qo‘shadi, durang ozgina o‘zgartiradi, mag‘lubiyat kamaytiradi.</li>
         </ul>
       </div>
+      ) : null}
 
+      {acctTab === 'rewards' ? ( <>
       <div className="acct-sec">
         <h4>Tangalar: qanday yig‘iladi</h4>
         <ul className="acct-rules">
@@ -322,6 +348,7 @@ export function Account({ onClose, onPremium, onPromo, onHistory }: Props) {
           <li>Skinlar — skin narxi bo‘yicha tanga.</li>
         </ul>
       </div>
+      </> ) : null}
 
       <span className="tiny muted">
         Profil shu qurilmada saqlanadi. Telegram ichida ism botdan olinadi.
