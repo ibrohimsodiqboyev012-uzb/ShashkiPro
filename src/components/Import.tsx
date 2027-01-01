@@ -185,11 +185,7 @@ export function Import({ meta, games }: Props) {
                     setPly(0);
                   }}
                 >
-                  <span className="title">
-                    {l.white && l.black && l.white !== '?' && l.black !== '?'
-                      ? `${l.white} — ${l.black}`
-                      : l.event || `Dars #${i + 1}`}
-                  </span>
+                  <span className="title">{lessonTitle(l, i)}</span>
                   <span className="sub">
                     {l.date} · {l.moves.length} yarim yurish
                   </span>
@@ -206,10 +202,8 @@ export function Import({ meta, games }: Props) {
                   ›
                 </button>
                 <span className="small muted">
-                  {lesson.white && lesson.black && lesson.white !== '?' && lesson.black !== '?'
-                    ? `${lesson.white} — ${lesson.black}`
-                    : lesson.event || `Dars #${selected + 1}`}{' '}
-                  · {lesson.event}
+                  {lessonTitle(lesson, selected)}
+                  {lesson.event && lesson.event !== lessonTitle(lesson, selected) ? ` · ${lesson.event}` : ''}
                 </span>
               </div>
             </div>
@@ -283,6 +277,12 @@ export function Import({ meta, games }: Props) {
       </div>
     </div>
   );
+}
+
+function lessonTitle(lesson: Lesson, index: number): string {
+  return lesson.white && lesson.black && lesson.white !== '?' && lesson.black !== '?'
+    ? `${lesson.white} — ${lesson.black}`
+    : lesson.event || `Dars #${index + 1}`;
 }
 
 function buildView(moves: string[], startFen: string) {

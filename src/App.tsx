@@ -200,6 +200,11 @@ export default function App() {
         /* eski Telegram — expand() yetarli */
       }
       try {
+        (window as any).__syncTelegramSafeArea?.();
+      } catch {
+        /* eski Telegram — CSS o‘zgaruvchilari o‘zi yangilanadi */
+      }
+      try {
         if (version >= 7.3 && typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0b0f14');
       } catch {
         /* rang o‘rnatilmadi */

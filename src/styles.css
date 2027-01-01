@@ -210,7 +210,6 @@ a {
   width: 100%;
   max-width: 380px;
   margin: 0 auto;
-  aspect-ratio: 1 / 1;
 }
 
 .board-shell {
@@ -762,7 +761,7 @@ input[type='search'] {
   z-index: 60;
   display: grid;
   place-items: center;
-  padding: 18px;
+  padding: calc(18px + var(--safe-top)) 18px calc(18px + var(--safe-bottom));
   background: rgba(6, 9, 14, 0.72);
   backdrop-filter: blur(6px);
 }
@@ -1483,6 +1482,8 @@ input[type='search'] {
   z-index: 70;
   display: flex;
   flex-direction: column;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
   box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5);
 }
 
@@ -1811,9 +1812,13 @@ body {
    Tor mobil ramka (460px) olib tashlanadi — taxta, yurishlar, ustoz va sozlamalar
    panellari kesilmaydi. Telefonlarda (html[data-device='mobile']) ixcham ramka qoladi. */
 html[data-device='desktop'] {
-  /* Telegram Desktop oynasining o‘z sarlavha qatori bor — qo‘shimcha bo‘sh joy kerak emas. */
-  --safe-top: 0px;
-  --safe-bottom: 0px;
+  /* Telegram Desktop fullscreen ham o‘z safe-area qiymatlarini beradi. */
+  --safe-top: calc(
+    var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)
+  );
+  --safe-bottom: calc(
+    var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)
+  );
 }
 
 html[data-device='desktop'] .app {
@@ -2124,12 +2129,11 @@ html[data-device='desktop'] .app {
 
 .board-stage .board-wrap {
   max-width: 380px;
-  max-height: 380px;
+  max-height: none;
   width: auto;
   height: auto;
   margin: 0;
   flex: 0 0 auto;
-  aspect-ratio: 1 / 1;
 }
 
 .board-stage .evalbar {
@@ -2714,8 +2718,8 @@ html[data-device='desktop'] .app {
     display: flex;
     position: fixed;
     right: 18px;
-    top: 74px;
-    bottom: 18px;
+    top: calc(74px + var(--safe-top));
+    bottom: calc(18px + var(--safe-bottom));
     width: min(360px, calc(100vw - 36px));
     z-index: 90;
   }
@@ -2827,7 +2831,6 @@ html[data-device='desktop'] .app {
     max-width: 100%;
     width: auto;
     height: auto;
-    aspect-ratio: 1 / 1;
     margin: 0;
   }
   .board-stage .board-grid {
@@ -2849,9 +2852,9 @@ html[data-device='desktop'] .app {
     left: 10px;
     right: 10px;
     top: auto;
-    bottom: 10px;
+    bottom: calc(10px + var(--safe-bottom));
     width: auto;
-    max-height: 76dvh;
+    max-height: calc(76dvh - var(--safe-top));
     border-radius: 18px;
   }
 }
@@ -2989,12 +2992,12 @@ html[data-device='desktop'] .app {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
 }
 
 .acct-panel {
   width: min(560px, 100%);
-  max-height: min(86dvh, 720px);
+  max-height: min(86dvh, calc(100dvh - 32px - var(--safe-top) - var(--safe-bottom)), 720px);
   overflow-y: auto;
   background: #121721;
   border: 1px solid var(--line);
@@ -3475,11 +3478,10 @@ body.pvp-locked {
 
 .pvp-live-board .board-wrap {
   width: var(--fit-board);
-  height: var(--fit-board);
+  height: auto;
   max-width: 100%;
   max-height: 100%;
   margin: 0 auto;
-  aspect-ratio: 1 / 1;
 }
 
 /* c) pastki panel — 56px, bitta ixcham qator */
@@ -3622,7 +3624,7 @@ body.pvp-locked {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 18px;
+  padding: calc(18px + var(--safe-top)) 18px calc(18px + var(--safe-bottom));
   background: rgba(4, 6, 10, 0.78);
   backdrop-filter: blur(3px);
   text-align: center;
@@ -3650,7 +3652,7 @@ body.pvp-locked {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
   background: rgba(4, 6, 10, 0.82);
   backdrop-filter: blur(4px);
   animation: overlay-in 160ms ease-out;
@@ -4315,16 +4317,18 @@ html[data-skin='neon'] .piece-black .crown {
    ===================================================================== */
 
 :root {
-  /* To‘liq ekranda Telegram «X Закрыть» panelining balandligi shu yerda keladi.
-     Android Telegram `--tg-content-safe-area-inset-top` ni ba’zan 0px qaytaradi,
-     shuning uchun ikkala o‘zgaruvchi qo‘shiladi va eng kamida 52px bo‘sh joy qoladi:
-     ☰ menyu va balans panel ostiga kirmaydi. */
+  /* Telegram fullscreen: status-bar (safeAreaInset.top) va «Назад / ⌄ / ⋮»
+     paneli (contentSafeAreaInset.top) balandligi yig‘indisi. Shu joy tepada
+     barcha sahifa va modal oynalarda bo‘sh qoldiriladi. */
   --tg-top-inset: calc(
-    var(--tg-safe-area-inset-top, 0px) +
-      var(--tg-content-safe-area-inset-top, env(safe-area-inset-top, 0px))
+    var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) +
+      var(--tg-content-safe-area-inset-top, 0px)
   );
-  --safe-top: max(52px, var(--tg-top-inset));
-  --safe-bottom: var(--tg-content-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-top: var(--tg-top-inset);
+  --safe-bottom: calc(
+    var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) +
+      var(--tg-content-safe-area-inset-bottom, 0px)
+  );
   --fit-board: min(94vw, calc(100dvh - 292px - var(--safe-top)));
 }
 
@@ -4526,7 +4530,6 @@ html[data-skin='neon'] .piece-black .crown {
   max-width: 100%;
   max-height: 100%;
   margin: 0 auto;
-  aspect-ratio: 1 / 1;
 }
 
 @media (max-width: 900px) {
@@ -4651,7 +4654,7 @@ html[data-skin='neon'] .piece-black .crown {
     position: fixed;
     left: 8px;
     right: 8px;
-    bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(122px + var(--safe-bottom));
     z-index: 6;
     margin: 0;
     font-size: 11.5px;
@@ -4917,13 +4920,13 @@ button:not(.sq):not(:disabled):active {
   }
   .app {
     overflow-x: hidden;
-    padding-bottom: 74px;
+    padding-bottom: calc(74px + var(--safe-bottom));
   }
   .app.is-game {
-    padding-bottom: 74px;
+    padding-bottom: calc(74px + var(--safe-bottom));
   }
   .topbar {
-    padding-top: env(safe-area-inset-top);
+    padding-top: calc(6px + var(--safe-top));
   }
   .mobile-title-wrap {
     flex: 1 1 auto;
@@ -4966,7 +4969,7 @@ button:not(.sq):not(:disabled):active {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     gap: 4px;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    padding: 6px 8px calc(6px + var(--safe-bottom));
     background: linear-gradient(180deg, rgba(16, 21, 29, 0.96), rgba(13, 17, 24, 0.98));
     border-top: 1px solid var(--line);
     backdrop-filter: blur(14px);
@@ -5009,7 +5012,7 @@ button:not(.sq):not(:disabled):active {
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: 74px;
+    bottom: calc(74px + var(--safe-bottom));
     z-index: 59;
     padding: 12px;
     border-radius: 14px;
@@ -5317,10 +5320,10 @@ html[data-design='2'] .board-wrap {
 
 @media (min-width: 901px) {
   html[data-design='1'] .app.is-game {
-    --fit-board: min(94vw, calc(100dvh - 250px - var(--safe-top)));
+    --fit-board: min(94vw, calc(100dvh - 270px - var(--safe-top)));
   }
   html[data-design='2'] .app.is-game {
-    --fit-board: min(94vw, calc(100dvh - 210px - var(--safe-top)));
+    --fit-board: min(94vw, calc(100dvh - 270px - var(--safe-top)));
   }
 
   html[data-design='1'] .board-stage .board-wrap {
@@ -5367,6 +5370,39 @@ html[data-design='2'] .board-wrap {
   }
   html[data-design='2'] .library .grid-2 {
     grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  }
+
+  /* Kutubxona va Baza: taxta kvadrat bo‘lib, qolgan balandlikka sig‘adi.
+     Tugmalar (yurish boshqaruvi) bilan birga ekranga to‘liq kiradi. */
+  html[data-design='1'] .library-main .board-wrap {
+    width: min(100%, calc(100dvh - 308px - var(--safe-top)), 640px);
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  html[data-design='2'] .library-main .board-wrap {
+    width: min(100%, calc(100dvh - 308px - var(--safe-top)), 720px);
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  html[data-design='1'] .import .game-viewer .board-wrap {
+    width: min(100%, calc(100dvh - 500px - var(--safe-top)), 640px);
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  html[data-design='2'] .import .game-viewer .board-wrap {
+    width: min(100%, calc(100dvh - 500px - var(--safe-top)), 720px);
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  html[data-design='1'] .import .library .board-wrap {
+    width: min(100%, calc(100dvh - 260px - var(--safe-top)), 600px);
+    max-width: 100%;
+    margin: 0 auto;
+  }
+  html[data-design='2'] .import .library .board-wrap {
+    width: min(100%, calc(100dvh - 260px - var(--safe-top)), 680px);
+    max-width: 100%;
+    margin: 0 auto;
   }
 
   /* Play / Puzzles / Erkin doska / TV / PVP / Kutubxona / Baza / Tarix */
@@ -5433,10 +5469,17 @@ html[data-design='2'] .board-wrap {
 
 @media (max-width: 900px) {
   html[data-design='1'] .app.is-game {
-    --fit-board: min(94vw, calc(100dvh - 240px - var(--safe-top)));
+    --fit-board: min(94vw, calc(100dvh - 368px - var(--safe-top) - var(--safe-bottom)));
   }
   html[data-design='2'] .app.is-game {
-    --fit-board: min(95vw, calc(100dvh - 210px - var(--safe-top)));
+    --fit-board: min(95vw, calc(100dvh - 368px - var(--safe-top) - var(--safe-bottom)));
+  }
+  /* Masalalarda sarlavha, «Yechim» qatori va pastki tugmalar ham hisobga olinadi. */
+  html[data-design='1'] .app.tab-puzzles {
+    --fit-board: min(94vw, calc(100dvh - 320px - var(--safe-top) - var(--safe-bottom)));
+  }
+  html[data-design='2'] .app.tab-puzzles {
+    --fit-board: min(95vw, calc(100dvh - 320px - var(--safe-top) - var(--safe-bottom)));
   }
 
   html[data-design] .board-wrap {
@@ -5455,7 +5498,6 @@ html[data-design='2'] .board-wrap {
     max-width: 100%;
     max-height: none;
     height: auto;
-    aspect-ratio: 1 / 1;
   }
   html[data-design] .hist-board {
     width: 100%;
@@ -5470,5 +5512,33 @@ html[data-design='2'] .board-wrap {
   }
   html[data-design] .library .grid-2 {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Turnir natijalari: ma’lumot qatori va mukofot matni siqilib sinmasin. */
+  .tourn-result-row {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 4px 10px;
+    align-items: start;
+  }
+  .tourn-result-row .rating-rank {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .tourn-result-row .rating-name {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .tourn-result-row .rating-name b,
+  .tourn-result-row .rating-name .tiny.muted {
+    overflow: visible;
+    white-space: normal;
+    text-overflow: clip;
+  }
+  .tourn-result-row .rating-elo {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: left;
   }
 }

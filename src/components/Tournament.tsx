@@ -269,7 +269,7 @@ export function Tournament({ onClose, onPlay, inline = false }: Props) {
                   </div>
                   {result.standings.length ? (
                     result.standings.slice(0, 10).map((row, index) => (
-                      <div key={row.pid} className="rating-row">
+                      <div key={row.pid} className="rating-row tourn-result-row">
                         <span className="rating-rank">{MEDALS[index] ?? index + 1}</span>
                         <span className="rating-name">
                           <b>
